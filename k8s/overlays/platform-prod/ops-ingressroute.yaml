@@ -24,6 +24,13 @@ spec:
         - name: kube-prometheus-stack-grafana
           namespace: monitoring
           port: 80
+    # The UI engine backend (ui-engine.yaml): /engine/v1/... straight from Traefik, as on STG.
+    - match: Host(`ops.bifrost.lan`) && PathPrefix(`/engine`)
+      kind: Rule
+      priority: 50
+      services:
+        - name: ui-engine
+          port: 8796
     - match: Host(`ops.bifrost.lan`)
       kind: Rule
       priority: 10

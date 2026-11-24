@@ -7,6 +7,7 @@ resources:
   - namespace.yaml
   - ../../base-platform
   - ops-ingressroute.yaml
+  - ui-engine.yaml
   - harness-preview-ingress.yaml
   - ops-http-redirect.yaml
   - sa-kubeconfig.yaml
