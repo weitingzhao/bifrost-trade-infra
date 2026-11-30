@@ -47,6 +47,7 @@ resources:
   - bifrost-node-hardware-rules.yaml
   - bifrost-alert-count-rules.yaml
   - bifrost-http-rules.yaml
+  - bifrost-nas-usage.yaml
   - bifrost-infra-controllers.yaml
   - maintainer-reconcile
   # Secret alertmanager-webhook-auth (PROD reporter bearer for the platform-api

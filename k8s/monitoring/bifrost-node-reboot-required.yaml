@@ -1,7 +1,7 @@
 # LANE-W33. Signal only: whether a node still has Ubuntu/Debian's reboot-required
 # stamp. Nothing is installed on the node and no node config is changed.
-# hostPath /var/run is read-only. The process publishes Prometheus text every
-# 5 minutes. This is not a maintainer.
+# hostPath /var/run is read-only. busybox httpd serves /cgi-bin/metrics, which stats
+# the file on each scrape. This is not a maintainer.
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -55,36 +55,25 @@ spec:
               case "$node" in
                 *[!A-Za-z0-9._-]*) echo "node name is not a prometheus label" >&2; exit 1 ;;
               esac
-              write_metrics() {
-                if [ -e /var/run/reboot-required ]; then
-                  req=1
-                  since="$(stat -c %Y /var/run/reboot-required)"
-                else
-                  req=0
-                  since=0
-                fi
-                {
-                  echo '# HELP bifrost_node_reboot_required 1 when /var/run/reboot-required exists on the node.'
-                  echo '# TYPE bifrost_node_reboot_required gauge'
-                  echo "bifrost_node_reboot_required{node=\"${node}\"} ${req}"
-                  echo '# HELP bifrost_node_reboot_required_since_seconds Unix mtime of /var/run/reboot-required, or 0 when the file is absent.'
-                  echo '# TYPE bifrost_node_reboot_required_since_seconds gauge'
-                  echo "bifrost_node_reboot_required_since_seconds{node=\"${node}\"} ${since}"
-                } > /tmp/metrics.tmp
-                mv /tmp/metrics.tmp /tmp/metrics
-              }
-              last=0
-              while true; do
-                now="$(date +%s)"
-                if [ ! -f /tmp/metrics ] || [ $((now - last)) -ge 300 ]; then
-                  write_metrics
-                  last="$now"
-                fi
-                {
-                  printf 'HTTP/1.0 200 OK\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nConnection: close\r\n\r\n'
-                  cat /tmp/metrics
-                } | nc -l -p 9109
-              done
+              # 2026-11-30: served by busybox httpd and a CGI script instead of a one-connection
+              # `nc -l` loop. On ubt-k3s-05 the loop missed scrapes that landed between two
+              # connections: up flipped 686 times in 3 days and was 92.4% up over a day (the same
+              # DaemonSet elsewhere was 100%), so TargetDown restarted 145 times. The script
+              # stats the file on each scrape; the node name is checked above and written in.
+              mkdir -p /tmp/www/cgi-bin
+              {
+                echo '#!/bin/sh'
+                echo 'printf "Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n\r\n"'
+                echo 'if [ -e /var/run/reboot-required ]; then req=1; since="$(stat -c %Y /var/run/reboot-required)"; else req=0; since=0; fi'
+                echo "echo '# HELP bifrost_node_reboot_required 1 when /var/run/reboot-required exists on the node.'"
+                echo "echo '# TYPE bifrost_node_reboot_required gauge'"
+                echo "echo \"bifrost_node_reboot_required{node=\\\"${node}\\\"} \$req\""
+                echo "echo '# HELP bifrost_node_reboot_required_since_seconds Unix mtime of /var/run/reboot-required, or 0 when the file is absent.'"
+                echo "echo '# TYPE bifrost_node_reboot_required_since_seconds gauge'"
+                echo "echo \"bifrost_node_reboot_required_since_seconds{node=\\\"${node}\\\"} \$since\""
+              } > /tmp/www/cgi-bin/metrics
+              chmod 755 /tmp/www/cgi-bin/metrics
+              exec httpd -f -p 9109 -h /tmp/www
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -1,0 +1,47 @@
+# promtool unit tests for the bifrost-nas-usage recording rules (bifrost-nas-usage.yaml).
+# Origin: 2026-11-24, the Owner asked (through the CI line) who uses the NAS, per domain;
+# kubelet reports the whole export for every NFS claim, so sizes come from du and the claim
+# is joined from kube_persistentvolumeclaim_info by the PV name, never guessed from the dir.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-nas-usage.yaml
+
+evaluation_interval: 5m
+
+tests:
+  - name: a claimed directory gets its namespace and claim; an archived one is unclaimed
+    interval: 5m
+    input_series:
+      - series: 'bifrost_nas_dir_bytes{export="fast",disk="ssd",dir="cicd-ci-build-cache-pvc-0a1b2c3d-1111-2222-3333-444455556666",pv="pvc-0a1b2c3d-1111-2222-3333-444455556666",pod="nas-usage-x"}'
+        values: '1000x3'
+      - series: 'bifrost_nas_dir_bytes{export="fast",disk="ssd",dir="archived-old-thing",pv="",pod="nas-usage-x"}'
+        values: '500x3'
+      - series: 'kube_persistentvolumeclaim_info{namespace="cicd",persistentvolumeclaim="ci-build-cache",volumename="pvc-0a1b2c3d-1111-2222-3333-444455556666",storageclass="nfs-fast"}'
+        values: '1x3'
+    promql_expr_test:
+      - expr: bifrost_nas:claim_bytes
+        eval_time: 10m
+        exp_samples:
+          - labels: 'bifrost_nas:claim_bytes{export="fast",disk="ssd",dir="cicd-ci-build-cache-pvc-0a1b2c3d-1111-2222-3333-444455556666",pv="pvc-0a1b2c3d-1111-2222-3333-444455556666",namespace="cicd",persistentvolumeclaim="ci-build-cache"}'
+            value: 1000
+      - expr: bifrost_nas:unclaimed_bytes
+        eval_time: 10m
+        exp_samples:
+          - labels: 'bifrost_nas:unclaimed_bytes{export="fast",disk="ssd",dir="archived-old-thing",pv=""}'
+            value: 500
+
+  # A claim deleted while its directory stays (subdir provisioner archiveOnDelete): unclaimed.
+  - name: a directory whose claim is gone counts as unclaimed
+    interval: 5m
+    input_series:
+      - series: 'bifrost_nas_dir_bytes{export="hot",disk="hdd",dir="old-x-pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",pv="pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",pod="nas-usage-x"}'
+        values: '2048x3'
+    promql_expr_test:
+      - expr: bifrost_nas:claim_bytes
+        eval_time: 10m
+        exp_samples: []
+      - expr: bifrost_nas:unclaimed_bytes
+        eval_time: 10m
+        exp_samples:
+          - labels: 'bifrost_nas:unclaimed_bytes{export="hot",disk="hdd",dir="old-x-pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",pv="pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}'
+            value: 2048

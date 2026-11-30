@@ -1,0 +1,180 @@
+# Who uses the NAS: the size of every top-level directory on the three NFS exports behind the
+# nfs-fast (SSD, /volume2) and nfs-hot / nfs-cold (HDD, /volume1) StorageClasses. Asked for by the
+# Owner on 2026-11-24 through the CI line, as the measure for decoupling storage by domain.
+# Why du: kubelet reports the WHOLE export for every NFS PVC (kubelet_volume_stats_*), so no PVC's
+# own size can be read from metrics. Each PVC the subdir provisioner made is one directory
+# named <namespace>-<pvc>-<pv>; the exporter reports the pv part (pvc-<uuid>) and the recording
+# rules join it to kube_persistentvolumeclaim_info for namespace and claim, so nothing is guessed
+# from a name that may hold hyphens. Directories with no PV (archived-*, hand-made) keep pv="".
+# Domain is the platform's business (config/domain-ownership.json): the evaluation readout maps
+# namespace to domain, Prometheus does not.
+# Same mounts as k8s/cicd/tekton/job-nfs-du-read.yaml (the one-shot it replaces): read-only, no
+# token, no Secret. du runs every 6 hours at nice; a scan's duration and time are exported.
+# Served by busybox httpd and a CGI script (the pattern of bifrost-node-reboot-required.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nas-usage
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: nas-usage
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: bifrost
+    app.kubernetes.io/component: signal
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nas-usage
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nas-usage
+        app.kubernetes.io/part-of: bifrost
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: bifrost.io/batch, operator: NotIn, values: [deny]}
+      containers:
+        - name: du
+          image: docker.io/library/busybox:1.36.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9110
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              mkdir -p /run/www/cgi-bin /run/out
+              {
+                echo '#!/bin/sh'
+                echo 'printf "Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n\r\n"'
+                echo 'cat /run/out/metrics 2>/dev/null || true'
+              } > /run/www/cgi-bin/metrics
+              chmod 755 /run/www/cgi-bin/metrics
+              httpd -f -p 9110 -h /run/www &
+              scan() {
+                tmp=/run/out/metrics.tmp
+                {
+                  echo '# HELP bifrost_nas_dir_bytes Size of one top-level directory of an NFS export (du -sk * 1024).'
+                  echo '# TYPE bifrost_nas_dir_bytes gauge'
+                  for pair in fast:ssd hot:hdd cold:hdd; do
+                    x="${pair%%:*}"; disk="${pair#*:}"
+                    start="$(date +%s)"
+                    ok=1
+                    cd "/mnt/$x" || { ok=0; echo "bifrost_nas_scan_ok{export=\"$x\",disk=\"$disk\"} 0" >> /run/out/scan.tmp; continue; }
+                    for d in *; do
+                      [ -d "$d" ] || continue
+                      case "$d" in *[!A-Za-z0-9._-]*) continue ;; esac
+                      kb="$(nice du -sk -- "$d" 2>/dev/null | cut -f1)" || kb=""
+                      [ -n "$kb" ] || { ok=0; continue; }
+                      pv="$(echo "$d" | sed -n 's/.*\(pvc-[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}\)$/\1/p')"
+                      echo "bifrost_nas_dir_bytes{export=\"$x\",disk=\"$disk\",dir=\"$d\",pv=\"$pv\"} $((kb * 1024))"
+                    done
+                    end="$(date +%s)"
+                    {
+                      echo "bifrost_nas_scan_ok{export=\"$x\",disk=\"$disk\"} $ok"
+                      echo "bifrost_nas_scan_duration_seconds{export=\"$x\",disk=\"$disk\"} $((end - start))"
+                      echo "bifrost_nas_scan_timestamp_seconds{export=\"$x\",disk=\"$disk\"} $end"
+                    } >> /run/out/scan.tmp
+                  done
+                  echo '# HELP bifrost_nas_scan_ok 1 when every directory of the export was measured in the last scan.'
+                  echo '# TYPE bifrost_nas_scan_ok gauge'
+                  grep '^bifrost_nas_scan_ok' /run/out/scan.tmp || true
+                  echo '# HELP bifrost_nas_scan_duration_seconds How long the last scan of the export took.'
+                  echo '# TYPE bifrost_nas_scan_duration_seconds gauge'
+                  grep '^bifrost_nas_scan_duration_seconds' /run/out/scan.tmp || true
+                  echo '# HELP bifrost_nas_scan_timestamp_seconds Unix time the last scan of the export finished.'
+                  echo '# TYPE bifrost_nas_scan_timestamp_seconds gauge'
+                  grep '^bifrost_nas_scan_timestamp_seconds' /run/out/scan.tmp || true
+                } > "$tmp"
+                rm -f /run/out/scan.tmp
+                mv "$tmp" /run/out/metrics
+              }
+              while true; do
+                scan
+                sleep 21600
+              done
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: false}
+          volumeMounts:
+            - {name: fast, mountPath: /mnt/fast, readOnly: true}
+            - {name: cold, mountPath: /mnt/cold, readOnly: true}
+            - {name: hot, mountPath: /mnt/hot, readOnly: true}
+            - {name: run, mountPath: /run}
+      volumes:
+        - name: fast
+          nfs: {server: 192.168.10.20, path: /volume2/k3s-fast, readOnly: true}
+        - name: cold
+          nfs: {server: 192.168.10.20, path: /volume1/k3s-cold, readOnly: true}
+        - name: hot
+          nfs: {server: 192.168.10.20, path: /volume1/k3s-hot, readOnly: true}
+        - name: run
+          emptyDir: {}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: bifrost-nas-usage
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: bifrost
+    release: kube-prometheus-stack
+    app.kubernetes.io/component: signal
+spec:
+  namespaceSelector:
+    matchNames:
+      - monitoring
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nas-usage
+  podMetricsEndpoints:
+    - port: http
+      path: /cgi-bin/metrics
+      interval: 5m
+      scrapeTimeout: 30s
+---
+# Recording rules (area `nas`, new 2026-11-30: the NAS exports seen per directory and per claim).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bifrost-nas-usage-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: bifrost
+    release: kube-prometheus-stack
+    app.kubernetes.io/component: recording
+spec:
+  groups:
+    - name: bifrost-nas-usage
+      interval: 5m
+      rules:
+        # One series per directory that belongs to a claim, with the claim's namespace and name.
+        - record: bifrost_nas:claim_bytes
+          expr: |
+            max by (export, disk, dir, pv) (bifrost_nas_dir_bytes{pv!=""})
+            * on (pv) group_left (namespace, persistentvolumeclaim)
+            max by (pv, namespace, persistentvolumeclaim) (
+              label_replace(kube_persistentvolumeclaim_info, "pv", "$1", "volumename", "(.+)")
+            )
+        # Directories no live claim owns (archived-*, hand-made, a deleted claim's leftovers).
+        - record: bifrost_nas:unclaimed_bytes
+          expr: |
+            max by (export, disk, dir, pv) (bifrost_nas_dir_bytes)
+            unless on (pv)
+            max by (pv) (label_replace(kube_persistentvolumeclaim_info, "pv", "$1", "volumename", "(.+)"))
+        # Net growth per day (bytes): the change of size over the last day, not write IO.
+        - record: bifrost_nas:dir_growth_bytes_1d
+          expr: |
+            max by (export, disk, dir, pv) (delta(bifrost_nas_dir_bytes[1d]))
