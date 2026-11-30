@@ -1036,6 +1036,28 @@ function kubeconfigValueAllowed(raw) {
   return false
 }
 
+// A kubeconfig value written through a variable is read by what the variable holds: an assignment with a literal
+// value earlier in the same command (`KC=$HOME/.kube/bifrost-k3s.yaml; kubectl --kubeconfig $KC`), or the default
+// of `${KUBECONFIG:-…}`. The allow-list is unchanged: only ~/.kube/bifrost-k3s.yaml passes, anything unresolved is
+// still refused (walls review 2026-11-30, LAW-17 two; system guard records 11-21..11-30: 5 refusals of the
+// allowed file written this way).
+function resolveKubeVars(value, text) {
+  const vars = new Map()
+  const assign = /(?:^|[\s;&|(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|[^\s;&|`()<>"']+)/g
+  let a
+  while ((a = assign.exec(text))) {
+    const v = a[2].replace(/^["']|["']$/g, '')
+    if (!/\$\(|`/.test(v)) vars.set(a[1], v)
+  }
+  let out = value.replace(/["']/g, '')
+  for (let i = 0; i < 3; i++) {
+    out = out
+      .replace(/\$\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)\}/g, '$1')
+      .replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (n !== 'HOME' && vars.has(n) ? vars.get(n) : m))
+  }
+  return out
+}
+
 function foreignKubeconfig(cmd) {
   const text = String(cmd || '')
   // An unquoted value ends at a shell separator: `KUBECONFIG=~/.kube/bifrost-k3s.yaml;`
@@ -1049,7 +1071,7 @@ function foreignKubeconfig(cmd) {
   let match
   while ((match = re.exec(text))) {
     const value = match[1] || match[2]
-    if (!kubeconfigValueAllowed(value.replace(/["']/g, ''))) return value
+    if (!kubeconfigValueAllowed(resolveKubeVars(value, text))) return value
   }
   return null
 }

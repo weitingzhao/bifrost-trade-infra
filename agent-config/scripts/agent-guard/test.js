@@ -268,6 +268,13 @@ const cases = [
   ['own', 'ALLOW', '变量里的 --kubeconfig $HOME 只读 kubeconfig', bash('K="--kubeconfig $HOME/' + KUBE_OK + '"; $K get pods')],
   ['own', 'ALLOW', '变量里的 kubectl --kubeconfig ~ 只读 kubeconfig', bash('K="kubectl --kubeconfig ~/' + KUBE_OK + '"; $K -n cicd get pvc')],
   ['own', 'ALLOW', '单引号变量里的 --kubeconfig 绝对路径', bash("K='--kubeconfig /Users/x/" + KUBE_OK + "'; $K get pods")],
+  // walls review 2026-11-30 (LAW-17 two, system guard records 11-21..11-30): the allowed file through a variable;
+  // the DENY rows are the controls.
+  ['own', 'ALLOW', '变量赋值后 --kubeconfig $KC', bash('KC=$HOME/' + KUBE_OK + '; kubectl --kubeconfig $KC get pods')],
+  ['own', 'ALLOW', '${KUBECONFIG:-默认} 是只读 kubeconfig', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/' + KUBE_OK + '}" get pods')],
+  ['own', 'DENY', '变量赋值后 --kubeconfig $KC 指向别的文件', bash('KC=$HOME/.kube/admin.yaml; kubectl --kubeconfig $KC get pods')],
+  ['own', 'DENY', '${KUBECONFIG:-默认} 默认是别的文件', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/.kube/admin.yaml}" get pods')],
+  ['own', 'DENY', '没赋值的变量', bash('kubectl --kubeconfig $KC get pods')],
   // walls review 2026-11-25 (LAW-17 two): a word that mixes quoted and bare parts is one value; the DENY rows are the controls.
   ['own', 'ALLOW', 'KUBECONFIG="$HOME"/ 拼接写法只读 kubeconfig', bash('KUBECONFIG="$HOME"/' + KUBE_OK + ' kubectl get pods')],
   ['own', 'ALLOW', '--kubeconfig "${HOME}"/ 拼接写法只读 kubeconfig', bash('kubectl --kubeconfig "${HOME}"/' + KUBE_OK + ' get pods')],
