@@ -7,6 +7,7 @@ Categories (LAW-19 二):
   process    a comment carrying work state: to-dos, phases, "later" (二 2)
   owner      the Owner's words or an Owner date (二 3; residual_scan's
              OWNER_WORDS, the same pattern)
+  seat       a seat's name next to a date: who decided, signed (二 3)
   dangling   a backquoted repository path that no longer exists (二 5,
              the part a machine can tell)
 
@@ -22,7 +23,12 @@ Rule 2 (audit sample 2026-11-30, 14 of 20 right): to-do markers count only
 in capitals (done/doing/todo are a board's state values); a path written
 with another repository's name in front is looked up in that repository
 only, and not judged when it is not checked out; a seat's name next to a
-date counts as an Owner-date signature (LAW-19 二 3).
+date counts as a signature (LAW-19 二 3).
+
+Rule 3 (audit, 2026-11-30): seat signatures are their own category, seat,
+so owner stays the residual scan's measure. Readings line up as: rule 1
+owner 16 = rule 3 owner 14 + 2 lines of residual_scan.py (its word list,
+not read since rule 2); rule 2 owner 141 = rule 3 owner 14 + seat 127.
 
   scripts/laws/comment_scan.py --repos bifrost-platform bifrost-trade-infra
   scripts/laws/comment_scan.py --json out.json --sample 20
@@ -38,7 +44,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from residual_scan import OWNER_WORDS  # noqa: E402
 
-RULE = 2
+RULE = 3
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 # File kinds read and how a comment line starts in each.
@@ -93,8 +99,10 @@ def classify(text, exists=lambda p: True):
         out.append("history")
     if MARKER.search(text) or PROCESS.search(text):
         out.append("process")
-    if OWNER_WORDS.search(text) or SEAT_DATE.search(text):
+    if OWNER_WORDS.search(text):
         out.append("owner")
+    elif SEAT_DATE.search(text):
+        out.append("seat")
     for p in PATH_REF.findall(text):
         if exists(p) is False:
             out.append("dangling")
@@ -162,7 +170,7 @@ def main(argv=None):
         key = "/".join(top[:2]) if len(top) > 2 else top[0]
         by.setdefault(h["repo"], {}).setdefault(key, {}).setdefault(h["category"], 0)
         by[h["repo"]][key][h["category"]] += 1
-    totals = {c: sum(1 for h in hits if h["category"] == c) for c in ("history", "process", "owner", "dangling")}
+    totals = {c: sum(1 for h in hits if h["category"] == c) for c in ("history", "process", "owner", "seat", "dangling")}
     out = {"rule": RULE, "repos": [r.name for r in repos], "excluded": a.exclude, "totals": totals, "by_repo": by, "hits": hits}
     if a.sample:
         rnd = random.Random(RULE)
