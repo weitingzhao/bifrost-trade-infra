@@ -103,23 +103,23 @@ Ops Platform（火箭）与 Trade（载荷）必须先稳定；研究与分析�
 
 `~/.kube/bifrost-k3s.yaml` 是只读身份 `bifrost-agent`。不要用 kubectl 写集群。对照：
 
-| 原来的 kubectl | 平台动作 | 级别 |
-|---|---|---|
-| apply | `plan_manifest` / `apply_manifest` | plan 是 B；apply 按清单里级别最高的命名空间定，起点 C |
-| create job --from | `create_job_from_cronjob` | B；PROD 业务命名空间和 `data` 是 C |
-| 删 Job | `delete_finished_jobs` | B |
-| 删 Pod | `delete_pod` | B |
-| rollout restart | `rollout_restart_deployment` | B；`data` 和两个 PROD 命名空间是 C |
-| 扩缩 | `scale_deployment` | C；给 `daemon` 加副本是 X（D10），提不了 |
-| 临时 Pod | `run_probe_pod` | B；`data` 是 C |
-| 起 run | `start_pipeline_run` | B；PROD 流水线是 C |
-| 跑 agentrt 迁移 | `run_agentrt_migration` | C；只增不删的由签名规则放行，直接跑 |
-| 同步 / 回滚 Argo 应用 | `gitops_sync_app` / `gitops_rollback_app` | B；PROD 应用是 C |
-| 删已结束的 run | `delete_pipeline_run` | B |
-| 其余写 | `owner_run_command` | D |
+| 原来的 kubectl | 平台动作 |
+|---|---|
+| apply | `plan_manifest` / `apply_manifest` |
+| create job --from | `create_job_from_cronjob` |
+| 删 Job | `delete_finished_jobs` |
+| 删 Pod | `delete_pod` |
+| rollout restart | `rollout_restart_deployment` |
+| 扩缩 | `scale_deployment`（给 `daemon` 加副本是 X，D10，提不了） |
+| 临时 Pod | `run_probe_pod` |
+| 起 run | `start_pipeline_run` |
+| 跑 agentrt 迁移 | `run_agentrt_migration`（只增不删的由签名规则放行，直接跑） |
+| 同步 / 回滚 Argo 应用 | `gitops_sync_app` / `gitops_rollback_app` |
+| 删已结束的 run | `delete_pipeline_run` |
+| 其余写 | `owner_run_command` |
 
-B 级直接调；C、D 级出卡（签名规则覆盖的 C 级发布直接发，见 §5）。发布或改动没生效时，先用上面 B 级的动作自己修，不等人告诉怎么办（LAW-5、LAW-6）。
-级别 2026-11-14 按 `bifrost-platform/api/internal/actions/catalog.go` 核过；对不上时以 `GET /api/v1/actions` 为准，并改这张表。
+每个动作的级别（按命名空间、环境分）和所属领域，只以 `GET /api/v1/actions` 为准（每项带 `tier` 和 `domain`），这里不抄，免得两处对不上（LAW-18 一、LAW-1 十 答）。
+B 级直接调；C、D 级出卡（签名规则覆盖的 C 级发布直接发，见 §5）。发布或改动没生效时，先用 B 级的动作自己修，不等人告诉怎么办（LAW-5、LAW-6）。要 Owner 动手的事手机上能不能办，同样先查动作目录，不凭记忆答（OWNER_EXEC）。
 
 查库用 `agent_reader`。`kubectl exec` 与 `kubectl port-forward` 能用在哪里见 `AGENT_FACTS.md` §8c（以 `k8s/agent-access` 的 RBAC 为准）。
 
