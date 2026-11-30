@@ -21,6 +21,7 @@
 #
 # Manual apply with the rest of k8s/platform-rbac, after a server dry-run.
 # Checked by scripts/check_admission_guards.py (static and --live).
+# wall: admission.cicd-configmap-writers law: CORE-1 五 guards: the platform or tekton-deliver writing a cicd ConfigMap that is not theirs: the signed release policy's inputs, the checkers jobs run, Argo CD configuration revoke: never
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

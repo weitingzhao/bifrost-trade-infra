@@ -1,5 +1,6 @@
 # Owner 亲手应用。对应设计第 7 节的表，步 2。没有别的东西应用这份文件。
 # 上面这句话是说明。下面到记录绑定结束的正文与设计 3.1 的 YAML 逐字相同，含占位符 OWNER_USERNAME。
+# wall: admission.release-records law: LAW-14 五 reviewed: 2026-11-30 guards: a release record changed in place, or removed by anyone but the Owner, which would lift a stop without trace revoke: when the stop no longer lives in cluster records
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata: {name: bifrost-release-records}
@@ -23,6 +24,7 @@ metadata: {name: bifrost-release-records}
 spec: {policyName: bifrost-release-records, validationActions: [Deny]}
 ---
 # 墓碑的删除保护。设计第 5 节用一句话交代，形状由本片固定。同样只由 Owner 在步 2 亲手应用。
+# wall: admission.release-freeze-tombstone dup-of: admission.release-records
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

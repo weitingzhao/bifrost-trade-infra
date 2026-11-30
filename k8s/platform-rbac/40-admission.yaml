@@ -1,6 +1,7 @@
 # ValidatingAdmissionPolicy for TD-271. Built into Kubernetes; not a new dependency.
 # Manual apply with the rest of k8s/platform-rbac. Not under Argo.
 # tekton-trigger can still create PipelineRuns and is listed as a follow-up, not matched here.
+# wall: admission.platform-pipelinerun law: LAW-6 一 guards: the platform's identity starting a pipeline, or passing parameters, outside its action catalog revoke: when RBAC alone bounds it
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -234,6 +235,7 @@ spec:
         || object.spec.pipelineRef.name != 'bifrost-ci-s5' || variables.s5
       message: S5 requires the exact isolated template and complete immutable parameters
 ---
+# wall: admission.platform-taskrun law: LAW-6 一 guards: the platform's identity running a TaskRun with an inline spec, a resolver, an unlisted service account or a Gitea outside the cluster revoke: when RBAC alone bounds it
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -321,6 +323,7 @@ spec:
       message: >-
         platform TaskRun giteaBase must be the in-cluster Gitea and url must point into it (TD-435, TD-436, review 546 R2)
 ---
+# wall: admission.platform-job-sa law: LAW-6 一 guards: a platform Job or Pod reaching its node (hostPath, host namespaces, privileged, added capabilities) or running as an unlisted service account revoke: when Pod Security admission and RBAC enforce the same
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -446,6 +449,7 @@ spec:
         )
       message: platform Jobs and Pods must not use hostPath, host namespaces, privileged, or added capabilities
 ---
+# wall: admission.platform-application law: LAW-6 一 guards: the platform changing an Argo CD application beyond its sync operation and revision, or pinning images other than its own api and console by digest revoke: when Argo CD project roles bound the same
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -514,6 +518,7 @@ spec:
         )
       message: only a platform delivery may change spec.source.kustomize, and only to pin its application's api and console images by digest
 ---
+# wall: admission.applier-pod-spec law: LAW-6 一 guards: a workload the applier applies reaching its node, or running as a service account not measured for its namespace revoke: when Pod Security admission and RBAC enforce the same
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -584,6 +589,7 @@ spec:
         )
       message: applier CronJobs may only use a service account measured for that namespace
 ---
+# wall: admission.applier-tekton-spec law: LAW-6 一 guards: a Task or Pipeline the applier applies using hostPath or a privileged step revoke: when Pod Security admission enforces the same on cicd
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

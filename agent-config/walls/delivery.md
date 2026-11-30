@@ -20,5 +20,7 @@
 | tekton.trade-prod.stg-smoke * | — | — | Trade PROD 发的东西没过 STG 冒烟 | — | — | — | CORE-1 不动（CORE-1 四） | 2026-11-30 |
 | releasepolicy.install * | — | — | 装上 Owner 没签的签名规则，或用旧的盖掉新的 | — | — | — | CORE-1 不动（CORE-1 五） | 2026-11-30 |
 | releasepolicy.stage * | — | — | 暂存格式坏的、过期的、比现行还旧的候选规则 | — | — | — | CORE-1 不动（CORE-1 五） | 2026-11-30 |
-| releasepolicy.freeze * | — | — | 一次没人解得开的冻结，或没写谁、为什么的冻结 | — | — | — | 留（LAW-14 五），属叫停 | 2026-11-30 |
-| releasepolicy.unfreeze * | — | — | 没有 Owner 对这一次冻结的签名就解冻 | — | — | — | 留（LAW-14 五），属叫停 | 2026-11-30 |
+| releasepolicy.freeze * | 影响面、可撤性 | 叫停要能被解开，也要说清是谁、为什么 | 一次没人解得开的冻结，或没写谁、为什么的冻结 | 没量 | 没有：它就是叫停的写入口 | 几毫秒 | 留（LAW-14 五） | 2026-11-30 |
+| releasepolicy.unfreeze * | 影响面、可撤性 | 解冻要 Owner 对这一次冻结签名 | 没有 Owner 对这一次冻结的签名就解冻 | 没量 | 没有 | 几毫秒 | 留（LAW-14 五） | 2026-11-30 |
+| admission.release-records * | 影响面、可撤性 | 发布记录只增不改，只有 Owner 能删 | 改写或删掉发布记录，让一次叫停不留痕迹地解除 | 没量（准入拒绝不进证据账） | 没有：集群里只有这一道 | 无 | 留（LAW-14 五） | 2026-11-30 |
+| admission.release-freeze-tombstone * | — | — | 并入 admission.release-records（dup-of） | — | — | — | 并 | 2026-11-30 |

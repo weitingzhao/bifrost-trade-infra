@@ -11,3 +11,4 @@
 | tekton.ci-platform.spine-catalog | — | — | 只比 platform 里两份手抄文件的 catalog_version 和三个里程碑 id；不碰 D10，也不碰 spine 的内容 | 7 天 CI 红里没有它（11-22 读数）；没量到它拦过一次 | 守的是一份手抄副本，按 LAW-8 不该有这份副本 | 每次 platform CI 多一个 Pod | 删：remove-dead（infra 03d79c0e、platform c6d2c696） | 2026-11-30 |
 | tekton.clone-frontend-smoke | — | — | 6 月搭集群时验证 Gitea 能 clone | 集群里 0 次运行（11-30 临时读数） | 每次 CI 都经 bifrost-git-clone-gitea clone，坏了当场红 | 几乎为 0 | 删：remove-dead（infra 03d79c0e） | 2026-11-30 |
 | tekton.s5-check | — | — | S5 检查器，从没启用过 | 从没跑过 | platform 上已没有 S5 代码 | — | 删：remove-dead（infra 1784b508） | 2026-11-30 |
+| githook.platform.code-health | 证据 | 本地提交就挡住 code-health 超基线，比 CI 早一步 | 超过基线的提交 | 没量（本地钩子不留记录） | CI 的 code-health 在推送后照样拦；新 worktree 不跑这个钩子 | 每次提交扫一遍 platform，几秒 | 留（LAW-9 四）：只是早一步的反馈，代价小 | 2026-11-30 |

@@ -9,6 +9,7 @@
 #    however the command is worded (决定 2026-11-13: nothing trade- or
 #    money-related through this door; D10). It is static, like the two daemon
 #    patches: unlocking D10 does not lift it, the Owner removing it does.
+# wall: admission.owner-exec-no-trade law: CORE-1 一 guards: the Owner's execution door writing, deleting or exec-ing in the Trade namespaces, the daemon or the IB gateway revoke: never
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -133,6 +134,7 @@ spec:
 #      - the cluster's own machinery: kube-system ServiceAccounts (the
 #        controllers that create the Pod from the Deployment), the scheduler,
 #        the controller manager, the API server, and nodes (kubelet status).
+# wall: admission.owner-exec-namespace law: LAW-6 四 guards: anyone but the Owner, the runner and the cluster's controllers changing the runner, so it would run commands the Owner did not approve revoke: when the runner verifies each command's approval itself
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
