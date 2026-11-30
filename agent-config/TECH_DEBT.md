@@ -338,6 +338,7 @@
 | [TD-586](#td-586) | P2 | owner-exec | 要 Owner 手的管理员级操作能走手机卡，但每件都要现写一次性脚本 | 待主统筹分派 |
 | [TD-589](#td-589) | P3 | cicd | 动作记录有 regret 字段，却没记撤法到底用没用过、实际撤回用了多久，后悔药有没有效看不出来 | 不用批 |
 | [TD-590](#td-590) | P3 | market-data | Owner 的 Market data 格写「Missing」时判不了是否已到期：数据里没有「该有的时间」，只能先算 warn | 待主统筹分派 |
+| [TD-592](#td-592) | P3 | delivery | ops-context.yaml 两条决策记录的依据还按人和日期写，文件在 no_d10_paths 里，ready/ 不收，等下一次真改一起改 | 不用批 |
 
 ## 条目
 
@@ -353,6 +354,18 @@
 - **修法**：插件在 freshness_summary 每项（或 status 顶层）给出该 session 的「该有的时间」（due_at，按交易日历算，与 doctor 用的同一来源）。Console 照它分：过了 due_at 还没有 → fail；没到 → boundary，句子写「due HH:MM」。没给 due_at 的照旧 warn。
 - **防线**：console 加测试：给 due_at 时两种情形分别出 fail / boundary；不给时 warn。插件一侧在 status 合约测试里钉住 due_at 字段。
 - **验收**：收盘前打开 Owner Console，没跑的 feed 显示 boundary 和 due 时间；过了 due_at 仍没有的显示 fail（系统读数）。
+
+### TD-592
+
+**P3 · delivery · ops-context.yaml 两条决策记录的依据写法不合 LAW-1 四，文件在 no_d10_paths 里，只能跟下一次真改一起改**
+
+- **状态**：判为暂不开（CI 线，2026-11-30）。
+- **证据**：bifrost-platform `config/ops-context.yaml:860`（conclusion）和 `:1214`（note），bifrost-trade-infra `k8s/components/platform-config/config/ops-context.yaml` 同两行，依据写成人加日期，没写成「决定 日期」。两份副本必须逐字节一致（ci-infra 的 parity 检查）。这个文件在签名规则的 no_d10_paths 里：ready/ 合入不收（precheck no-d10-paths），平台 PROD 发布碰到它也要出卡。
+- **影响**：残留扫描里剩 4 行；不影响任何判定或读数。
+- **为什么暂不开**：现在改只能走手推和发布卡，要 Owner 动手两次，回报是读数里少 4 行。
+- **修法**：下一次因为 D10 或项目状态真要改这个文件的那次，把两行的依据改成「决定 2026-09-27」「决定 2026-07-11」，平台和 infra 两份同一次改。
+- **什么时候重开**：ops-context.yaml 有任何一次真改。
+- **防线**：没有可行的。这类写法的新增由立法线的残留扫描量，只报不拦。
 
 ### TD-591
 
