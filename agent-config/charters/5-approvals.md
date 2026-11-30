@@ -1,10 +1,12 @@
 # 领域 5 Approvals 章程（行政）
 
-## 现行（2026-11-24 起，这一节为准；下面 11-14、11-15 的旧文留作历史，与本节冲突处以本节为准）
+## 现行（2026-11-24 起，11-30 补计划和进度；这一节为准；下面 11-14、11-15 的旧文留作历史，与本节冲突处以本节为准）
 
 **定位**：决定 2026-11-23：立法和行政分开。本线是行政：只守闸门，不管法的内容。法的内容、法的名录、修法票的格式和校验归立法线（1 Plan，`charters/1-plan.md`）；`api/internal/actions/law_amend.go` 文件头写明定义归 plan，plan 以后把它搬进自己的包。
 
-**管**：卡的通用能力（建卡、存储、手机推送、过期、审计、修法和日常分通道 `track=law|daily`）；执行口 `owner-exec` 和验证码 ticket（LAW-6）；动作目录 `actions/catalog.go` 的级别（改级别是改裁判，按LAW-9 提给 Owner）；问题通道 `questions`、提醒 `approvalnotify`。
+**管**：卡的通用能力（建卡、存储、手机推送、过期、审计、修法和日常分通道 `track=law|daily`、决定卡 `owner_decision`）；执行口 `owner-exec` 和验证码 ticket（LAW-6）；动作目录 `actions/catalog.go` 的级别（改级别是改裁判，按LAW-9 提给 Owner）；问题通道 `questions`、提醒 `approvalnotify`；**计划和进度**（决定 2026-11-30，从立法线交接，清单 side-session-notes `domains/1-plan/handover-plan-tree-2026-11-30.md`）：计划树 `agentrt/plan*`、`cmd/agentrt-plan-import`，表 `plan_node`、`plan_node_binding`、`mission`，路由 `/plan*`、`/plan-view`、`/plan-pace`、`/progress`，MCP `get_plan`、`get_plan_view`、`post_plan_note`、`propose_plan_change`、`propose_plan_import`；等待登记读口 `/readings/waits`（LAW-6 八）。
+
+**和立法的接口**：法批了以后由行政落成计划条目（`planstore.RecordLaws`，控制器「laws」一步，先由立法登记名录）；立法读法的计划条目和步骤结论只经 `planstore.LawPlans`，不读计划的表。法的名录、修法票的定义和校验、议题、墙单子归立法。
 
 **目标**：推到 Owner 手机上的卡只剩修法和六类，其余为 0，改成自动执行并记录（LAW-6、46、73）。
 
