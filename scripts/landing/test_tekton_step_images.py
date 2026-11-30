@@ -62,7 +62,6 @@ def test_no_step_image_names_the_registry_cluster_service():
 
 def test_walk_sees_task_and_inline_steps():
     # Positive control: a Task step, an inline Pipeline step and the ci-infra step are in the walk.
-    # (2026-11-30: the S5 files this used to name were removed as dead code; same shapes, live files.)
     seen = {(name, where) for name, where, _ in document_images()}
     assert ('task-ci-cache-trim.yaml', 'Task/bifrost-ci-cache-trim/spec/steps/trim') in seen
     assert ('pipeline-land.yaml', 'Pipeline/bifrost-land/spec/tasks/1/taskSpec/steps/land') in seen
