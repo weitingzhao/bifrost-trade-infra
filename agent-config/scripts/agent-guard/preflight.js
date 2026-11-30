@@ -272,7 +272,7 @@ const WHOLE_TREE = /^(\.|\.\/|\*)$/
 /** 单横杠短 flag 里带 a（-a / -am / -av…）；--amend 这类长 flag 不算。 */
 const shortFlagHasA = f => /^-[a-zA-Z]+$/.test(f) && f.includes('a')
 
-// wall: preflight.shared-worktree law: LAW-9 三 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30
+// wall: preflight.shared-worktree law: LAW-5 九 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30
 function sharedWorktreeRules(cmd) {
   if (isRead(cmd) || isFileWrite(cmd)) return null
 
