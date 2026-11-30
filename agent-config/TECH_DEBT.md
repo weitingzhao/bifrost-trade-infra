@@ -339,8 +339,20 @@
 | [TD-589](#td-589) | P3 | cicd | 动作记录有 regret 字段，却没记撤法到底用没用过、实际撤回用了多久，后悔药有没有效看不出来 | 不用批 |
 | [TD-590](#td-590) | P3 | market-data | Owner 的 Market data 格写「Missing」时判不了是否已到期：数据里没有「该有的时间」，只能先算 warn | 待主统筹分派 |
 | [TD-592](#td-592) | P3 | delivery | ops-context.yaml 两条决策记录的依据还按人和日期写，文件在 no_d10_paths 里，ready/ 不收，等下一次真改一起改 | 不用批 |
+| [TD-593](#td-593) | P3 | platform | 平台的动作表里有 8 个载荷业务动作（IB 网关 4 个、行情插件 2 个、Trade 库克隆 2 个），平台本不该认识这些业务 | 不用批 |
 
 ## 条目
+
+### TD-593
+
+**P3 · platform · 平台动作表认识载荷业务：IB 网关、行情插件、Trade 库克隆共 8 个动作**
+
+- **状态**：登记，等载荷那条线轮到时处理（#809：这一轮的法审只管多 Agent 架构的仓库，不动业务）。
+- **证据**：bifrost-platform `api/internal/actions/catalog.go` 里 `Domain: "payload"` 的 8 个动作：`ib_reconnect`、`ib_mode`、`ib_maintenance`、`ib_self_heal`、`market_data_heal`、`market_data_delete`、`trigger_data_clone`、`update_data_clone_schedule`。它们的级别、参数和说明写在平台里，路由在 `config/domain-ownership.json` 登记为 payload 的合约。
+- **影响**：根 CLAUDE.md §1 的验证测试不过：把平台搬去管别的应用，动作表里还带着 IB、行情和 `bifrost_prod` 的知识。改这些动作的级别要改平台的信任锚文件。
+- **修法**：动作表留通用的形状（调插件路由、级别、参数校验），具体动作由载荷一侧用合约登记：插件在自己的清单里声明它开放的动作和级别，平台按登记读入，像事件登记表一样。平台代码里不再出现这些名字。
+- **什么时候重开**：载荷那条线开工，或者法审范围扩到载荷。
+- **防线**：`api/internal/actions/catalog_domain_test.go` 要求每个动作写明领域，且路由已登记为合约的要和合约的领域一致，所以载荷动作数一眼可数（GET /api/v1/actions 的 domain 字段）。新加载荷动作不拦：拦是改裁判，没有事故支撑。
 
 ### TD-590
 
