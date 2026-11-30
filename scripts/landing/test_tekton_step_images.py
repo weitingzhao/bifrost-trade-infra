@@ -60,38 +60,37 @@ def test_no_step_image_names_the_registry_cluster_service():
     assert violations() == []
 
 
-def test_walk_sees_the_s5_and_ci_infra_steps():
-    # Positive control: the images the Owner's run and TD-467 are about are in the walk.
+def test_walk_sees_task_and_inline_steps():
+    # Positive control: a Task step, an inline Pipeline step and the ci-infra step are in the walk.
+    # (2026-11-30: the S5 files this used to name were removed as dead code; same shapes, live files.)
     seen = {(name, where) for name, where, _ in document_images()}
-    assert ('task-s5-check.yaml', 'Task/bifrost-s5-check/spec/steps/check') in seen
-    assert ('task-s5-fetch.yaml', 'Task/bifrost-s5-fetch/spec/steps/fetch') in seen
-    assert ('pipeline-build-s5-checker.yaml',
-            'Pipeline/bifrost-build-s5-checker/spec/tasks/5/taskSpec/steps/read-materials') in seen
+    assert ('task-ci-cache-trim.yaml', 'Task/bifrost-ci-cache-trim/spec/steps/trim') in seen
+    assert ('pipeline-land.yaml', 'Pipeline/bifrost-land/spec/tasks/1/taskSpec/steps/land') in seen
     assert ('task-ci-infra-resolve.yaml', 'Task/bifrost-ci-infra-resolve/spec/steps/resolve') in seen
     assert sum(1 for name, _ in seen if name.startswith('task-')) >= 30
 
 
 def test_service_name_in_a_task_or_inline_step_is_reported(tmp_path):
-    for name in ('task-s5-check.yaml', 'pipeline-build-s5-checker.yaml', 'task-ci-infra-clone.yaml'):
+    for name in ('task-ci-cache-trim.yaml', 'pipeline-land.yaml', 'task-ci-infra-clone.yaml', 'pipeline-ci-engine.yaml'):
         (tmp_path / name).write_text((TEKTON / name).read_text())
     assert violations(tmp_path) == []
-    service = 'registry.cicd.svc.cluster.local:5000/bifrost-s5-checker@'
-    task = tmp_path / 'task-s5-check.yaml'
-    task.write_text(task.read_text().replace('192.168.10.73:30500/bifrost-s5-checker@', service))
-    pipeline = tmp_path / 'pipeline-build-s5-checker.yaml'
-    pipeline.write_text(pipeline.read_text().replace('192.168.10.73:30500/bifrost-s5-checker@', 'registry.cicd.svc:5000/bifrost-s5-checker@'))
+    node = '192.168.10.73:30500/bifrost-ci-infra-tools@'
+    task = tmp_path / 'task-ci-cache-trim.yaml'
+    task.write_text(task.read_text().replace(node, 'registry.cicd.svc.cluster.local:5000/bifrost-ci-infra-tools@'))
+    pipeline = tmp_path / 'pipeline-land.yaml'
+    pipeline.write_text(pipeline.read_text().replace(node, 'registry.cicd.svc:5000/bifrost-ci-infra-tools@'))
     found = violations(tmp_path)
     assert [v.split(': ')[0] + ': ' + v.split(': ')[1] for v in found] == [
-        'pipeline-build-s5-checker.yaml: Pipeline/bifrost-build-s5-checker/spec/tasks/5/taskSpec/steps/read-materials',
-        'task-s5-check.yaml: Task/bifrost-s5-check/spec/steps/check',
+        'pipeline-land.yaml: Pipeline/bifrost-land/spec/tasks/1/taskSpec/steps/land',
+        'task-ci-cache-trim.yaml: Task/bifrost-ci-cache-trim/spec/steps/trim',
     ]
     # Kaniko still pushes through the Service name from inside the pod: an arg, not an image.
-    assert 'registry.cicd.svc.cluster.local:5000/bifrost-s5-checker:' in pipeline.read_text()
+    assert 'registry.cicd.svc.cluster.local:5000/bifrost-engine:' in (tmp_path / 'pipeline-ci-engine.yaml').read_text()
     assert not any('build-and-push' in v for v in found)
 
 
 def test_only_a_cluster_service_host_is_a_violation():
-    for image in ('192.168.10.73:30500/bifrost-s5-checker@sha256:' + '1' * 64,
+    for image in ('192.168.10.73:30500/bifrost-ci-infra-tools@sha256:' + '1' * 64,
                   'gcr.io/kaniko-project/executor:v1.23.2', 'python:3.12-slim-bookworm', 'alpine',
                   'ghcr.io/svc.cluster.local/tool:1'):
         assert not CLUSTER_SERVICE_HOST.match(image), image

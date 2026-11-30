@@ -128,13 +128,6 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): post-deploy smoke image"
     },
-    "docker/s5-checker": {
-      "domains": [
-        "verification"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): build-time contract checker image"
-    },
     "docs": {
       "domains": [
         "tenant"
@@ -290,13 +283,6 @@
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): CI / landing pipeline"
     },
     "k8s/cicd/tekton/pipeline-ci-python.yaml": {
-      "domains": [
-        "verification"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): CI / landing pipeline"
-    },
-    "k8s/cicd/tekton/pipeline-ci-s5.yaml": {
       "domains": [
         "verification"
       ],
@@ -764,13 +750,6 @@
       ],
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): release gate"
-    },
-    "scripts/s5": {
-      "domains": [
-        "verification"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): build-time contract checker"
     },
     "scripts/sync_platform_k8s_config.sh": {
       "domains": [
