@@ -13,6 +13,9 @@ defaultRules:
   disabled:
     # kubernetes-system group: k3s kubelet/apiserver patch skew is normal.
     KubeVersionMismatch: true
+    # etcd group: replaced by BifrostEtcdFragmentationNearQuota (k8s/monitoring/bifrost-alerting-rules.yaml),
+    # which also needs the file past half the quota (compute line, ev-227031, 2026-11-30).
+    etcdDatabaseHighFragmentationRatio: true
 
 kubeControllerManager:
   enabled: false
