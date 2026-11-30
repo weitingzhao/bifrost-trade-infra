@@ -429,7 +429,7 @@ wait_for_ci() {
     kubectl -n "${CICD_NAMESPACE}" get pipelineruns -l tekton.dev/pipeline=bifrost-ci-platform -o json >"${runs_py}.platform"
     code=0
     # R5:5.7-1: with BIFROST_RELEASE_REQUIRE_FULL_CI=on a release takes only a full
-    # run as a SHA's CI. Off by default (the Owner, 2026-11-06: no users yet), a
+    # run as a SHA's CI. Off by default (决定 2026-11-06: no users yet), a
     # green partial run (console, or a landing's incremental run) counts too, as the
     # PROD pipeline's requireFullCI does.
     full=()

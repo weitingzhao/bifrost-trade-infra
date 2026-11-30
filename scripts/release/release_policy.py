@@ -59,7 +59,7 @@ def canonical(doc: dict) -> str:
 
 
 # The command of the owner_run_command card that signs a staged candidate
-# (TD-576, Owner 2026-11-15). The Owner approves the card with his one-time
+# (TD-576, 决定 2026-11-15). The Owner approves the card with his one-time
 # code; owner-exec runs this as cluster administrator. It names the text only
 # by its sha256: the text lists the D10 paths, and platform-api classifies a
 # command whose words name one as tier X. One line, no background process,
