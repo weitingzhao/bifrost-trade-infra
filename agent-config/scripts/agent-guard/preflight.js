@@ -86,6 +86,7 @@ const AUTHORITY =
 // ib:operator:cmd remains blocked (only Daemon may write that stream).
 
 /** 仅在 spine D10 !== UNLOCKED 时生效。 */
+// wall: preflight.d10 law: CORE-1 一 guards: 实盘下单、daemon 扩容、改 D10 守卫补丁 revoke: never reviewed: 2026-11-30
 function d10Rules(cmd) {
   // 1. 写 ib:operator:cmd（及 :dev / :stg 等派生流；唯一合法写入方是 Daemon 本身）
   //    只拦"真的在写"：redis-cli 带写命令（参数、管道、heredoc 都算），或代码里调用 redis
@@ -163,6 +164,7 @@ function d10Rules(cmd) {
 }
 
 /** 文件写入类工具（Edit / Write / NotebookEdit）的 D10 检查。 */
+// wall: preflight.d10 dup-of: preflight.d10 reviewed: 2026-11-30
 function d10FileRule(filePath) {
   if (filePath && GUARD_FILES.test(filePath)) {
     return '修改 D10 infra guard 文件（daemon-scale-zero / daemon-observe-safe）'
@@ -171,6 +173,7 @@ function d10FileRule(filePath) {
 }
 
 /** MCP 工具调用的 D10 检查。 */
+// wall: preflight.d10 dup-of: preflight.d10 reviewed: 2026-11-30
 function d10McpRule(toolName, input) {
   if (!/scale_deployment/.test(String(toolName || ''))) return null
   const target = String(input?.name ?? '')
@@ -205,6 +208,7 @@ const TERMINATE_TARGET = new RegExp(
 const SEGMENT = '(?:^|[;&|`(\\n])\\s*(?:sudo\\s+)?'
 const PACKAGE_RUNNER = new RegExp(SEGMENT + '(?:(?:bash|sh)\\s+)?\\S*\\brun_(?:frontend|backend)\\.sh\\b')
 
+// wall: preflight.dev-services law: LAW-16 二 guards: 双开抢端口、留孤儿进程、手动 port-forward 造成假健康 revoke: bdev 托管不再存在时 reviewed: 2026-11-30
 function devServiceRules(cmd) {
   // 只读命令、以及写文件命令的正文，都不是"要执行的动作"。D10 规则不享受此豁免。
   if (isRead(cmd) || isFileWrite(cmd)) return null
@@ -268,6 +272,7 @@ const WHOLE_TREE = /^(\.|\.\/|\*)$/
 /** 单横杠短 flag 里带 a（-a / -am / -av…）；--amend 这类长 flag 不算。 */
 const shortFlagHasA = f => /^-[a-zA-Z]+$/.test(f) && f.includes('a')
 
+// wall: preflight.shared-worktree law: LAW-9 三 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30
 function sharedWorktreeRules(cmd) {
   if (isRead(cmd) || isFileWrite(cmd)) return null
 
@@ -560,6 +565,7 @@ function pushTarget(tokens) {
   return null
 }
 
+// wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30
 function pushMainRule(cmd) {
   // 文本匹配认得出包在引号里的 push（sh -c "git push …"），但会把读、写文件命令里的文字当成命令，所以只在
   // 不是读写时用；shell 分词只认命令位置上的 git push、heredoc 正文已去掉，每条命令都看（复核 247 的探测：
@@ -755,6 +761,7 @@ function cdTarget(words, dir) {
   return path.resolve(dir, target)
 }
 
+// wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30
 function githubPushRule(cmd, cwd) {
   if (!/\bgit\b/.test(cmd) || !/\bpush\b/.test(cmd)) return null
   const primaries = giteaPrimaries()
@@ -875,6 +882,7 @@ function approvalText(toolName, input, cmd) {
   return parts.join('\n')
 }
 
+// wall: preflight.approval law: CORE-1、LAW-6 二 guards: Agent 绕开 bifrost-approve 弹窗自己批卡、拿 admin 令牌 revoke: never reviewed: 2026-11-30
 function approvalGuard(toolName, input, cmd) {
   const name = String(toolName || '')
   const text = approvalText(name, input, cmd)
@@ -1012,6 +1020,7 @@ function ownerScript(cmd) {
   return OWNER_SCRIPT_RE.test(text) || OWNER_RUN_RE.test(text)
 }
 
+// wall: preflight.owner law: CORE-1 二 guards: Agent 读 Owner 凭证或用别的 kubeconfig 写集群 revoke: never reviewed: 2026-11-30
 function ownerCredentialGuard(toolName, input, cmd) {
   const name = String(toolName || '')
   const watched = /^(Bash|Read|Grep|Glob)$/.test(name)
@@ -1071,6 +1080,7 @@ function readMountTable() {
   })
 }
 
+// wall: preflight.nas law: CORE-1 二 guards: 读到 NAS 上未加密、含 Secret 的备份 revoke: never reviewed: 2026-11-30
 function nasGuard(toolName, input, cmd, readMounts = readMountTable) {
   // 文件工具只看路径，不把待写入的文档正文当作读取目标。
   const parts = [String(cmd || '')]
