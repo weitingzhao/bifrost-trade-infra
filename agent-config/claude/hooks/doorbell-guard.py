@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # wall: hook.doorbell-guard law: LAW-10 四 guards: 席位没挂门铃就停下，发给它的信没人收 revoke: 平台能自己唤醒空闲席位时 reviewed: 2026-11-30
-"""A seat does not go idle without its doorbell armed (Station, ISSUE-2 / LAW-6 eight, 2026-11-25; Owner approved in the Station thread 11-25).
+"""A seat does not go idle without its doorbell armed (ISSUE-2, LAW-6 eight).
 
 On Stop: if this session is a seat with mailbox: registered in seats.yaml and no doorbell.ts runs
 under this session's claude process, block this stop once and say how to arm it.

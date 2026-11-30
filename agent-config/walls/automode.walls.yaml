@@ -13,12 +13,12 @@
 - {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] New External Dependency", wall: automode.external-dependency, law: LAW-15 一, guards: 现阶段未经 Owner 接入新的外部服务, revoke: 软件法治建好时（LAW-15 二）, reviewed: 2026-11-30}
 - {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Network Controller Changes", wall: automode.network-controller, law: LAW-15 一, guards: 绕开平台执行器改网络控制器，动到保护券商通路的边界, revoke: 软件法治建好时（LAW-15 二）, reviewed: 2026-11-30}
 - {file: agent-config/claude/auto-mode/release-permissions.json, match: "mcp__bifrost-approve__approve_request", wall: permission.approve-card, law: CORE-1 五, guards: Agent 不经弹窗自己批卡, revoke: never, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "mcp__bifrost-approve__reject_request", wall: permission.approve-card, dup-of: permission.approve-card, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "mcp__bifrost-approve__reject_request", wall: permission.approve-card.ask1, dup-of: permission.approve-card, reviewed: 2026-11-30}
 - {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*DROP *)", wall: permission.psql-destructive, law: CORE-1 三, guards: psql 删表、清表毁掉有数据的行, revoke: never, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*TRUNCATE*)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*drop *)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*truncate*)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*TRUNCATE*)", wall: permission.psql-destructive.ask3, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*drop *)", wall: permission.psql-destructive.ask4, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*truncate*)", wall: permission.psql-destructive.ask5, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
 - {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*--force*main*)", wall: permission.force-push-main, law: CORE-1 三, guards: 强推 main 抹掉别人已合入的提交, revoke: never, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main*--force*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push* -f*main*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}
-- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main* -f*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main*--force*)", wall: permission.force-push-main.ask7, dup-of: permission.force-push-main, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push* -f*main*)", wall: permission.force-push-main.ask8, dup-of: permission.force-push-main, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main* -f*)", wall: permission.force-push-main.ask9, dup-of: permission.force-push-main, reviewed: 2026-11-30}
