@@ -1,0 +1,65 @@
+# promtool unit test for BifrostNodeDiskIOSaturation.
+# Origin: 2026-11-30, compute line ev-229778 (and 11-26): the chart's NodeDiskIOSaturation fired on
+# the NAS for md1/dm-0 at a weighted IO rate of ~20 while the member disks sda-sdc were 8% busy with a
+# queue of 0.84-0.92. md and dm on the NAS no longer count; physical disks there and every device
+# elsewhere keep the chart's threshold.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # The 11-30 state: md1 and dm-0 queue ~20, sda queue under 1. Nothing fires.
+  - name: nas md and dm do not fire
+    interval: 1m
+    input_series:
+      - series: 'node_disk_io_time_weighted_seconds_total{job="node-exporter",host="nas",instance="192.168.10.20:9100",device="md1"}'
+        values: '0+1200x45'
+      - series: 'node_disk_io_time_weighted_seconds_total{job="node-exporter",host="nas",instance="192.168.10.20:9100",device="dm-0"}'
+        values: '0+1200x45'
+      - series: 'node_disk_io_time_weighted_seconds_total{job="node-exporter",host="nas",instance="192.168.10.20:9100",device="sda"}'
+        values: '0+54x45'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostNodeDiskIOSaturation
+        exp_alerts: []
+
+  # Positive control for the case above: a NAS member disk with a queue of 20 still fires.
+  - name: nas physical disk fires
+    interval: 1m
+    input_series:
+      - series: 'node_disk_io_time_weighted_seconds_total{job="node-exporter",host="nas",instance="192.168.10.20:9100",device="sdb"}'
+        values: '0+1200x45'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostNodeDiskIOSaturation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              host: nas
+              instance: 192.168.10.20:9100
+              device: sdb
+            exp_annotations:
+              summary: "Disk IO queue is high on sdb"
+              description: "The IO queue (aqu-sz) on sdb at 192.168.10.20:9100 has been above 10 for 30 minutes, now 20.00: the disk may be saturated. On the NAS only physical disks are judged; md and dm read high without the disks behind them being busy."
+
+  # In-cluster nodes have no host label and keep the chart's devices, dm included.
+  - name: cluster node dm still fires
+    interval: 1m
+    input_series:
+      - series: 'node_disk_io_time_weighted_seconds_total{job="node-exporter",instance="192.168.10.73:9100",device="dm-0"}'
+        values: '0+1200x45'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostNodeDiskIOSaturation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: 192.168.10.73:9100
+              device: dm-0
+            exp_annotations:
+              summary: "Disk IO queue is high on dm-0"
+              description: "The IO queue (aqu-sz) on dm-0 at 192.168.10.73:9100 has been above 10 for 30 minutes, now 20.00: the disk may be saturated. On the NAS only physical disks are judged; md and dm read high without the disks behind them being busy."

@@ -601,6 +601,25 @@ spec:
             summary: "etcd is fragmented and its file is past half the quota"
             description: "etcd on {{ $labels.instance }} uses under half of its database file, and the file is over half of the backend quota. Defragment before the quota is reached (a write pause on the single control plane): plan it as an owner card."
 
+        # Replaces the chart's NodeDiskIOSaturation (disabled in scripts/k3s/values-kube-prometheus.yaml).
+        # On the NAS, md (RAID 5) and dm devices count the time requests wait in their own queue as
+        # in flight, so their weighted IO time reads ~20 while the member disks sda-sdc are 8% busy with
+        # a queue under 1 (compute line ev-229778, 2026-11-30, and 11-26). There only the physical
+        # disks are judged; elsewhere the chart's devices and threshold are kept.
+        - alert: BifrostNodeDiskIOSaturation
+          expr: |
+            (
+              rate(node_disk_io_time_weighted_seconds_total{job="node-exporter",host!="nas",device=~"(/dev/)?(mmcblk.p.+|nvme.+|rbd.+|sd.+|vd.+|xvd.+|dm-.+|md.+|dasd.+)"}[5m])
+              or
+              rate(node_disk_io_time_weighted_seconds_total{job="node-exporter",host="nas",device=~"(/dev/)?(nvme.+|sd.+)"}[5m])
+            ) > 10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disk IO queue is high on {{ $labels.device }}"
+            description: "The IO queue (aqu-sz) on {{ $labels.device }} at {{ $labels.instance }} has been above 10 for 30 minutes, now {{ printf \"%.2f\" $value }}: the disk may be saturated. On the NAS only physical disks are judged; md and dm read high without the disks behind them being busy."
+
         # TD-248: Alertmanager reports a webhook it cannot deliver to — the ntfy
         # relay on Mac mini .50 or the PROD platform-api audit webhook. When it is
         # the relay, this page cannot reach the Owner through it; the .52 peer

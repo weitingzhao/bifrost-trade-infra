@@ -16,6 +16,9 @@ defaultRules:
     # etcd group: replaced by BifrostEtcdFragmentationNearQuota (k8s/monitoring/bifrost-alerting-rules.yaml),
     # which also needs the file past half the quota (compute line, ev-227031, 2026-11-30).
     etcdDatabaseHighFragmentationRatio: true
+    # node-exporter group: replaced by BifrostNodeDiskIOSaturation (k8s/monitoring/bifrost-alerting-rules.yaml),
+    # which judges only physical disks on the NAS (compute line, ev-229778, 2026-11-30).
+    NodeDiskIOSaturation: true
 
 kubeControllerManager:
   enabled: false
