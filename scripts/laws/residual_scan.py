@@ -299,6 +299,22 @@ def excepted(c, allowed):
     return False
 
 
+def registry_gap(root=None, tiers=("foundation", "shared")):
+    """Repositories the registry (k8s/cicd/repositories.yaml) lists in these tiers that are not
+    checked out under the root: a scan of the workspace never reads them, so they are named,
+    not silently skipped (audit 2026-11-30: bifrost-engine lives only in Gitea)."""
+    root = pathlib.Path(root or ROOT)
+    reg = root / "bifrost-trade-infra" / "k8s" / "cicd" / "repositories.yaml"
+    if not reg.exists():
+        return []
+    out = []
+    for line in reg.read_text().splitlines():
+        m = re.search(r"name:\s*([A-Za-z0-9._-]+).*?tier:\s*([a-z]+)", line)
+        if m and m.group(2) in tiers and not (root / m.group(1) / ".git").exists():
+            out.append(m.group(1))
+    return out
+
+
 def repos():
     return sorted(p for p in ROOT.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists() and not p.name.endswith("-archived"))
 
@@ -428,6 +444,10 @@ def main():
     print(f'shadow: {len(sh)} dated Owner rules in governance files outside the framework')
     print(f'owner asks: {len(asks)} undated lines asking the Owner, not tied to a law (for review; not part of LAW-1 s1)')
     print(f'issues: {len(irefs)} citations of an Owner issue; stale (dropped or no such issue): {report["issues"]["stale"]}')
+    gap = registry_gap()
+    report["not_scanned"] = gap
+    if gap:
+        print(f"not scanned: {gap} (in the registry, not checked out under the root; pass --root with them cloned)")
     print(f'words: {len(target)} lines in {report["words"]["files"]} files carry the Owner\'s words or an Owner date (target 0): {words_by}')
     attr_by = {}
     for w in attr:

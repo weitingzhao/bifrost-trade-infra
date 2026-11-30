@@ -42,7 +42,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from residual_scan import OWNER_WORDS  # noqa: E402
+from residual_scan import OWNER_WORDS, registry_gap  # noqa: E402
 
 RULE = 3
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -175,7 +175,10 @@ def main(argv=None):
     if a.sample:
         rnd = random.Random(RULE)
         out["sample"] = {c: rnd.sample([h for h in hits if h["category"] == c], min(a.sample, totals[c])) for c in totals}
+    out["not_scanned"] = registry_gap(root)
     print(f"comment scan rule {RULE}: {totals} in {len(repos)} repositories")
+    if out["not_scanned"]:
+        print(f"  not scanned: {out['not_scanned']} (in the registry, not checked out under the root)")
     for repo, dirs in by.items():
         s = {c: sum(d.get(c, 0) for d in dirs.values()) for c in totals}
         print(f"  {repo}: {s}")

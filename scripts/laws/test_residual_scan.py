@@ -184,3 +184,16 @@ def test_deferred_lines_are_matched_by_text(tmp_path):
     assert scan.is_deferred(hit, d)
     # Control: the same text in another file is still counted.
     assert not scan.is_deferred(dict(hit, path="config/y.yaml"), d)
+
+
+# Origin: 2026-11-30 (Owner asked whether every code file was scanned): bifrost-engine
+# lives only in Gitea, so the workspace scans never read it; the gap is named.
+def test_registry_gap_names_repositories_not_checked_out(tmp_path):
+    reg = tmp_path / "bifrost-trade-infra" / "k8s" / "cicd"
+    reg.mkdir(parents=True)
+    (tmp_path / "bifrost-trade-infra" / ".git").mkdir()
+    (reg / "repositories.yaml").write_text(
+        "  - {name: bifrost-trade-infra, tier: foundation, domain: foundation}\n"
+        "  - {name: bifrost-engine, tier: shared, domain: foundation}\n"
+        "  - {name: bifrost-trade-api, tier: payload, domain: payload}\n")
+    assert scan.registry_gap(tmp_path) == ["bifrost-engine"]
