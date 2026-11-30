@@ -328,7 +328,7 @@
 | [TD-573](#td-573) | P2 | cicd | 运行名只取计划号前 8 位，碰撞后任务派不出去 | 不用批 |
 | [TD-574](#td-574) | P2 | cicd | 仓库根 Go 模块无法构建模块级计划 | 不用批 |
 | [TD-575](#td-575) | P3 | cicd | 单元任务续派每轮仍重算年轻提交的计划 | 不用批 |
-| [TD-578](#td-578) | P2 | owner-exec | 还有几件事 Owner 只能在电脑上办：Mac 上的执行口没做、解冻的签名、一次性库步骤、装进集群的自举清单、应用 auto mode 规则 | 不用批 |
+| [TD-578](#td-578) | P2 | owner-exec | 还有几件事 Owner 只能在电脑上办：Mac 执行口读不到钥匙串、解冻的签名、一次性库步骤、装进集群的自举清单、auto mode 规则的 CLI 补核 | 不用批 |
 | [TD-579](#td-579) | P1 | governance | Owner 定的法还有 8 条没落进规则文件（`OWNER_LAW.md` 标「未落」的行） | 其中 5 条要你重签发布规则 |
 | [TD-580](#td-580) | P2 | owner-exec | 执行卡的建卡检查不防「GET 也能读 Secret 内容、也能打 /proxy」 | 安全/凭据（要你批） |
 | [TD-581](#td-581) | P3 | cicd | 测试 TestThreadInboxBacklogMustNotStarveSweep 在集群 CI 里会红：13 秒期限只比 10 秒投递预算多 3 秒 | 不用批 |
@@ -489,12 +489,12 @@
 - **状态**：未开始。
 - **Claim**：LAW-6 要求要他动手的事手机上都办得完。`agent-config/OWNER_EXEC.md`「还有哪些情况要他回电脑」第 2、3（解冻）、6、7、9 条现在办不到。
 - **证据**：
-  - 第 2 条：在他 Mac 上执行的那一种执行口没做（`OWNER_EXEC.md` 自己写明）。
+  - 第 2 条：Mac 上的执行口已有（`runner=host`、`host=work-mac`，#822 跑通），但在 launchd 下读不到钥匙串，要登录的本机命令失败（#818）。
   - 第 6 条：`docs/RELEASE.md`「一次性 DB 步骤」，PROD 的 before 步骤每行 `commit:` 出一张执行卡，批完后命令仍由他在电脑上跑；`scripts/release/db-steps.d/README.md` 写的也是 "for the Owner to run in their own terminal"。
   - 第 7 条：`docs/RELEASE.md`「Owner 应用这道检查时」和冻结检查的 Task（两处写明不走 apply 流水线）。
-  - 第 9 条：`agent-config/claude/auto-mode/apply-auto-mode.sh` 写的是他本机用户级的设置文件。
+  - 第 9 条：应用已经走 Mac 执行口的卡（#822，exit 0，python 核对设置文件与 infra main 18dd342c 的规则一致）；`apply-auto-mode.sh` 结尾的 `claude auto-mode config` 补核在执行口里报 Invalid API key（#818），分类器实际读到的规则还没人核。
 - **没验证的**：第 6、7 条能不能改成一张自带内容的执行卡（清单或命令用 heredoc 带在卡里，由集群里的执行口跑）。执行口够不着数据库的网络，`kubectl exec` 进 `data` 里的 Postgres 过不过准入策略没试；带整份 Task 的命令有多长、收不收没量。
-- **修法方向**：先量第 6、7 条在执行口里跑不跑得了，跑得了就只改文字和卡的写法；跑不了再定做 Mac 上的执行口还是给这几件各做一个平台动作。第 9 条要他的机器。第 3 条只剩解冻：平台已认集群里第二把钥匙签的解冻，缺一张带解冻文字的执行卡的做法（解冻文字很短、不含 D10 路径，可以直接写在命令里；装上要写 `cicd/bifrost-release-freeze`，没试过）。迁移 Job 见 TD-524。
+- **修法方向**：先量第 6、7 条在执行口里跑不跑得了，跑得了就只改文字和卡的写法；跑不了再定做 Mac 上的执行口还是给这几件各做一个平台动作。第 2、9 条剩的是钥匙串：让 launchd 下的执行口能用他的登录（或给 CLI 一个不靠钥匙串的凭据），做到之前 CLI 补核由他在交互会话里跑。第 3 条只剩解冻：平台已认集群里第二把钥匙签的解冻，缺一张带解冻文字的执行卡的做法（解冻文字很短、不含 D10 路径，可以直接写在命令里；装上要写 `cicd/bifrost-release-freeze`，没试过）。迁移 Job 见 TD-524。
 - **防线**：`OWNER_EXEC.md` 那一节是全仓库唯一的清单；别处写「Owner 自己的终端跑」之类的旧说法由治理一致性检查第 8 节拦（`OWNER_LAW.md` #3）。
 - **验收**：清单里第 2、3、6、7、9 条各自删掉，或写明为什么留着。
 
