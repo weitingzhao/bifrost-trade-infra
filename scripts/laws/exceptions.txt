@@ -7,10 +7,14 @@ bifrost-trade-infra:agent-config/claude/auto-mode/project.autoMode.json:46  # th
 bifrost-trade-infra:k8s/cicd/tekton/pipeline-ci-platform.yaml:49  # inside an inline task script: its text is part of the task's digest, pinned in the freeze chain's effects registry; changes with the next real edit of that script
 bifrost-trade-infra:k8s/cicd/tekton/task-ci-platform-reuse.yaml:49  # inside the task's script: same digest as above
 bifrost-platform:api/internal/agentrt/migrations/*.sql:*  # applied migrations: their checksums are recorded, the text cannot change
-bifrost-platform:api/internal/agentrt/planstore/*_test.go:*  # the register's tests build their own register; its numbers are not the real laws
+bifrost-platform:api/internal/agentrt/lawstore/*_test.go:*  # the register's tests build their own register; its numbers are not the real laws
 bifrost-platform:api/internal/instruments/*:*  # the citation parser and its tests: the numbers are its inputs and examples
 bifrost-platform:console/src/pages/shell/owner/__tests__/lawFramework.test.tsx:*  # the Laws page's tests use their own register
 bifrost-platform:console/src/pages/shell/owner/__tests__/auditConclusionsModel.test.ts:*  # a fixture law 12 and the history of law 85 moving to LAW-6
 bifrost-platform:console/src/pages/shell/owner/auditConclusionsModel.ts:85  # history: says law 85's standard moved to LAW-6 (2026-11-24, #749)
 bifrost-trade-infra:agent-config/claude/auto-mode/project.autoMode.json:*  # the auto mode rules are the Owner's; he changes them
-bifrost-platform:api/internal/agentrt/planstore/lawcode.go:LAW-4  # says LAW-4 stays unused (89 became CORE-1); naming the gap is the point
+bifrost-platform:api/internal/agentrt/lawstore/lawcode.go:LAW-4  # says LAW-4 stays unused (89 became CORE-1); naming the gap is the point
+bifrost-platform:api/internal/server/agentrt_laws_test.go:*  # the laws route's test builds its own register
+bifrost-platform:api/internal/catalog/walls_test.go:LAW-99  # a made-up law code: the walls scan must mark a declaration naming no law as stale
+bifrost-platform:console/src/pages/shell/owner/__tests__/lawWalls.test.ts:*  # the Walls page's tests use their own register
+bifrost-platform:console/src/pages/shell/owner/__tests__/ownerIssues.test.ts:*  # the issues page's tests use their own register
