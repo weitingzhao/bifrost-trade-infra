@@ -1,2 +1,3 @@
 #!/bin/sh
+# not-a-wall: 只补血缘尾注（lineage.sh），从不拒绝提交
 exec "$(dirname "$0")/lineage.sh" prepare-commit-msg "$@"

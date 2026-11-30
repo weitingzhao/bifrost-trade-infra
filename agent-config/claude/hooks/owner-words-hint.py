@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# not-a-wall: 写时提醒，只加一行上下文，不返回决定、不拦
 """Tell the writer, at the moment of writing, that code cites ids, not the Owner (Station, LAW-1 four).
 
 Code, tests, docs and config carry LAW-k / ISSUE-n / 「决定 日期」, never the Owner's words or

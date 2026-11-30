@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# not-a-wall: 递身份卡，不返回许可决定、不拦
 """Put the seat's identity card in front of the agent (Station, Owner LAW-5, 2026-11-21).
 
 The card itself is Crew's (charters/seats.yaml + charters/cards/<id>.yaml, rendered by

@@ -1193,25 +1193,33 @@ function evaluate(payload, readMounts = readMountTable) {
   const locked = d10Status() !== 'UNLOCKED'
   const cmd = String(input.command ?? payload.command ?? '')
 
+  // wall: preflight.nas dup-of: preflight.nas reviewed: 2026-11-30
   const nas = nasGuard(toolName, input, cmd, readMounts)
   if (nas) return { deny: true, kind: 'nas', reason: nas }
 
+  // wall: preflight.owner dup-of: preflight.owner reviewed: 2026-11-30
   const owner = ownerCredentialGuard(toolName, input, cmd)
   if (owner) return { deny: true, kind: 'owner', reason: owner }
 
+  // wall: preflight.approval dup-of: preflight.approval reviewed: 2026-11-30
   const approval = approvalGuard(toolName, input, cmd)
   if (approval) return { deny: true, kind: 'approval', reason: approval }
 
   if (cmd) {
+    // wall: preflight.dev-services dup-of: preflight.dev-services reviewed: 2026-11-30
     const dev = devServiceRules(cmd)
     if (dev) return { deny: true, kind: 'dev-services', reason: dev }
+    // wall: preflight.shared-worktree dup-of: preflight.shared-worktree reviewed: 2026-11-30
     const sw = sharedWorktreeRules(cmd)
     if (sw) return { deny: true, kind: 'shared-worktree', reason: sw }
+    // wall: preflight.push-main dup-of: preflight.push-main reviewed: 2026-11-30
     const pm = pushMainRule(cmd)
     if (pm) return { deny: true, kind: 'push-main', reason: pm }
+    // wall: preflight.gitea-primary dup-of: preflight.gitea-primary reviewed: 2026-11-30
     const gp = githubPushRule(cmd, payload.cwd)
     if (gp) return { deny: true, kind: 'gitea-primary', reason: gp }
     if (locked) {
+      // wall: preflight.d10 dup-of: preflight.d10 reviewed: 2026-11-30
       const d10 = d10Rules(cmd)
       if (d10) return { deny: true, kind: 'D10', reason: d10 }
     }

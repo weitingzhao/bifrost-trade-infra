@@ -14,3 +14,11 @@
 | preflight.shared-worktree | preflight 命令 | 硬拦，带路径的写法放行 | 别的会话的在制品被并进无关提交（09-07、09-22 两次事故） | 0 / 0 | 无（git 不认为这是破坏） | 零 | 留（LAW-5 九：共用检出里只暂存、提交自己改过的文件） | 2026-11-30 |
 | preflight.dev-services | preflight 命令 | 可豁免 | 双开抢端口、孤儿进程、假健康 | 0 / 0 | 无 | 零 | 留 | 2026-11-30 |
 | preflight.nas | preflight 命令与读文件 | 六类，硬拦 | 读到未加密的备份 | 0 / 0 | 无 | 零 | 留 | 2026-11-30 |
+| baseline.dup-funcs | code-health 扫描，CI 里比基线（10 个仓库各一个值） | 只减不增的棘轮，超了 CI 红 | 同一概念在仓库里又多一份重复定义 | 没量（CI 的 code-health 失败没进存档） | 无 | 低：超了要么合并、要么说明 | 留 | 2026-11-30 |
+| baseline.unvalidated-api | 同上，前端 | 同上，基线 0 | 前端 api 模块不按合约校验，后端漂移时页面静默读错 | 没量 | 无 | 低 | 留 | 2026-11-30 |
+| baseline.flat-pages | 同上，前端 | 同上 | 页面文件散回领域顶层 | 没量 | 无 | 低 | 留 | 2026-11-30 |
+| baseline.ops-hardcoded-facts | 同上，platform | 同上；是代理指标，看趋势 | Ops 源码里又多出手写的事实 | 没量 | 无 | 中：误报要改写法 | 留 | 2026-11-30 |
+| hook.pre-commit | infra 的 git pre-commit | 硬拦提交，只在动到它守的文件时跑 | 口令和 Secret 值、考试答案进公开仓库 | 没量（本地钩子不上报） | CI 里没有同一道 | 零 | CORE-1 不动 | 2026-11-30 |
+| hook.doorbell-guard | Claude Stop 钩子 | 拦一次停止，第二次放行 | 席位没挂门铃就停下，发给它的信没人收 | 没量（钩子不上报） | 无 | 低：最多多一轮 | 留，平台能自己唤醒空闲席位时撤 | 2026-11-30 |
+
+不是墙、源头标了 `not-a-wall` 的：git 钩子 commit-msg、prepare-commit-msg（只补血缘尾注）；Claude 钩子 owner-words-hint、seat-card、on-session-stop、report-owner-said、report-thread-title（只提醒或上报）。扫描器还不读文件头的 `not-a-wall`，读数里它们暂时仍算无主。

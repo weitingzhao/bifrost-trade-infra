@@ -1,3 +1,4 @@
+// not-a-wall: 上报线程标题，不拦
 'use strict'
 /**
  * Report this session's title to the Ops Platform (TD-197).

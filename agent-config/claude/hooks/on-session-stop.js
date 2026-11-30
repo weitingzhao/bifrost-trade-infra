@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// not-a-wall: Stop 时上报标题和原话，不拦
 /**
  * Claude Code `Stop` hook — 上报本会话的标题给 Commit Lineage（TD-197，见 report-thread-title.js）。
  *
