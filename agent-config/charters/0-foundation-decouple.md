@@ -5,7 +5,7 @@
 ## 1. 管哪块（坏了叫它）
 - **底座领域的楼**【量：`config/domain-ownership.json` 里 foundation 的 buildings，共 10 栋】：bus（总线，日常由 8-2 维护）、runtime（agentrt）、cluster、network、observe、config、identity、entry（`cmd/platform-api`、`cmd/operator-plane`）等。声明了楼就要装下全部包（`TestADomainsBuildingsHoldAllItsPackages`）。
 - **底座包**【量】：`agentrt/eventlog`（事件、哈希链、事务、outbox）、`agentrt/actor`（写入者、令牌、幂等键）；agentrt 迁移文件和 schema（新表由提出的领域设计，落迁移在这里）。
-- **包之间的墙**【量】：`codeguard`（领域墙、测试越界、装配只减不增、公开包、每包有一行、楼装下全部包）、`repoguard`；装配（assembly 领域：`server`、`agentrt/integration`、`planwiring`）只做接线。
+- **包之间的墙**【量】：`codeguard`（领域墙、测试越界、装配只减不增、公开包、每包有一行、楼装下全部包）、`repoguard`；装配（assembly：`server`、`agentrt/integration`、`planwiring` 等组装根，并在本章程内，不单设领域）只做接线：每个领域开一个 `<领域>/assembly` 入口（`Wire(deps)` 返回路由和后台任务，登记为该领域合约里的接口），`server` 只 import 这些入口（LAW-10）。
 - **结构弹性**（唯一 owner；标准是修法票 #719 的 s1–s7）：仓库和领域能分、合、加、升、删；统一仓库名单 `bifrost-trade-infra:k8s/cicd/repositories.yaml`；分层、升降条件、退役做法（共享笔记 `biz-align/r0d-*`）。
 - **platform 里没人认领的代码**：默认归这里（归属表 default）。console 前端实际由 UI 线改（箭10 定）。
 - 不管：规则引擎和发布判定、流水线（CI 线）；归属表和总目录的登记（地图线，只登记不判）；preflight 和钩子（工坊）；界面新功能（各领域）；Trade 五仓和 research。
@@ -33,6 +33,7 @@
 
 ## 6. 现状和缺口
 - 在生产：底座包、墙、统一仓库名单（16 个）、bifrost-engine（共享层，R0C）。
+- 缺口：`server` 还直接 import 各领域内部包（11-30 临时读数：124 条，5 条走 `*/assembly`：delivery、lineage、owner、tenant、verification）。读数是「`server` 的 import 里不是 `*/assembly` 的条数」，终点是 0；12-07 定样板，12-14 前换完，没有可写席位的领域由这里代建、交它审。
 - 缺口：归属表里领域还没有「弹性层」字段（现有 `tier` 0–4 是依赖层，含义不同），等有读者再加；仓库级升降没有真实实例。
 
 ## 和谁有重叠（已裁）
