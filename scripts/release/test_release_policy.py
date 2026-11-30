@@ -89,14 +89,38 @@ class PolicyFileTests(unittest.TestCase):
 
     def test_conditions_are_all_on(self) -> None:
         cond = load(TEMPLATE)["conditions"]
-        for key in ("ci_succeeded", "window_held_by_requester", "no_pending_before_db_steps", "no_ddl",
+        for key in ("ci_succeeded", "no_pending_before_db_steps", "no_ddl",
                     "no_d10_paths", "no_trust_anchor_change"):
             self.assertIs(cond[key], True, key)
+        # [91] (#801 re-sign): the window holder is judged where the run starts
+        # (start_pipeline_run reads Window.HeldBy); the policy read the same store twice.
+        self.assertNotIn("window_held_by_requester", cond)
         # W-55 (Codex review R01): the line-based DDL classifier lets multi-line and
         # unknown statements through. Additive DDL stays off until the allow-list
         # classifier lands and is reviewed independently; every DDL hit waits for the Owner.
         self.assertIs(cond["additive_ddl"], False, "additive_ddl stays off until W-55 is accepted")
         self.assertEqual(cond["revision"], "main-or-tag")
+
+    def test_sync_apps_never_name_a_trade_prod_application(self) -> None:
+        # [123] (#801 re-sign): the policy covers gitops_sync_app for the platform's
+        # own PROD application only; a Trade PROD sync is a Trade PROD release (CORE-1 四).
+        apps = load(TEMPLATE)["sync_apps"]
+        self.assertEqual(apps, ["bifrost-platform-prod"])
+        for trade in ("bifrost-prod", "finance-prod"):
+            self.assertNotIn(trade, apps)
+        for app in apps:
+            self.assertTrue((ROOT / "k8s/cicd/applications" / f"{app}.yaml").is_file(), app)
+
+    def test_owner_only_additions_are_must_refuse_test_files(self) -> None:
+        # #801 item 3: only the must-refuse sets' test files may pass on the
+        # add-only proof; each glob sits inside an owner-only group.
+        paths = load(PATHS)
+        owner = next(r["paths"] for r in paths["paths"]["owner_only"] if r["repo"] == "bifrost-platform")
+        for rule in paths["owner_only_additions"]:
+            self.assertEqual(rule["repo"], "bifrost-platform")
+            for glob in rule["paths"]:
+                self.assertTrue(glob.endswith("/mustrefuse/*_test.go"), glob)
+                self.assertIn(glob[: -len("*_test.go")] + "**", owner, glob)
 
     def test_reminders_are_14d_3d_1d(self) -> None:
         self.assertEqual(load(TEMPLATE)["reminders"]["before_expiry_hours"], [336, 72, 24])

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Release-policy path table (W-42, card 2 = B). release.sh policy sign merges this file and template.json into the signed policy.yaml; platform-api is the only judge and reads the copy the Owner signed. A path that matches a rule means the release waits for the Owner, except no_ddl hits that the additive_ddl condition proves add-only. Globs: ** spans directories, * and ? stay inside one segment; repo * means every repo. db_steps: DB steps on Gitea main of repo/dir that are due before the pipeline's env and not marked done keep the release waiting. pinned: pipelines that ship the commits in their params; some successful record of the from pipeline must have shipped exactly those commits together (not necessarily its newest record: the source environment moving on does not make a pending release stale, 决定 2026-11-15). owner_only: paths only the Owner changes; a diff that touches one waits for him whatever else holds (the must-refuse sets and the Owner key's fingerprint). ddl_reversible_paths: where a new migration file is judged by the kinds of its statements instead of being a plain no_ddl hit.",
+  "about": "Release-policy path table (W-42, card 2 = B). release.sh policy sign merges this file and template.json into the signed policy.yaml; platform-api is the only judge and reads the copy the Owner signed. A path that matches a rule means the release waits for the Owner, except no_ddl hits that the additive_ddl condition proves add-only. Globs: ** spans directories, * and ? stay inside one segment; repo * means every repo. db_steps: DB steps on Gitea main of repo/dir that are due before the pipeline's env and not marked done keep the release waiting. pinned: pipelines that ship the commits in their params; some successful record of the from pipeline must have shipped exactly those commits together (not necessarily its newest record: the source environment moving on does not make a pending release stale, 决定 2026-11-15). owner_only: paths only the Owner changes; a diff that touches one waits for him whatever else holds (the must-refuse sets and the Owner key's fingerprint). ddl_reversible_paths: where a new migration file is judged by the kinds of its statements instead of being a plain no_ddl hit. owner_only_additions: owner-only files whose change passes when the commit's CI succeeded and the engine proves it only adds must-refuse cases (and raises caseCount by as many) or only moves the file.",
   "ci_repos": [
     "bifrost-trade-core",
     "bifrost-trade-api",
@@ -185,5 +185,15 @@
         ]
       }
     ]
-  }
+  },
+  "owner_only_additions": [
+    {
+      "repo": "bifrost-platform",
+      "paths": [
+        "api/internal/releasepolicy/mustrefuse/*_test.go",
+        "api/internal/approvals/mustrefuse/*_test.go",
+        "api/internal/ownerexec/mustrefuse/*_test.go"
+      ]
+    }
+  ]
 }
