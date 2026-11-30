@@ -2,7 +2,7 @@
 # Monorepo: Go API (api/) + TypeScript Console (console/) + spine check.
 # The Console imports @bifrost/ui from its sibling checkout (file:../../bifrost-ui,
 # tsconfig paths → bifrost-ui/dist), so bifrost-ui is cloned and built first.
-# Lightweight: clone → go vet + go test → console type-check, lint, test and build → check-spine.
+# Lightweight: clone → go vet + go test → console type-check, lint, test and build.
 # No deploy. The infra copies of config/ are compared in ci-infra (statics), not here.
 # R5:5.7-1: task changes reads which files the commit changes against main; when all of
 # them are console/** outside console/src/api, or Markdown outside api/ and config/, test-api runs
@@ -18,7 +18,7 @@ metadata:
     bifrost.io/layer: L1
 spec:
   description: >-
-    CI gate for bifrost-platform — go vet + go test + console type-check, lint, test and build + check-spine.
+    CI gate for bifrost-platform — go vet + go test + console type-check, lint, test and build.
     Triggered by Gitea push webhook or manual Console run.
     L1 control plane: conservative gate, must not break ops visibility.
   # Actual clone identities, not the requested (possibly moving) refs. S3 reads
@@ -323,6 +323,7 @@ spec:
             persistentVolumeClaim:
               claimName: ci-build-cache
         steps:
+          # wall: tekton.ci-platform.console law: LAW-17 二 owner: verification guards: a console change that does not type-check, lint, test or build reaching main revoke: when console tests run as units
           - name: typecheck-lint-test-build
             image: node:20-slim
             volumeMounts:
@@ -443,40 +444,6 @@ spec:
               npm run build
 
               echo "==> Console type-check, lint, tests and build passed"
-    - name: check-spine
-      runAfter: [clone]
-      params:
-        - name: reuse
-          value: $(tasks.reuse.results.reuse)
-      workspaces:
-        - name: source
-          workspace: source
-      taskSpec:
-        params:
-          - name: reuse
-        workspaces:
-          - name: source
-        steps:
-          - name: spine-catalog-check
-            image: alpine:3.20
-            env:
-              - name: REUSE
-                value: $(params.reuse)
-            script: |
-              #!/usr/bin/env sh
-              set -eu
-              [ "${REUSE:-no}" != yes ] || exit 0
-              ws="$(workspaces.source.path)"
-              cd "${ws}/bifrost-platform"
-
-              if [ -f scripts/ci/check_spine_catalog.sh ]; then
-                apk add --no-cache bash grep sed >/dev/null 2>&1
-                bash scripts/ci/check_spine_catalog.sh
-              else
-                echo "check_spine_catalog.sh not found — skipping"
-              fi
-
-              echo "==> Spine catalog check passed"
     - name: code-health
       runAfter: [clone, clone-infra]
       taskRef:

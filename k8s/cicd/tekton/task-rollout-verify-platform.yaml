@@ -61,6 +61,7 @@ spec:
         except Exception:
             print('REFUSED: platform rollout failed or timed out')
             raise SystemExit(1)
+    # wall: tekton.platform.verify-digests law: LAW-17 二 owner: delivery guards: a platform release reported done while pods run another image revoke: never while releases are recorded by digest
     - name: verify-digests
       image: alpine/k8s:1.31.4
       env:

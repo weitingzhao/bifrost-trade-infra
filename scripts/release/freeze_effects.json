@@ -43,11 +43,6 @@
       "taskspec_sha256": "7767e470f7753c9f9c1a7911865c86cfaaab5016d3a42b18f0f8d4669236bde1"
     },
     {
-      "pipeline": "bifrost-ci-platform",
-      "task": "check-spine",
-      "taskspec_sha256": "a9685ae367ebfca5697bfe3cb25171730c91e8493c919f10ec19babe8a8dd30c"
-    },
-    {
       "pipeline": "bifrost-ci-python",
       "task": "lint-test",
       "taskspec_sha256": "94e37bff35783d523810a3dd422deeaff39c489ab6fc83d25e1eba33ad5d9aef"

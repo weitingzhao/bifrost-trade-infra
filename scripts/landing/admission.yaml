@@ -94,7 +94,6 @@ ci_red:   # CI 红的几类（7 天：test-api 57、infra check 20、test-consol
   - {task: test-console, means: "Console 的 tsc、lint、vitest、build 红", do: "本地 npx vitest related --run <改的文件>"}
   - {task: code-health, means: "重复、合约覆盖、硬编码事实只降不升", do: "skill code-health；本地 bash scripts/code-health/scan.sh"}
   - {task: check, means: "infra 的 pytest 和治理一致性（法条表格式、D10 文字、preflight 接线）", do: "本地 python3 -m pytest scripts/；bash scripts/check-governance-consistency.sh（要完整工作区）"}
-  - {task: check-spine, means: "spine 被改坏（D10 开关在这里）", do: "不要动 D10；别的字段按报错改"}
 
 must_answer:   # 找 CI 线必须答的（平台信箱 thread:local_7de640c4-4b19-4a71-a0ac-ced2ce5fc7ff）
   - 某个提交为什么没进 main（证据账 pipeline_seen.refusal）

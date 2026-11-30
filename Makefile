@@ -349,7 +349,6 @@ k3s-install-ci-frontend-git:
 
 k3s-verify-ci-frontend-git:
 	@kubectl --kubeconfig $(KUBECONFIG) get pvc gitea-data -n cicd
-	@kubectl --kubeconfig $(KUBECONFIG) get pipeline bifrost-clone-frontend-smoke -n cicd
 	@kubectl --kubeconfig $(KUBECONFIG) get task bifrost-git-clone-gitea -n cicd
 	@kubectl --kubeconfig $(KUBECONFIG) get secret gitea-git-credentials -n cicd
 

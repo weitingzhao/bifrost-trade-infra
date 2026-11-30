@@ -20,6 +20,7 @@ spec:
     # anything; the earlier is untouched. Every creator — platform-api and
     # inline copies of the pipeline — runs this task as tekton-deliver, and the
     # task is resolved by name, so an old copied spec gets the guard too.
+    # wall: tekton.deliver.one-per-env law: LAW-5 九 owner: delivery guards: two deliveries to one Trade environment restarting each other (2026-09-27) revoke: when Trade delivery always holds the release window
     - name: concurrency-guard
       image: alpine/k8s:1.31.4
       script: |
