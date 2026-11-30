@@ -1,0 +1,59 @@
+# CI 线（3·4）的自我说明：占发布窗口、在窗口里起发布要带什么（LAW-10；格式 station.requires/v1，见 scripts/station/README.md）。
+# 能力目录空白 #4。窗口里的排队和通知归 8.2（window_queue），这里只写占、放、被拒。
+# 对账（scripts/release/test_admission_window.py，CI 的 release 阶段跑）：release-window 任务里每一句 REFUSED 都要在 refusals 里有一条，
+# refusals 和 bring 里引用的 infra 原文都要在对应文件里找得到。平台那一侧（release_window.go）的同一句由平台的测试守，这里不对账。
+format: station.requires/v1
+tool: window
+about: 发布窗口：同一时间只让一个会话发一批仓库，STG、PROD、Research、插件共用一个窗口。
+owner: delivery
+task: 发版之前占发布窗口，发完放掉
+how: 先看 release.sh window（没有窗口 exit 0；有窗口打印持有者并 exit 1）。没人占就 release.sh hold --what <仓库名> 或 MCP hold_release_window 占，把打印出来的 who 原样填进 start_pipeline_run 的 who。占着的进程每分钟续一次，ttl 5 分钟；进程退出就放掉，或 release_release_window。办成了：get_release_window 里 who 是你打印的那个值。
+precheck: bash scripts/release/release.sh window
+checked_by: k8s/cicd/tekton/task-release-window.yaml
+
+bring:
+  - id: window-free
+    what: 起 run 或推 main 之前，窗口没被别人占着；或者占着的就是你。窗口开着就等它关，或者问持有者，不并行发同一批。
+    command: bash scripts/release/release.sh window
+    get_from: 打印里有持有者 who、仓库 what、到期时间；平台读口 GET /api/v1/delivery/release-window（MCP get_release_window）。
+    refused_with: {file: scripts/release/release.sh, says: "REFUSED: another release holds the window"}
+    precheck: checked
+  - id: what-names-repo
+    what: what 写这次要发的仓库名，逗号分隔（例 bifrost-platform）。起的流水线要发的仓库必须在 what 里，否则流水线自己会拒。
+    get_from: 每条流水线认哪几个仓库：platform api/internal/delivery/release_window.go 的 windowPipelines，和本文件 checked_by 里的同一张表。
+    refused_with: {says: "needs one of"}
+    precheck: not-covered
+  - id: who-is-printed-value
+    what: who 填 hold 打印出来的完整值（<席位 id>.<6 位随机>，每个进程不同），不是只写席位名，也不是 user@host。不给 --who 时脚本按本会话在 charters/seats.yaml 里的席位 id 起名。
+    get_from: release.sh hold 的输出；MCP hold_release_window 的返回。
+    refused_with: {repo: bifrost-platform, says: "REFUSED: release window held by someone else (who=%s what=%s)"}
+    precheck: not-covered
+  - id: who-present
+    what: 平台起 run（start_pipeline_run）时窗口开着，就必须带 who。
+    refused_with: {repo: bifrost-platform, says: "REFUSED: missing who; pass who matching the release window holder"}
+    precheck: not-covered
+  - id: hold-first-for-guarded
+    what: Research 和插件的五条构建、发布流水线（deliver-research、build-research-dagster、build-market-data、build-flex-query、build-ib-gateway）没有窗口就拒，要先占。Trade 和 platform 的 deliver 没有窗口也能起，但窗口开着而且不是你的就拒。
+    command: bash scripts/release/release.sh hold --what <仓库名>
+    refused_with: {says: "REFUSED: no release window for"}
+    precheck: not-covered
+  - id: push-main-no-window
+    what: 用 push-main.sh 推 main 时，这个仓库不能有窗口（谁占的都不行）。先推，进了 main 再占窗口去同步或发布。走 ready/ 的不读窗口。
+    refused_with: {file: scripts/release/push-main.sh, says: "nothing pushed. This script pushes only while no window is held for"}
+    precheck: checked
+  - id: release-yours-only
+    what: 只放自己占的窗口。别的会话占着、你觉得它卡住了：release.sh window --clear 提交审批，由 Owner 定；不要按名字批量停 hold 进程（同名的可能是别的会话的）。
+    refused_with: {repo: bifrost-platform, says: "only the holder can release the window"}
+    precheck: not-covered
+
+refusals:   # release-window 任务（流水线第一步）会说的每一句；kind：you=起 run 的人改，system=系统的毛病（找 CI 线），wall=墙
+  - {match: "REFUSED: no release window for", kind: you, do: "先 release.sh hold --what <拒绝里写的仓库> 再起 run，who 填打印的值"}
+  - {match: "REFUSED: release window held by someone else", kind: you, do: "窗口是别人的、或 what 里没有这条流水线要的仓库；等它关，或者占的就是你就把 what 改对重占"}
+  - {match: "REFUSED: release window held by {holder}", kind: you, do: "这条流水线不属于窗口里那次发布；等窗口关了再起"}
+  - {match: "REFUSED: no service account token", kind: system, do: "流水线读不到窗口，找 CI 线"}
+  - {match: "REFUSED: reading the release window failed", kind: system, do: "读窗口的 ConfigMap 失败；再起一次，连着出现找 CI 线"}
+
+must_answer:   # 找 CI 线必须答的（平台信箱 thread:local_7de640c4-4b19-4a71-a0ac-ced2ce5fc7ff）
+  - 窗口现在谁占着、为什么拒了我这次起 run
+  - 某条流水线认哪几个仓库（windowPipelines）
+  - 窗口卡住不放怎么办（排队和通知找 8.2）
