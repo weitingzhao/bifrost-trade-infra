@@ -11,7 +11,7 @@
 #   node-run.sh render --tier host   --node <node> --cmd '<fixed command text>' --pods-file <listing>
 #        <listing> = the output of: kubectl get pods -A --field-selector spec.nodeName=<node>,status.phase!=Succeeded,status.phase!=Failed --no-headers -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name
 #   node-run.sh render --tier host   --node gpu-server --recipe <name> [--param K=V ...] --pods-file <listing>
-#        named host recipes (law 85, 2026-11-24): the card says recipe=<name> class=<read-only|reversible> and the
+#        named host recipes (LAW-6, 2026-11-24): the card says recipe=<name> class=<read-only|reversible> and the
 #        recipe file's sha256, so the executor can run a read-only one without an Owner code once it trusts the name+hash.
 #   node-run.sh hash                       sha256 of the runtime part (cite it on the card)
 #   node-run.sh recipes                    the list the approvals line pins: "recipe <name> <class> <node> <recipe_sha256>
@@ -121,7 +121,7 @@ recipe_script() { case "$1" in
   *) return 1 ;;
 esac; }
 
-# Host-tier named recipes (law 85). name -> file, node it may run on, class, allowed parameters.
+# Host-tier named recipes (LAW-6). name -> file, node it may run on, class, allowed parameters.
 host_recipe_file() { case "$1" in
   gpu-strata-status)  echo "$HERE/recipes/gpu_strata_status.sh" ;;
   gpu-models)         echo "$HERE/recipes/gpu_models.sh" ;;
@@ -252,7 +252,7 @@ else: assert c["command"][0] == "nsenter"
 PY
     then ok "pod shape: $spec"; else bad "pod shape: $spec"; fi
   done
-  # 1b. host recipes (law 85, 2026-11-24: 15 of 18 cards on gpu-server that day were reads or reversible profile changes)
+  # 1b. host recipes (LAW-6, 2026-11-24: 15 of 18 cards on gpu-server that day were reads or reversible profile changes)
   for spec in "gpu-strata-status" "gpu-models" "gpu-strata-profile --param MODEL=iq3 --param CTX=131072"; do
     set -- $spec; local r="$1"; shift
     out=$("$0" render --tier host --node gpu-server --pods-file "$t/pods.txt" --recipe $r "$@" 2>&1) || { bad "host recipe $r: $(echo "$out" | head -1)"; continue; }

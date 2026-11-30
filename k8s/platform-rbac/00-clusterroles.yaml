@@ -1,4 +1,4 @@
-# Ops platform identity (TD-204, Owner 2026-10-07: option A).
+# Ops platform identity (TD-204, 决定 2026-10-07: option A).
 #
 # Until 2026-10-07 platform-api and platform-workers in STG and PROD ran as
 # system:masters through a copy of the k3s admin kubeconfig. They now run as the
@@ -13,7 +13,7 @@
 #               (pods/exec on Postgres, CNPG Backups), delivery in cicd
 #               (PipelineRuns, Argo sync/rollback)
 #
-# STG observes, PROD maintains (Owner 2026-10-07). Not granted anywhere:
+# STG observes, PROD maintains (决定 2026-10-07). Not granted anywhere:
 # creating Namespaces or Secrets (the Console's "ensure namespaces" and
 # "sync kubeconfig" actions are for the Owner's Mac, which keeps admin access).
 #

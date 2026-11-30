@@ -2,7 +2,7 @@
 
 Runs an `owner_run_command` card the Owner approves in the Console with a
 one-time code from his authenticator app, so an approved command no longer
-waits for a terminal (Owner 2026-11-13: nothing may require him back at the
+waits for a terminal (决定 2026-11-13: nothing may require him back at the
 computer). Program: `bifrost-platform` `api/internal/ownerexec`, `api/cmd/owner-exec`.
 STG's copy is `k8s/overlays/platform-stg/owner-exec.yaml` (no identity, throwaway seed).
 

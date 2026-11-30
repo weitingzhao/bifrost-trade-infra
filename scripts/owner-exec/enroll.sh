@@ -140,7 +140,7 @@ as_runner() {
 }
 
 say "4/7 keep the runner's identity out of Trade"
-trade_message='owner-exec may not write, delete or exec in the Trade namespaces (D10; Owner 2026-11-13)'
+trade_message='owner-exec may not write, delete or exec in the Trade namespaces (D10; 决定 2026-11-13)'
 deployment_message='owner-exec may not touch a Deployment named daemon, its scale included (D10)'
 data_message='owner-exec may not write, delete, exec into or port-forward redis-ib or the IB gateway (D10)'
 k apply --dry-run=server -f "$WORK/2-no-trade.yaml" >/dev/null || die "the no-trade policy failed dry-run. Created so far: namespace, identity, network policy, seed. The runner is NOT started."
