@@ -141,7 +141,9 @@ def smoke_hook(command: str) -> list[str]:
     A command whose script path does not resolve is an error hook, and Codex lets the
     tool call through; only a deny for `git add -A` and a clean allow prove the gate runs.
     """
-    base = {"session_id": "s", "turn_id": "t", "cwd": "/tmp", "hook_event_name": "PreToolUse", "model": "m"}
+    # session_id "-" marks a self-test: guard_blocks counts only rows whose session is not "-". With "s" every
+    # governance check added two shared-worktree refusals to the readout (28 in 11-22..11-30; decision #804).
+    base = {"session_id": "-", "turn_id": "t", "cwd": "/tmp", "hook_event_name": "PreToolUse", "model": "m"}
     fails: list[str] = []
     for cmd, want in (("git add " + "-A", "deny"), ("git status --short", "allow")):
         payload = json.dumps({**base, "tool_name": "Bash", "tool_input": {"command": cmd}})
