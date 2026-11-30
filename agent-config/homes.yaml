@@ -1,0 +1,70 @@
+# The homes of records (RULE, executing LAW-18 一, 二, 五; kept by the
+# legislation line). Each kind of record has one home in the system; a
+# kind not listed here gets its home before anyone writes it.
+# version bumps on every change; readers (the map's scan, the session
+# hooks, the audit) name the version they read.
+version: 1
+
+homes:
+  - kind: owner_words          # what the Owner said, verbatim
+    home: "platform owner_said (automatic, every harness; LAW-18 四)"
+    write_event: "owner_said"
+  - kind: owner_issues         # complaints, pains, needs drawn from them
+    home: "platform owner_issue (the legislation line files them)"
+    write_event: "owner_issue"
+  - kind: laws
+    home: "platform law register (law_amend cards only)"
+    write_event: "law_recorded"
+  - kind: decisions            # one-off decisions of the Owner
+    home: "platform decision cards (owner_decision)"
+    write_event: "approval.card.created"
+  - kind: plans_and_progress
+    home: "platform plan tree"
+    write_event: "plan_node_created"
+  - kind: debts
+    home: "agent-config/TECH_DEBT.md"
+    write_event: "git commit touching the file"
+  - kind: walls_and_ratchets
+    home: "the wall's own declaration; agent-config/RATCHETS.md; agent-config/walls/<domain>.md"
+    write_event: "git commit touching the declaration or file"
+  - kind: messages_between_lines
+    home: "platform mailbox"
+    write_event: "message_posted"
+  - kind: agent_memory         # lessons and judgements ("noted")
+    home: "platform memory store (provider: coordination); three layers per LAW-18 六"
+    write_event: "set by the provider when the store is built"
+  - kind: process_documents    # evidence, handovers, drafts, reports
+    home: "platform artifact store, cleared per LAW-12 一"
+    write_event: "artifact upload"
+caches_not_homes:              # writing only here is not "noted" (LAW-18 一)
+  - a machine's local agent memory (Claude, Codex)
+  - session shared notes
+
+# LAW-18 二: what a repository's main may hold.
+repository_classes:
+  - code and its tests
+  - configuration
+  - documents for users of the thing
+  - governance files (below)
+governance_files:              # read by machines and agents as rules or registers
+  - CLAUDE.md
+  - AGENTS.md
+  - agent-config/AGENT_FACTS.md
+  - agent-config/AGENT_MODES.md
+  - agent-config/CAPABILITIES.md
+  - agent-config/DESIGN_CONTRACTS.md
+  - agent-config/OWNER_EXEC.md
+  - agent-config/OWNER_LAW.md        # generated from the register
+  - agent-config/TECH_DEBT.md
+  - agent-config/RATCHETS.md
+  - agent-config/MAINTAINERS.yaml
+  - agent-config/homes.yaml
+  - agent-config/charters/**
+  - agent-config/walls/**
+  - agent-config/claude/**
+  - agent-config/codex/**
+  - agent-config/release-policy/**
+  - agent-config/agentrt-rules/**
+not_a_home:                     # in a repository today, to be sorted (LAW-18 二): moved to its home or deleted
+  - agent-config/work/**              # process documents (486 files, 2026-11-30)
+  - agent-config/WORK.md
