@@ -34,6 +34,7 @@ apply:
     bifrost-dev: B
     bifrost-stg: B
     bifrost-platform-stg: B
+    # wall: action.apply_manifest.policy dup-of: action.apply_manifest
     bifrost-prod: C
     bifrost-platform-prod: C
     research: C
@@ -144,6 +145,7 @@ jobs:
     bifrost-stg: B
     bifrost-platform-stg: B
     monitoring: B
+    # wall: action.create_job_from_cronjob.c law: CORE-1 guards: a job in a namespace the actuation policy puts at C (PROD, data and the rest it names)
     bifrost-prod: C
     bifrost-platform-prod: C
     research: C
@@ -168,6 +170,7 @@ probe:
   # images only and no env_from, so a probe there reads, it cannot log in.
   namespaces:
     bifrost-dev: B
+    # wall: action.run_probe_pod.c law: CORE-1 guards: a probe that can reach Monitor /control/*
     bifrost-stg: C
     bifrost-platform-stg: B
     monitoring: B
