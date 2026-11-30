@@ -14,7 +14,7 @@
 | action.owner_run_command.x | 影响面、可撤性 | 命令里出现 D10 路径就拒，任何人都不能批 | 实盘交易执行（D10） | 拒在建卡时，不出卡，读数里没有；没量 | 集群准入策略在执行口的身份上另挡一层 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.start_pipeline_run.c | 影响面、可撤性、证据 | PROD 发布；platform PROD 由签名规则覆盖时直接发 | Trade PROD 被发坏 | 126 / 119 / 5 / 2 / 0，1 分钟 | 签名规则只覆盖 platform PROD | 一部分 Trade PROD 发布要 Owner 介入 | CORE-1 不动 | 2026-11-30 |
 | action.gitops_sync_app.c | 影响面、可撤性 | 同步 PROD 应用 | 同上 | 0 | 签名规则覆盖 sync_apps 里列的那些应用 | 0 | CORE-1 不动 | 2026-11-30 |
-| action.apply_manifest | 影响面、可撤性、阶段 | 执行策略里列为 C 的命名空间（PROD、data 等），以及读不到计划时兜底 | 把清单写进 PROD 或生产数据所在的命名空间 | 108 / 101 / 3 / 2 / 2，7 分钟；cicd 68、monitoring 35 | plan_manifest 先渲染；集群写身份只有平台 | 30 天 108 次介入，其中 cicd 和 monitoring 占 103 | CORE-1 不动。monitoring 改 B 已备好（review/approvals-walls-loosen-3，等 Owner）；cicd 要先把裁判步骤和普通构建拆开 | 2026-11-30 |
+| action.apply_manifest | 影响面、可撤性、阶段 | 执行策略里列为 C 的命名空间（PROD、data 等），以及读不到计划时兜底 | 把清单写进 PROD 或生产数据所在的命名空间 | 108 / 101 / 3 / 2 / 2，7 分钟；cicd 68、monitoring 35 | plan_manifest 先渲染；集群写身份只有平台 | 30 天 108 次介入，其中 cicd 和 monitoring 占 103 | CORE-1 不动。monitoring 改 B（决定 2026-11-30 #819 B1）；cicd 要先把裁判步骤和普通构建拆开 | 2026-11-30 |
 | action.apply_manifest.x | 影响面、可撤性 | daemon Deployment，或策略外的命名空间和种类，一律拒 | 给 daemon 扩容（D10）；写进不该写的地方 | 拒在建卡时；没量 | 集群准入策略 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.create_job_from_cronjob.c | 影响面、可撤性 | PROD 业务命名空间和 data 里跑一次作业 | 在生产数据旁边执行写入 | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.create_job_from_cronjob.x | 影响面 | 策略拒的命名空间，或读不到策略时 | 在不该跑作业的命名空间里跑 | 拒在建卡时；没量 | 集群 RBAC | 0 | 留（LAW-6） | 2026-11-30 |
@@ -24,7 +24,6 @@
 | action.run_agentrt_migration | 可撤性、证据 | 只增不删的迁移由签名规则直接放行，剩下的可能毁行 | 有数据的删改 | 6 / 5 / 1 / 0 / 0，8 分钟 | 签名规则的迁移分类 | 低 | CORE-1 不动 | 2026-11-30 |
 | action.market_data_delete | 可撤性 | 删除行情数据，收不回 | 有数据的删改 | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.repair_cnpg_wal_store | 可撤性 | 动的是 PROD 库恢复用的对象存储 | PITR 失效 | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
-| action.sweep_failed_backups | 可撤性 | 删的是已过期的失败 Backup CR，里面没有可恢复的数据 | 备份记录被删 | 0 | 无 | 0 | 改高度（C→B）已备好，等 Owner | 2026-11-30 |
 | action.ib_mode | 影响面 | IB 网关模式，交易的边界 | 实盘交易（D10） | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.ib_maintenance | 影响面 | 同上 | 同上 | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.agentrt_rule_approve | 影响面、可撤性 | 签名规则的容量字段不经签名生效 | 信任根 | 2 / 1 / 1 / 0 / 0 | 规则签名 | 低 | CORE-1 不动 | 2026-11-30 |
@@ -38,6 +37,6 @@
 
 dup-of（不单独算墙）：action.apply_manifest.policy、action.apply_manifest.classify 都指向 action.apply_manifest；action.owner_run_command.classify 指向 action.owner_run_command。
 
-这一轮已经删掉的：ensure_metrics_server、ensure_kube_prometheus_stack、sync_kubeconfig、ensure_kubeconfig_secret。它们守的动作在集群里跑不起来，由 Foundation 在 platform eb49d2c6 删除，属于 remove-dead。
+这一轮已经删掉的：ensure_metrics_server、ensure_kube_prometheus_stack、sync_kubeconfig、ensure_kubeconfig_secret。它们守的动作在集群里跑不起来，由 Foundation 在 platform eb49d2c6 删除，属于 remove-dead。action.sweep_failed_backups 降到 B 级，不再是墙（决定 2026-11-30 #819 B2）：删的是已过期的失败 Backup CR，里面没有可恢复的数据。
 
 下次复核：2027-02-28 之前（每季度一次）。新墙上线满 30 天先复核一次。
