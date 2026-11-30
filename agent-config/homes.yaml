@@ -3,7 +3,7 @@
 # kind not listed here gets its home before anyone writes it.
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
-version: 1
+version: 2
 
 homes:
   - kind: owner_words          # what the Owner said, verbatim
@@ -68,3 +68,4 @@ governance_files:              # read by machines and agents as rules or registe
 not_a_home:                     # in a repository today, to be sorted (LAW-18 二): moved to its home or deleted
   - agent-config/work/**              # process documents (486 files, 2026-11-30)
   - agent-config/WORK.md
+  - scripts/release/db-steps.d/*.md   # records of database steps already run: process documents (v2; the .sql beside them stay as code)
