@@ -1,6 +1,6 @@
 # recipe gpu-strata-status (host tier, gpu-server only, READ-ONLY: writes nothing, restarts nothing)
-# Law 85 (2026-11-24): a read-only card runs as a recipe, no Owner code. Prints what 11-24's cards
-# #718/#720/#730/#734/#739 had to read one at a time, compact enough for the 1700-byte output tail.
+# LAW-6 七 ①: a read-only card runs as a recipe, no Owner code. Prints the strata and harness
+# units, the launch state and the GPU in one pass, compact enough for the 1700-byte output tail.
 set -eu
 [ "$(hostname -s)" = ubt-ai-4090 ]
 L=/home/vision/.local/state/strata/launch
