@@ -846,6 +846,15 @@ const QUESTION_ANSWER_API = new RegExp(
   '/api/v1/' + 'questions/[^/\\s"\'`?#]+/answer\\b',
 )
 const OPENS_PAGE = /\b(curl|wget|fetch|open|xdg-open|chrome|chromium|osascript|browse|click|locator|getByRole|getByText|playwright|puppeteer|selenium)\b/i
+// The approve/reject/resolve route is matched only where a request can actually go out: a shell command with
+// an HTTP client in it, WebFetch, or a browser tool. Query tools (PromQL), letters and session messages that
+// only mention the route are not requests (decision 2026-11-30 #801, walls [20]: three refusals of text on
+// 11-25). The admin token check below still reads every tool's input.
+const HTTP_CLIENT = /\b(curl|wget|fetch|http|https|httpie|xh|aria2c|Invoke-WebRequest|requests|urllib|axios|nc|ncat|socat)\b/i
+function sendsRequest(name, text) {
+  if (/browser|WebFetch|playwright|puppeteer|selenium|javascript/i.test(name)) return true
+  return name === 'Bash' && HTTP_CLIENT.test(text)
+}
 
 function approvalText(toolName, input, cmd) {
   const name = String(toolName || '')
@@ -891,7 +900,7 @@ function approvalGuard(toolName, input, cmd) {
       '`。ADR §5：admin 令牌留在本机只为聊天批准弹窗，不给 Agent 拿去直接用'
     )
   }
-  if (APPROVAL_API.test(text)) {
+  if (APPROVAL_API.test(text) && sendsRequest(name, text)) {
     return (
       '直接请求 `/api/v1/approvals/<id>/approve`、`/reject` 或 `/resolve`（curl、wget、fetch 等都算）。' +
       'ADR §5：批准只走会弹窗的 bifrost-approve'

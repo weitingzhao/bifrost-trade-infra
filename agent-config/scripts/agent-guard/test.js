@@ -231,6 +231,15 @@ const cases = [
     bash('curl -sS http://192.168.10.100:30876/api/v1/' + 'approvals')],
   ['appr', 'ALLOW', '其他 MCP 写工具',
     tool('mcp__bifrost-platform__start_pipeline_run', { name: 'ci-example' })],
+  // decision 2026-11-30 #801, walls [20]: text that only mentions the route is not a request; the curl rows above
+  // and the WebFetch row below are the positive controls.
+  ['appr', 'ALLOW', '信件正文里出现批卡路径',
+    tool('mcp__bifrost-platform__send_message', { to: 'thread:x', kind: 'note', body: 'refused on ' + APPROVE_URL })],
+  ['appr', 'ALLOW', 'PromQL 的 handler 标签里出现批卡路径',
+    tool('mcp__bifrost-prometheus__query_prometheus', { query: 'rate(http_requests_total{handler="' + APPROVE_URL + '"}[5m])' })],
+  ['appr', 'ALLOW', '会话消息正文里出现批卡路径',
+    tool('SendMessage', { to: 'local_x', message: 'the wall matched ' + REJECT_URL })],
+  ['appr', 'DENY', 'WebFetch 打批卡接口', tool('WebFetch', { url: 'http://192.168.10.100:30876' + APPROVE_URL })],
 
   // ── Owner 凭证（LANE-W33D）。Cursor 与 Claude 共用这一份闸门。──
   ['own', 'DENY', 'cat Owner 目录', bash('cat ~/' + OWNER_DIR + '/' + OWNER_ENV)],
