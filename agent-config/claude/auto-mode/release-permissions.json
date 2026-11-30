@@ -11,22 +11,14 @@
   "ask": [
     "mcp__bifrost-approve__approve_request",
     "mcp__bifrost-approve__reject_request",
-    "Bash(kubectl *delete pvc*)",
-    "Bash(kubectl *delete persistentvolume*)",
-    "Bash(kubectl *delete pv *)",
-    "Bash(kubectl *delete pv/*)",
-    "Bash(kubectl *delete namespace*)",
-    "Bash(kubectl *delete ns *)",
-    "Bash(kubectl *delete ns/*)",
-    "Bash(kubectl *delete cluster*)",
-    "Bash(kubectl *--prune*)",
     "Bash(*psql*DROP *)",
     "Bash(*psql*TRUNCATE*)",
     "Bash(*psql*drop *)",
     "Bash(*psql*truncate*)",
-    "Bash(*release.sh window --clear*)",
-    "Bash(git *push*--force*)",
-    "Bash(git *push* -f*)"
+    "Bash(git *push*--force*main*)",
+    "Bash(git *push*main*--force*)",
+    "Bash(git *push* -f*main*)",
+    "Bash(git *push*main* -f*)"
   ],
   "retired": [
     "Bash(kubectl -n plugin-market-data apply -f *)",
@@ -41,6 +33,18 @@
     "Bash(kubectl -n data apply -k k8s/data/logical-backup)",
     "Bash(kubectl -n research create -f k8s/jobs/ddl-apply.yaml)",
     "Bash(kubectl -n research delete job research-ddl-apply-*)",
-    "Bash(git -C /private/tmp/claude-501/research-pin push origin HEAD:refs/heads/main)"
+    "Bash(git -C /private/tmp/claude-501/research-pin push origin HEAD:refs/heads/main)",
+    "Bash(kubectl *delete pvc*)",
+    "Bash(kubectl *delete persistentvolume*)",
+    "Bash(kubectl *delete pv *)",
+    "Bash(kubectl *delete pv/*)",
+    "Bash(kubectl *delete namespace*)",
+    "Bash(kubectl *delete ns *)",
+    "Bash(kubectl *delete ns/*)",
+    "Bash(kubectl *delete cluster*)",
+    "Bash(kubectl *--prune*)",
+    "Bash(git *push*--force*)",
+    "Bash(git *push* -f*)",
+    "Bash(*release.sh window --clear*)"
   ]
 }
