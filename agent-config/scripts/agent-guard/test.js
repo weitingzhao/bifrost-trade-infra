@@ -336,6 +336,13 @@ const cases = [
   ['push', 'ALLOW', 'rev-parse 的 sha 推到 ready/ 分支', bash('git push origin $(git rev-parse HEAD):refs/heads/ready/x')],
   ['push', 'DENY', 'rev-parse 的 sha 推到 main', bash('git push origin $(git rev-parse HEAD):refs/heads/main')],
   ['push', 'DENY', '目标里有命令替换', bash('git push origin HEAD:$(git branch --show-current)')],
+  // walls review 2026-11-30 (LAW-17 two, system guard records 11-21..11-30): misfires on pushes to ready/ branches;
+  // the main and branch-is-variable rows are the controls.
+  ['push', 'ALLOW', 'heredoc 提交后 rev-parse 推 ready/', bash("git commit -q -F - <<'EOF'\nmsg\nEOF\ngit push origin $(git rev-parse HEAD):refs/heads/ready/x")],
+  ['push', 'ALLOW', 'sha 前缀拼命令替换推 ready/', bash('git push origin 772a78fc$(git rev-parse HEAD | cut -c9-40):refs/heads/ready/x')],
+  ['push', 'ALLOW', '分支名尾部带变量的 ready/', bash('git push origin abc123:refs/heads/ready/ui-engine-stg-$S')],
+  ['push', 'DENY', '分支名整个是变量', bash('git push origin abc123:refs/heads/$B')],
+  ['push', 'DENY', 'heredoc 提交后 rev-parse 推 main', bash("git commit -q -F - <<'EOF'\nmsg\nEOF\ngit push origin $(git rev-parse HEAD):refs/heads/main")],
   ['push', 'DENY', 'HEAD:main', bash('git push origin HEAD:main')],
   ['push', 'DENY', 'git -C 推 main', bash('git -C ~/agent-work/x/bifrost-platform push origin main')],
   ['push', 'DENY', '强推 +HEAD:refs/heads/main', bash('git push origin +HEAD:refs/heads/main')],
@@ -396,6 +403,11 @@ const cases = [
   // (GitHub) and the variable-cd row are the controls.
   ['gitea-primary', 'ALLOW', '先 cd 到检出再推 Gitea', bashIn(`cd ${PRIMARY.repo} && git push origin x:refs/heads/x`, PRIMARY.outside)],
   ['gitea-primary', 'DENY', 'cd 到变量目录再推', bashIn('cd $REPO && git push origin x:refs/heads/x', PRIMARY.outside)],
+  // walls review 2026-11-30 (LAW-17 two): a directory held in a variable assigned a literal in the same command; the
+  // GitHub-remote row and the unassigned-variable row above are the controls.
+  ['gitea-primary', 'ALLOW', '同一条命令里给目录变量赋值再 -C 推 Gitea', bashIn(`W=${PRIMARY.repo}; git -C $W push origin x:refs/heads/x`, PRIMARY.outside)],
+  ['gitea-primary', 'DENY', '同一条命令里给目录变量赋值再推 GitHub 远端', bashIn(`W=${PRIMARY.repo}; git -C $W push backup x:refs/heads/x`, PRIMARY.outside)],
+  ['gitea-primary', 'DENY', '命令替换里推 GitHub 远端', bashIn('echo $(git push backup x:refs/heads/x)', PRIMARY.repo)],
   // 事故 2026-11-26，墙核查：子 shell 里的 cd 不影响后面的推送；db87e572 把它当成生效，放行了在当前目录推到 GitHub 的写法。
   ['gitea-primary', 'DENY', '子 shell 里 cd 到 Gitea 检出，外面推 GitHub 远端', bashIn(`(cd ${PRIMARY.outside}/work) ; git push backup x:refs/heads/x`, PRIMARY.repo)],
   ['gitea-primary', 'DENY', '子 shell 里 cd，外面推 origin（目录看不出）', bashIn(`(cd ${PRIMARY.repo}) ; git push origin x:refs/heads/x`, PRIMARY.outside)],

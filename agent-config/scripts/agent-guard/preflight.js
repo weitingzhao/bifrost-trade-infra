@@ -412,6 +412,20 @@ function shellCommands(cmd) {
         if ((dash ? line.replace(/^\t+/, '') : line) === end) heredocs.shift()
         i = nl === -1 ? s.length : nl
       }
+    } else if (c === '$' && s[i + 1] === '(') {
+      // A command substitution stays inside its word: `$(git rev-parse HEAD):refs/heads/ready/x` is one
+      // refspec, not a `$` and a subshell (walls review 2026-11-30, LAW-17 two). A cd in it moves nothing
+      // after it, and a git push in it is still seen by the wrapped-push check (the word holds `git … push`).
+      begin(false)
+      let d = 0
+      let j = i
+      for (; j < s.length; j++) {
+        if (s[j] === '(') d++
+        else if (s[j] === ')' && --d === 0) break
+      }
+      if (j >= s.length) ok = false
+      word.text += s.slice(i, j + 1)
+      i = j
     } else if (';&|()'.includes(c)) {
       if ((c === '&' || c === '|') && s[i + 1] === c) {
         endCommand(c + c)
@@ -475,10 +489,39 @@ function gitCall(words) {
   return { globals, sub: null, args: [] }
 }
 
+/**
+ * The commands inside every command substitution of these commands, recursively, each marked depth 1: they
+ * run in a subshell, so a cd in them moves nothing outside, and a push in them is checked like any other.
+ */
+function substitutionCommands(commands) {
+  const out = []
+  for (const words of commands) {
+    for (const w of words) {
+      let k = w.text.indexOf('$(')
+      while (k !== -1) {
+        let d = 0
+        let j = k + 1
+        for (; j < w.text.length; j++) {
+          if (w.text[j] === '(') d++
+          else if (w.text[j] === ')' && --d === 0) break
+        }
+        const inner = shellCommands(w.text.slice(k + 2, j)).commands
+        for (const c of [...inner, ...substitutionCommands(inner)]) {
+          c.depth = 1
+          out.push(c)
+        }
+        k = w.text.indexOf('$(', j)
+      }
+    }
+  }
+  return out
+}
+
 /** 每一次命令词是 git、子命令是 push 的参数 token（shell 分词）。 */
 function tokenizedPushes(cmd) {
-  return shellCommands(cmd)
-    .commands.map(gitCall)
+  const { commands } = shellCommands(cmd)
+  return [...commands, ...substitutionCommands(commands)]
+    .map(gitCall)
     .filter(c => c && c.sub === 'push')
     .map(c => c.args.map(w => w.text))
 }
@@ -560,7 +603,12 @@ function pushTarget(tokens) {
     const colon = firstColonOutside(s)
     const dst = colon === -1 || colon === s.length - 1 ? s.replace(/:$/, '') : s.slice(colon + 1)
     if (MAIN_REF.test(dst)) return 'main'
-    if (dst === 'HEAD' || dst === '@' || /[$`*]/.test(dst)) return 'unclear'
+    if (dst === 'HEAD' || dst === '@') return 'unclear'
+    if (/[$`*]/.test(dst)) {
+      // `refs/heads/ready/ui-engine-stg-$S` cannot be main: its literal start already differs from it.
+      const name = dst.split(/[$`*]/)[0].replace(/^refs\/heads\//, '')
+      if (!(name.length > 0 && !'main'.startsWith(name) && !name.startsWith('refs/'))) return 'unclear'
+    }
   }
   return null
 }
@@ -779,7 +827,9 @@ function githubPushRule(cmd, cwd) {
       if (pushDestinations(tokens).includes('github')) return githubRemote
     }
   }
-  const { commands, ok } = shellCommands(cmd)
+  const parsed = shellCommands(cmd)
+  const ok = parsed.ok
+  const commands = [...parsed.commands, ...substitutionCommands(parsed.commands)]
   if (listed && commands.some(words => words.some(w => GIT_ENV_OVERRIDE.test(w.text)))) {
     return '有仓库以 Gitea 为主时，不在命令行上换 git 的配置、仓库或连接（GIT_CONFIG_*、GIT_DIR、HOME、--config-env…）再推送：看不出推到哪里'
   }
@@ -789,7 +839,21 @@ function githubPushRule(cmd, cwd) {
   // Origin: walls review 2026-11-25 [19] (LAW-17 two): `cd <checkout> && git push origin …` was refused
   // although the remote resolves the same way as with git -C.
   let dir = cwd || process.cwd()
+  // `W=/abs/path; git -C $W push …`: a variable assigned a literal earlier in this same shell, at depth 0,
+  // is read by its value (walls review 2026-11-30, LAW-17 two). Anything else with a $ stays unclear.
+  const vars = new Map()
+  const expand = text => text.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (vars.has(n) ? vars.get(n) : m))
   for (const words of commands) {
+    if (words.depth === 0 && words.length > 0 && words.every(w => ASSIGNMENT.test(w.text))) {
+      for (const w of words) {
+        const eq = w.text.indexOf('=')
+        const value = w.text.slice(eq + 1)
+        if (!/[$`]/.test(value)) vars.set(w.text.slice(0, eq), value)
+        else vars.delete(w.text.slice(0, eq))
+      }
+      continue
+    }
+    for (const w of words) if (w.text.includes('$')) w.text = expand(w.text)
     if (/^(cd|pushd|popd)$/.test(commandWord(words))) {
       // A cd in a subshell, a command substitution, a pipeline or the background does not move this
       // shell: what follows it runs where it was. The directory is then unknown, not the cd's target.
