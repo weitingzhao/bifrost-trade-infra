@@ -31,12 +31,22 @@
 | 接口 | `GET /api/v1/bus/events`（长轮询 ≤25 秒，游标续读）、`/bus/stream`（SSE，`Last-Event-ID` 续读，15 秒心跳）、`/bus/trace`、`/bus/contract`、`/bus/clients`、`/bus/observe`、`/bus/nextgen`、`/bus/problems`、`/bus/effect` | 参数和返回形状；Bus 页读的都是现算（LAW-8） | Console、MCP `wait_for_event`、门铃 |
 | 接口（Console 内） | `liveRefresh.ts`：`LIVE_REFRESH`（事件类型 → 查询键）、`useLiveInterval(原毫秒)`、`useLiveRefreshConnected()`；流 45 秒无字节就重连（`LIVE_IDLE_MS`，Bus 页的流同样） | 事件只做失效通知，数据照旧读原路由；表里的类型由测试对照登记表 | Console 各页、City |
 | 接口（MCP） | `send_message`、`wait_for_messages`、`read_message`、`ack_messages`；窗口 `get/hold/release_release_window`；`get_release_context` | 参数和返回形状 | 各席位 |
+| 接口 | 记忆库 `POST/GET /api/v1/agentrt/memories`、`GET /api/v1/agentrt/memories/readings`；MCP `write_memory`、`get_memories`、`get_memory_readings`（LAW-18 一、六，平台 2e0d0aa7） | 参数和返回形状；存法见 §2a | 各席位、工坊（s4）、审计（s6） |
 | 指令 | 等信命令 `doorbell.ts --minutes N` | 来信就退出，打印发件人、种类、字节数 | 各席位 |
 | 指令 | 问题判断：给 `controller` 发 note，正文 `{"v":1,"type":"problem_verdict","summary":"一行 ≤300 字节","text":"{\"event\":\"ev-N\",\"verdict\":\"real｜false\",\"outcome\":\"handled｜source_fixed｜open\",\"ref\":\"…\"}"}` | 格式不对的列为 Not counted | 收到问题信的席位 |
 
 本线发的事件：`seat.mail.arrived`、`approval.card.*`、`alert.rule.fired`（Alertmanager webhook）、`ci.verdict.changed`（代 CI 线）；门·集群发 `ci.run.*`、`release.window.changed`、`release.gitops.changed`、`git.mirror.settled`、`data.job.finished`，2026-11-20 起加 `cluster.node.changed`（节点 Ready、cordon 变化）。别的领域登记的事件（如计划的 `plan.tree.changed`）由各自领域发，本线只管登记规矩。
 
 标准：SSE（Console 用 bearer 令牌，所以用 fetch 读流，线上格式仍是标准 SSE）、CloudEvents 1.0、AsyncAPI 3.0、NATS JetStream 在 API 后面、页面「事件只做失效通知」。
+
+## 2a. 记忆库存法（RULE，执行 LAW-18 六；本线是提供方，2026-11-30）
+
+- 一条记忆一条流 `memory:<id>`（`mem_<ULID>`），改一次记一个新版本 `memory_written`；内容没变的重写不记。
+- 必填：`domain`（`config/domain-ownership.json` 的领域 id）、`layer`（`all` 全体、`between` 领域之间、`domain` 领域内）、`title`（一行 ≤200 字节）、`text`（≤8000 字节）。选填：`source`（本机副本 `<harness>:<文件>`，同一个 source 找回同一条，工坊按它量 s4）、`contract`（写成地图上的合约后填它的位置，s7 量这个）、`status`（`active`／`retired`，不删只退役）。
+- 写别的领域：现阶段不拒，记 `cross_domain` 并计数；名册里对不上席位的写入方单列（s6）。席位和领域按地图最近一次读到的名册和归属表对。
+- 读：不指定 `domain` 或 `id` 只给目录、不带正文（不推送）；指定了带正文。别的领域的人读正文记一次 `memory_read`，同一读者同一条一天一次（s7）。
+- 多久清：不清。账本不设保留期，退役的条目默认不列出。
+- 读数 `GET /api/v1/agentrt/memories/readings` 是现算，不是系统存档；要存档交指标线。
 
 ## 3. 谁用它，它用谁
 

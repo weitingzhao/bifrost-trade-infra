@@ -73,6 +73,7 @@
 |---|---|---|---|---|
 | 给别的席位发信（问、求助、交回） | 8-2-comm-desk | `send_message`，`to` 写 `thread:<会话号>` 或 `roster:<席位 id>`，kind 填 `ask`、`help`、`handover` | 对方信箱要登记过（见第 0 节）；不要写共享笔记代替发信 | `MSG:18`、`CH/8-2-comm-desk.md:33`、`CARD/11-station.yaml`（原 9-crew 卡已删）、`infra:docs/AGENT_WORK.md` §2-3 |
 | 收信、等信 | 8-2-comm-desk | `wait_for_messages`，读完 `ack_messages`；`read_message` 读一封；门铃 `doorbell.ts --minutes N`（来信就退出，打印发件人、种类、字节数），用 `run_in_background` 起；同一会话再起一个会先停掉前一个；停自己的门铃用 `doorbell.ts --stop`（只停本会话记下的那个），不要按命令行 `pkill -f`，那会连别人的一起停（`plat:mcp/platform/src/doorbellOwn.ts`） | — | `MSG:36,47,69`、`CH/8-2-comm-desk.md:33-34` |
+| 记下一条记忆（教训、判断） | 8-2-comm-desk | `write_memory`（领域、层级必填；本机副本带 `source`）；读本领域的 `get_memories` 带 `domain`；读数 `get_memory_readings`（LAW-18 一、六） | 本机记忆只算缓存；现阶段跨领域写不拒、只计数 | `CH/8-2-comm-desk.md` §2a |
 | 叫醒一个闲着的会话 | 8-2-comm-desk | 给它发信；它挂着门铃就醒。按事件叫醒：订阅表 `bus/registry/subscriptions/<tenant>.yaml` 一行写交付方式 `wake` 和交给谁 | 对方得挂着门铃；订阅表只决定叫谁，不带授权 | `CH/8-2-comm-desk.md:4,28,34` |
 | 等某类事件发生（窗口变了、CI 跑完） | 8-2-comm-desk | `wait_for_event`；或 `GET /api/v1/bus/events`（长轮询 ≤25 秒，游标续读） | — | `MCP:663`、`CH/8-2-comm-desk.md:31` |
 | 登记一类新事件 | 8-2-comm-desk（规矩）；事件由各领域自己发 | 在 `bus/registry/<tenant>.yaml` 加一类（只加不改），推 ready/ | 字段改了要升 version | `CH/8-2-comm-desk.md:27,37,48` |
