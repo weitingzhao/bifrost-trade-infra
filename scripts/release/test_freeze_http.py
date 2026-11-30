@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import io
 import json
 import sys
@@ -45,6 +46,17 @@ class HTTPVectorTests(unittest.TestCase):
         raw = VECTORS.read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(), HTTP_VECTORS_SHA256)
         self.assertEqual(raw.decode("ascii"), freeze_http_vectors.document())
+
+    def test_the_platform_copy_is_the_same_bytes(self) -> None:
+        # The platform's http_vectors_test.go reads its own copy; the two must
+        # not drift apart (same check as freeze_vectors.json, test_freeze_gate.py).
+        # Origin: 2026-11-30 survey of hand-synced copies, LAW-18 一: each side was
+        # checked only against its own generator.
+        sibling = HERE.parents[2] / "bifrost-platform" / "api" / "internal" / "releasefreeze" / "testdata" / "freeze_http_vectors.json"
+        if sibling.is_file():
+            self.assertEqual(sibling.read_bytes(), VECTORS.read_bytes(), "platform and infra freeze_http_vectors.json differ")
+        elif os.environ.get("BIFROST_CI"):
+            self.fail(f"sibling vectors missing: {sibling}")
 
     def test_http_vectors(self) -> None:
         cases = json.loads(VECTORS.read_bytes())["cases"]

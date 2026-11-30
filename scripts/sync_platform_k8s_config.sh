@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Copy bifrost-platform config into the platform ConfigMap sources.
 # Files STG and PROD share live once in k8s/components/platform-config/config
-# (both overlays include that component): sessions-catalog, ops-context (one
-# spine, TD-109), trust-overrides, running-images and actuation-policy are
-# refreshed there. Per-environment files (environments, clusters,
-# platform-auth) are refreshed for STG only; PROD's stay overlay-local and must
-# not be overwritten blindly. The other shared files (topology, agent-tasks,
-# release-rules) are kept by hand in the component: a sync would change PROD too.
+# (both overlays include that component); each is its platform file's bytes
+# (LAW-18 一), and check_ops_context_parity.py fails when one is not:
+# ops-context, trust-overrides, running-images, actuation-policy (also the
+# Tekton copy), sessions-catalog, release-rules, topology, agent-tasks, and the
+# patrol skills PROD's overlay lists. A refresh here changes PROD on the next
+# Argo sync, as the platform change it mirrors intends.
+# environments, clusters and platform-auth are per environment: each overlay's
+# file is its own home (URLs, smoke gateways, STG-only principals), so none is
+# copied; copying the platform file would drop what only that environment has.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,18 +24,6 @@ if [[ ! -d "${PLATFORM_ROOT}/config" ]]; then
 fi
 
 mkdir -p "${DEST_STG}" "${DEST_SHARED}"
-for f in environments.yaml clusters.yaml platform-auth.yaml; do
-  if [[ ! -f "${PLATFORM_ROOT}/config/${f}" ]]; then
-    echo "WARN: missing ${PLATFORM_ROOT}/config/${f} — skip" >&2
-    continue
-  fi
-  if [[ "${f}" == platform-auth.yaml ]]; then
-    # The source carries local-dev defaults; the cluster reads every role from token_env.
-    grep -vE '^[[:space:]]*token:[[:space:]]' "${PLATFORM_ROOT}/config/${f}" > "${DEST_STG}/${f}"
-  else
-    cp "${PLATFORM_ROOT}/config/${f}" "${DEST_STG}/${f}"
-  fi
-done
 
 # Sessions catalog is the shared STG/PROD allowlist.
 if [[ -f "${PLATFORM_ROOT}/config/sessions-catalog.yaml" ]]; then
@@ -67,10 +58,26 @@ if [[ -f "${PLATFORM_ROOT}/config/actuation-policy.yaml" ]]; then
   cp "${PLATFORM_ROOT}/config/actuation-policy.yaml" "${tekton_copy}"
 fi
 
+# The other shared files, unchanged.
+for f in release-rules.yaml topology.yaml agent-tasks.yaml; do
+  if [[ -f "${PLATFORM_ROOT}/config/${f}" ]]; then
+    cp "${PLATFORM_ROOT}/config/${f}" "${DEST_SHARED}/${f}"
+  fi
+done
+
+# PROD's patrol skills: only the ones its overlay already lists.
+patrol_dest="${ROOT}/k8s/overlays/platform-prod/config/patrol-skills"
+for copy in "${patrol_dest}"/*.yaml; do
+  [[ -f "${copy}" ]] || continue
+  name="$(basename "${copy}")"
+  if [[ -f "${PLATFORM_ROOT}/config/patrol-skills/${name}" ]]; then
+    cp "${PLATFORM_ROOT}/config/patrol-skills/${name}" "${copy}"
+  fi
+done
+
 # Ensure platform-stg namespace is registered for cluster probes.
 if ! grep -q 'bifrost-platform-stg' "${DEST_STG}/clusters.yaml"; then
   echo "WARN: add bifrost-platform-stg to clusters.yaml bifrost_namespaces after sync" >&2
 fi
 
-echo "Synced environments.yaml, clusters.yaml, and platform-auth.yaml → ${DEST_STG}"
-echo "Synced sessions-catalog.yaml, ops-context.yaml, trust-overrides.yaml, running-images.yaml, and actuation-policy.yaml → ${DEST_SHARED}"
+echo "Synced sessions-catalog, ops-context, trust-overrides, running-images, actuation-policy, release-rules, topology and agent-tasks → ${DEST_SHARED}; PROD patrol skills → ${patrol_dest}"

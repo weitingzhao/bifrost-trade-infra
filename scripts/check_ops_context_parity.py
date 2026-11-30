@@ -18,6 +18,8 @@ include the component.
 Also checks running-images.yaml (W-33) the same way: the Releases page reads
 which workloads to version from that file, and a missing ConfigMap entry makes
 Research and plugin versions disappear.
+Also checks the other plain copies (sessions-catalog, release-rules, topology,
+agent-tasks, the PROD patrol skills): the platform file is their one home.
 `--self-test` checks the decision parser without the repos.
 
 Usage:
@@ -48,6 +50,17 @@ ACTUATION_COPIES = (
     SHARED / "config" / "actuation-policy.yaml",
     INFRA / "k8s" / "cicd" / "tekton" / "apply-manifest" / "actuation-policy.yaml",
 )
+# The other bifrost-platform config/ files infra mounts unchanged: the platform
+# file is the one home (LAW-18 一), each copy must be its bytes. Shipped names
+# are the component generator's entries; the patrol skills ship from the PROD
+# overlay's own generator, which lists only the skills PROD runs.
+PLAIN_COPIES = (
+    ("sessions-catalog.yaml", SHARED / "config" / "sessions-catalog.yaml", True),
+    ("release-rules.yaml", SHARED / "config" / "release-rules.yaml", True),
+    ("topology.yaml", SHARED / "config" / "topology.yaml", True),
+    ("agent-tasks.yaml", SHARED / "config" / "agent-tasks.yaml", True),
+)
+PATROL_COPIES = INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "patrol-skills"
 
 
 def check_shipped(name: str) -> list[str]:
@@ -101,6 +114,31 @@ def check_actuation_policy(source: pathlib.Path) -> list[str]:
         elif copy.read_bytes() != src_bytes:
             problems.append(f"{copy.relative_to(INFRA)} is not byte-identical to {source}")
     return problems + check_shipped("actuation-policy.yaml")
+
+
+def check_plain_copies(platform: pathlib.Path) -> list[str]:
+    """Each plain copy equals its platform file; component copies are shipped."""
+    problems: list[str] = []
+    for name, copy, shipped in PLAIN_COPIES:
+        source = platform / "config" / name
+        if not source.is_file():
+            problems.append(f"missing source {source}")
+        elif not copy.is_file():
+            problems.append(f"missing copy {copy.relative_to(INFRA)}")
+        elif copy.read_bytes() != source.read_bytes():
+            problems.append(f"{copy.relative_to(INFRA)} is not byte-identical to {source}")
+        if shipped:
+            problems += check_shipped(name)
+    skills = sorted(PATROL_COPIES.glob("*.yaml")) if PATROL_COPIES.is_dir() else []
+    if not skills:
+        problems.append(f"no patrol skills under {PATROL_COPIES.relative_to(INFRA)}")
+    for copy in skills:
+        source = platform / "config" / "patrol-skills" / copy.name
+        if not source.is_file():
+            problems.append(f"{copy.relative_to(INFRA)} has no source {source}")
+        elif copy.read_bytes() != source.read_bytes():
+            problems.append(f"{copy.relative_to(INFRA)} is not byte-identical to {source}")
+    return problems
 
 
 def decisions(text: str) -> dict[str, str]:
@@ -208,6 +246,7 @@ def main() -> int:
     problems += check_trust_overrides(platform / "config" / "trust-overrides.yaml")
     problems += check_running_images(platform / "config" / "running-images.yaml")
     problems += check_actuation_policy(platform / "config" / "actuation-policy.yaml")
+    problems += check_plain_copies(platform)
     if problems:
         print(f"ops-context parity failed against {source}:", file=sys.stderr)
         for item in problems:
