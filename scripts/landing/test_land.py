@@ -1162,6 +1162,36 @@ def test_abandoned_landing_pull_requests_are_closed_and_running_ones_kept():
     assert [c[1] for c in calls if c[0] == "PATCH"] == ["http://g/api/pulls/1"]
 
 
+# 2026-11-30, the workshop: ready/station-crew-merge stayed after its change landed as another
+# commit with the same Change-Id, and an agent may not delete a branch by hand. A ready/ branch
+# whose every commit off main carries a Change-Id main has is removed; one with a change main
+# lacks stays (positive control), and so does one a running landing owns.
+def test_ready_branches_whose_changes_are_on_main_are_removed():
+    scope = module()
+    calls = []
+    commit = lambda cid: {"commit": {"message": "x\n\nChange-Id: %s\n" % cid}}
+
+    def call(_token, method, url, body=None):
+        calls.append((method, url))
+        if method == "DELETE":
+            return 204, None
+        if "/commits?sha=main" in url:
+            return 200, [commit("Ilanded"), commit("Iother")]
+        if "/branches?" in url:
+            return 200, [{"name": n} for n in ("ready/landed", "ready/stale", "ready/live", "ready/empty", "feature")]
+        if "/compare/" in url:
+            held = {"ready%2Flanded": [commit("Ilanded")], "ready%2Fstale": [commit("Ilanded"), commit("Inew")],
+                    "ready%2Fempty": []}
+            return 200, {"commits": held.get(url.rsplit("...", 1)[1], [commit("Ilive")])}
+        return 404, None
+
+    scope["call"] = call
+    gone = scope["prune_superseded"]("tok", "http://g/api", {"refs/heads/ready/live"})
+    assert gone == ["ready/landed", "ready/empty"]
+    assert [u for m, u in calls if m == "DELETE"] == ["http://g/api/branches/ready%2Flanded", "http://g/api/branches/ready%2Fempty"]
+    assert not any("ready%2Flive" in u for _, u in calls)  # a running landing's branch is not even read
+
+
 # Same origin: the queue is the unfinished landings of the same repository, oldest
 # first; not being able to read it holds nothing back.
 def test_the_first_in_line_is_the_oldest_unfinished_landing_of_the_repository():
