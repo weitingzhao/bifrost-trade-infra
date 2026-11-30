@@ -18,10 +18,10 @@
     },
     "Goal": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade goal pointer kept for the docs site"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade goal pointer kept for the docs site | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "agent-config": {
       "domains": [
@@ -44,6 +44,230 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): the Owner's laws"
     },
+    "agent-config/RATCHETS.md": {
+      "domains": [
+        "verification"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the registry of defences the merge checks hold (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/TECH_DEBT.md": {
+      "domains": [
+        "audit"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the open debts, measured by audit (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/0-2-catalog.md": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 0-2-catalog, whose domain_id is foundation in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/0-foundation-decouple.md": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 0-foundation-decouple, whose domain_id is foundation in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/1-plan.md": {
+      "domains": [
+        "plan"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 1-plan, whose domain_id is plan in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/11-station.md": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 11-station, whose domain_id is station in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/12-audit.md": {
+      "domains": [
+        "audit"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 12-audit, whose domain_id is audit in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/2-lineage.md": {
+      "domains": [
+        "lineage"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 2-lineage, whose domain_id is lineage in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/3-4-verify-release-ci.md": {
+      "domains": [
+        "verification"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 3-4-verify-release-ci, whose domain_id is verification in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/5-approvals.md": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 5-approvals, whose domain_id is approvals in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/6-compute.md": {
+      "domains": [
+        "compute"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 6-compute, whose domain_id is compute in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/7-payload.md": {
+      "domains": [
+        "payload"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 7-payload, whose domain_id is payload in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/8-1-duty.md": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-1-duty, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/8-2-comm-desk.md": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-2-comm-desk, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/8-3-metrics.md": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-3-metrics, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/0-2-catalog.yaml": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 0-2-catalog, whose domain_id is foundation in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/0-foundation-decouple.yaml": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 0-foundation-decouple, whose domain_id is foundation in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/1-plan.yaml": {
+      "domains": [
+        "plan"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 1-plan, whose domain_id is plan in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/11-station.yaml": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 11-station, whose domain_id is station in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/12-audit.yaml": {
+      "domains": [
+        "audit"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 12-audit, whose domain_id is audit in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/2-lineage.yaml": {
+      "domains": [
+        "lineage"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 2-lineage, whose domain_id is lineage in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/3-4-verify-release-ci.yaml": {
+      "domains": [
+        "verification"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 3-4-verify-release-ci, whose domain_id is verification in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/5-approvals.yaml": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 5-approvals, whose domain_id is approvals in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/6-compute.yaml": {
+      "domains": [
+        "compute"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 6-compute, whose domain_id is compute in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/6-hw-upgrade.yaml": {
+      "domains": [
+        "compute"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 6-hw-upgrade, whose domain_id is compute in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/7-payload.yaml": {
+      "domains": [
+        "payload"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 7-payload, whose domain_id is payload in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/8-1-duty.yaml": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-1-duty, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/8-2-comm-desk.yaml": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-2-comm-desk, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/8-3-metrics.yaml": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 8-3-metrics, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/cards/company-coordinator.yaml": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat company-coordinator, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/charters/company-coordinator.md": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the charter of seat company-coordinator, whose domain_id is coordination in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/claude": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the Claude harness configuration (hooks, skills, settings) the workshop keeps; agent-config/claude/auto-mode stays its own row (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
     "agent-config/claude/auto-mode": {
       "domains": [
         "owner"
@@ -51,12 +275,33 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): auto mode rules are the Owner's (one of the six classes)"
     },
+    "agent-config/codex": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the Codex harness guard the workshop keeps (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/homes.yaml": {
+      "domains": [
+        "plan"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the legislation domain's list of homes (LAW-18) (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
     "agent-config/release-policy": {
       "domains": [
         "owner"
       ],
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): template of the signed release policy: the trust root is the Owner's"
+    },
+    "agent-config/scripts": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the agent guards and session collectors (preflight, doorbell, heartbeat); code-health and git-hooks keep their rows (LAW-10 one; the census of 2026-11-30 found the wide row)"
     },
     "agent-config/scripts/code-health": {
       "domains": [
@@ -72,12 +317,61 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): commit trailers (session, transcript, Change-Id, Work)"
     },
-    "config": {
+    "agent-config/walls/approvals.md": {
       "domains": [
-        "tenant"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade application config"
+      "basis": "2026-11-30 map line (foundation 0.2): the value reviews of approvals's walls (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/walls/automode.walls.yaml": {
+      "domains": [
+        "plan"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): declarations of the auto-mode rules' walls, beside the Owner's files (convention of the legislation domain) (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/walls/delivery.md": {
+      "domains": [
+        "delivery"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the value reviews of delivery's walls (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/walls/foundation.md": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the value reviews of foundation's walls (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/walls/station.md": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the value reviews of station's walls (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/walls/verification.md": {
+      "domains": [
+        "verification"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the value reviews of verification's walls (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "agent-config/work": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the seats' working notes and requests, kept by coordination (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "config": {
+      "domains": [
+        "payload"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade application config | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "config/domain-ownership.json": {
       "domains": [
@@ -102,17 +396,17 @@
     },
     "docker": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade dev image"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade dev image | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "docker-compose.dev.yml": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade local dev stack"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade local dev stack | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "docker/ci-infra": {
       "domains": [
@@ -130,10 +424,10 @@
     },
     "docs": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade rollouts, migrations and data audits"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade rollouts, migrations and data audits | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "docs/DELIVER_STG.md": {
       "domains": [
@@ -207,10 +501,10 @@
     },
     "k8s": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade base and dev/stg/prod overlays"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade base and dev/stg/prod overlays | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "k8s/agent-access": {
       "domains": [
@@ -424,10 +718,10 @@
     },
     "k8s/plugin-flex-query": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): flex query plugin (flexquery is tenant in the platform table)"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): flex query plugin (flexquery is tenant in the platform table) | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "k8s/release-freeze": {
       "domains": [
@@ -452,10 +746,10 @@
     },
     "scripts": {
       "domains": [
-        "tenant"
+        "payload"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade config sync, data audits and rollout checks"
+      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): Trade config sync, data audits and rollout checks | 2026-11-30 map line (foundation 0.2): tenant is payload's earlier id; the platform's table has payload, not tenant"
     },
     "scripts/agent-host": {
       "domains": [
@@ -702,6 +996,13 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): landing: ready branch, infra CI, merge verdict"
     },
+    "scripts/laws": {
+      "domains": [
+        "plan"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the legislation domain's scans and renderers of the laws (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
     "scripts/nas": {
       "domains": [
         "compute"
@@ -750,6 +1051,20 @@
       ],
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): release gate"
+    },
+    "scripts/repos": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): repository users and change domains, read by the map (LAW-10 one; the census of 2026-11-30 found the wide row)"
+    },
+    "scripts/station": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 map line (foundation 0.2): the workshop's pick, precheck and howto tools (LAW-10 one; the census of 2026-11-30 found the wide row)"
     },
     "scripts/sync_platform_k8s_config.sh": {
       "domains": [
