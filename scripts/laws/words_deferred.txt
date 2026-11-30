@@ -1,0 +1,7 @@
+# Lines carrying an Owner date that land with the file's next real edit, not on their own.
+# One per line: repo:path:text  # why, and when it lands. text is a piece of the line (a line number moves).
+# Read by residual_scan.py: they are counted as words.deferred, not in words.total. Adding one is a commit.
+bifrost-platform:config/ops-context.yaml:Owner 2026-09-27  # no_d10_paths: ready/ refuses it; lands with the file's next D10 or project-status edit, in both copies at once (TD-592)
+bifrost-platform:config/ops-context.yaml:AP hardware  # same file, same landing (TD-592)
+bifrost-trade-infra:k8s/components/platform-config/config/ops-context.yaml:Owner 2026-09-27  # the platform copy, kept byte-identical (TD-592)
+bifrost-trade-infra:k8s/components/platform-config/config/ops-context.yaml:AP hardware  # same (TD-592)

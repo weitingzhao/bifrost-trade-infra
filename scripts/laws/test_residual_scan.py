@@ -171,3 +171,16 @@ def test_who_added_reads_the_session_trailer(monkeypatch):
     # positive control: a line git cannot blame names no commit
     monkeypatch.setattr(scan.subprocess, "run", lambda *a, **k: type("P", (), {"stdout": ""})())
     assert scan.who_added("bifrost-platform", "gone.go", 1, cache={})["commit"] == ""
+
+
+# Origin: 2026-11-30 (CI line): ops-context.yaml lines land with the file's next
+# real edit; they are counted apart, matched by a piece of text, not a line number.
+def test_deferred_lines_are_matched_by_text(tmp_path):
+    f = tmp_path / "d.txt"
+    f.write_text("# head\nbifrost-platform:config/x.yaml:Owner 2026-09-27  # why\n")
+    d = scan.read_deferred(f)
+    assert d == [("bifrost-platform", "config/x.yaml", "Owner 2026-09-27")]
+    hit = {"repo": "bifrost-platform", "path": "config/x.yaml", "text": 'conclusion: "Owner 2026-09-27, both"'}
+    assert scan.is_deferred(hit, d)
+    # Control: the same text in another file is still counted.
+    assert not scan.is_deferred(dict(hit, path="config/y.yaml"), d)

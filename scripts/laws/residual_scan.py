@@ -252,6 +252,24 @@ def state(law):
 
 
 EXCEPTIONS = pathlib.Path(__file__).resolve().parent / "exceptions.txt"
+DEFERRED = pathlib.Path(__file__).resolve().parent / "words_deferred.txt"
+
+
+def read_deferred(path=DEFERRED):
+    """(repo, path, piece of text) of the Owner-date lines that land with their file's next real edit."""
+    out = []
+    for line in path.read_text().splitlines() if path.exists() else []:
+        line = line.split("  #", 1)[0].strip()
+        if not line or line.startswith("#"):
+            continue
+        repo, rest = line.split(":", 1)
+        fpath, piece = rest.split(":", 1)
+        out.append((repo, fpath, piece))
+    return out
+
+
+def is_deferred(w, deferred):
+    return any(w["repo"] == r and w["path"] == f and piece in w["text"] for r, f, piece in deferred)
 
 
 def exceptions(path=EXCEPTIONS):
@@ -375,7 +393,9 @@ def main():
         for w in words:
             w.update(who_added(w["repo"], w["path"], w["line"]))
         words_new = [w for w in words if w["date"] >= a.since]
-    target = [w for w in words if w["kind"] != "history"]
+    deferred = read_deferred()
+    held = [w for w in words if w["kind"] != "history" and is_deferred(w, deferred)]
+    target = [w for w in words if w["kind"] != "history" and not is_deferred(w, deferred)]
     words_by = {}
     for w in target:
         words_by.setdefault(w["repo"], {}).setdefault(w["kind"], 0)
@@ -391,7 +411,7 @@ def main():
               "owner_asks": {"total": len(asks)},
               "issues": {"total": len(irefs), "stale": sum(1 for i in irefs if i["stale"])},
               "words": {"total": len(target), "files": len({(w["repo"], w["path"]) for w in target}), "by_repo": words_by,
-                        "history": len(words) - len(target)}}
+                        "history": len(words) - len(target) - len(held), "deferred": len(held)}}
     if a.since:
         by_session = {}
         for w in words_new:
@@ -417,6 +437,7 @@ def main():
     for v in verb:
         verb_by[v["repo"]] = verb_by.get(v["repo"], 0) + 1
     print(f'verbatim: {len(verb)} lines carry {SHINGLE} Chinese characters in a row from owner_said (his words however labelled; for review): {verb_by}')
+    print(f'deferred: {report["words"]["deferred"]} lines land with their file\'s next real edit (words_deferred.txt; not counted)')
     print(f'history: {report["words"]["history"]} lines in applied migrations and DDL steps that ran (kept as the record; not counted)')
     if a.since:
         s = report["words"]["since"]
