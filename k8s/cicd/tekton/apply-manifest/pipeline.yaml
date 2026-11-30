@@ -326,6 +326,9 @@ spec:
                 case "$ns/$kind" in
                   cicd/Pipeline|cicd/Task|cicd/TriggerTemplate|cicd/TriggerBinding|cicd/EventListener|cicd/CronJob|cicd/Deployment) eligible=true ;;
                   monitoring/PrometheusRule|monitoring/ScrapeConfig|monitoring/ServiceMonitor|monitoring/PodMonitor) eligible=true ;;
+                  # Its workloads too (2026-11-30, metrics line: DaemonSet node-reboot-required, applied by
+                  # hand once, blocked plan-36fef8dd-1796044797 on its container args and env).
+                  monitoring/DaemonSet|monitoring/Deployment|monitoring/StatefulSet|monitoring/Service) eligible=true ;;
                 esac
                 classify
                 jq --arg ns "$ns" --arg kind "$kind" --arg name "$name" --arg ownership "$ownership" '

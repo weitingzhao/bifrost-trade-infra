@@ -59,7 +59,10 @@ class Ownership(unittest.TestCase):
         PrometheusRule bifrost-host-rules, applied by hand once, blocked their plans
         (plan-0562854b-1795654916, -1795655006). They take the cicd kinds' rule; a foreign manager
         (helm, the operator) and other monitoring kinds still refuse (positive control)."""
-        for kind in ('PrometheusRule', 'ScrapeConfig', 'ServiceMonitor', 'PodMonitor'):
+        # 2026-11-30, same line: DaemonSet node-reboot-required (plan-36fef8dd-1796044797); the
+        # monitoring workloads take the same rule.
+        for kind in ('PrometheusRule', 'ScrapeConfig', 'ServiceMonitor', 'PodMonitor',
+                     'DaemonSet', 'Deployment', 'StatefulSet', 'Service'):
             r,c,o=self.run_case('kubectl-client-side-apply', ns='monitoring', kind=kind)
             self.assertEqual(r.returncode,0,r.stderr)
             self.assertEqual(o[0]['ownership'],'migrate')
