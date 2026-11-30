@@ -13,52 +13,35 @@
 
 ## 1. 管哪块
 
-立法 = 法的名录 + 修法票的内容规则 + 闭环 + 计划树。
+立法 = 法的名录 + 修法票的内容规则 + Owner 的原话和议题 + 法的效果和扫描。计划树和进度 2026-11-30 交给行政（5-approvals），交接清单 domains/1-plan/handover-plan-tree-2026-11-30.md（共享笔记）。
 
 ### 1.1 法的名录【量】
 
-- 每条法是一条事件流 `law:<n>`，事件类型 `law_recorded`（迁移 0044，登记在 plan 名下），流里最后一条就是这条法现在的样子。代码在 `api/internal/agentrt/planstore/lawregister.go`。
-- 名录有两个写入方：
-  - **转录。** 控制器的 `laws` 一步读 infra main 上的 `agent-config/OWNER_LAW.md`。名录里没有的行、文件里改过的行，记成 `transcribed`，带文件名和提交号。
-  - **批过的 `law_amend` 卡。**
-    - 新增：拿下一个号。
-    - 修改：记新的一版。
-    - 废止：状态标「废止」。
-    - 一条法被卡改过之后，以卡为准，文件不再动它。
-- 读函数：
-  - `CurrentLaws` / `CurrentLaw`：取当前版本。
-  - `NextLawNumber`：取下一个号，名录为空时返回空。审批的建卡校验调这两个。
-- 2026-11-24 PROD 有 83 条：82 条从 `OWNER_LAW.md` 转录，第 83 条是 #719（结构弹性）批来的。`OWNER_LAW.md` 的文字本线不改。它搬不搬进名录、怎么搬，由主统筹和 Owner 定。
+- 每条法是一条事件流 `law:<n>`，事件类型 `law_recorded` / `law_purged`，流里最后一条就是这条法现在的样子。代码在 `api/internal/agentrt/lawstore`。
+- 名录的写入只在 lawstore 自己的一步（`lawstore.Loop.Register`，由装配层绑在控制器的 `laws` 一步）：转录 infra main 上的 `agent-config/OWNER_LAW.md`、删满七天的废止法、把批过的 `law_amend` 卡登记进名录（新增拿下一个号；修改记新一版；废止标「废止」）。
+- 读函数：`CurrentLaws` / `CurrentLaw` / `NextLawNumber`，审批的建卡校验调。
 
-### 1.2 修法票的内容规则
+### 1.2 修法票的内容规则【量】
 
-- 【量】现在在 `api/internal/actions/law_amend.go`，即 approvals 的 `actions` 包。包含读参数、对名录校验、卡面摘要（`ReadLawAmend`、`CheckLawAmend`、`lawAmendSummary`）。文件头写明「定义归立法，改动由立法提」。
-- 【推】搬进 plan 的包之后再改归属表，见第 6 节交接。
+- 类型和校验在 lawstore：`LawCard`、`ReadLawAmend`、`CheckLawCard`。审批的 `actions/law_amend.go` 调它们。
 
-### 1.3 闭环（开票 → 批 → 计划 → 读数 → 结论 → 归因）【量】
+### 1.3 Owner 的原话、议题和法的效果【量】
 
-- 批过的 `law_amend` 卡，由 `laws` 一步落成最新一轮里的一个条目，每条标准一个步骤，开始时没有完成规则（没量）。
-- 决定依据记成卡的 `approval.card.executed` 事件，Owner 不批第二次。代码在 `planstore/law.go`、`planloop.Loop.Laws`。
-- 步骤可以记笔记（`post_plan_note`）：
-  - 审计线写结论：「结论 sN：达到|部分|没达到|没核｜标准版本 appr_…｜读数 … @UTC」。
-  - 审计线写归因：「归因 sN：类别 法|Agent|工具｜原因｜去向｜标准版本」。
-  - 审计和诊断 2026-11-24 起并成一条线。
+- `owner_said`、`owner_issue` 两种事件，lawstore ownersaid.go、ownerissue.go；`LawEffects` 量法落地前后同一议题的频率。
+- Console「Command → Laws」「Law effect」「Owner's issues」「Walls under the laws」。
 
-### 1.4 计划树【量】
+### 1.4 扫描【量】
 
-- 代码在 `api/internal/agentrt/plan*`，包括 planstore、planloop、planapi、planpace、planreadings、planview、planimport、planwiring 里 plan 的部分。
-- 表：`agentrt.plan_node`、`plan_node_binding`、旧的 `mission`。
-- 计划的变化是事件，不是单独的表。
+- infra `scripts/laws/residual_scan.py`：引用、影子规则、代码里 Owner 的话（带日期、署名、原话比对）、过期编号、谁写进来的。
 
 ## 2. 对外的口子（合约）
 
-- **公开包：** 【量】`config/domain-ownership.json` 里 plan 那一行的 `public_packages`，即 planapi、planloop、planpace、planreadings、planstore。
-- **请求应答：** 【量】`GET /api/v1/agentrt/plan`、`/plan/{id}`、`/plan-view`、`/plan-pace`、`/progress`，`POST /plan/proposals`、`/plan/{id}/notes`（架构行和步骤）、`/plan/{id}/signoff`。
-- **MCP 工具：** 【量】`get_plan`、`get_plan_view`、`post_plan_note`、`propose_plan_change`、`propose_plan_import`。
-- **进程内读口：** 【量】`planstore.CurrentLaw`、`NextLawNumber`、`CurrentLaws`，给行政的建卡校验用。
-- **订阅：** 【量】读审批库里已执行的 `law_amend` 卡，经装配层注入的 `Sources.Laws`。
-- **事件：** 【量】plan 名下的事件类型见 `bus/registry/ledger/types.yaml`，其中新增了 `law_recorded`。
-- **欠着的：** 【推】给人看的名录读接口（`GET /laws`、MCP `get_laws`）和 Console 的名录页。
+- **公开包：** 【量】lawstore、lawapi。
+- **请求应答：** 【量】`GET /api/v1/agentrt/laws`、`/owner-said`、`/owner-issues`；`POST /owner-said`（收集钩子）、`/owner-issues`。
+- **MCP 工具：** 【量】`get_laws`、`get_owner_said`、`get_owner_issues`。
+- **给计划侧：** 【量】`lawstore.LawCard` 与校验；装配层（server/agentrt_wire.go）转成 `planstore.LawItem`，计划侧不 import lawstore。改这份形状要升版本、告诉行政（LAW-10 三）。
+- **读计划侧：** LawsView 现在还直接读 `agentrt.plan_node`，等行政出读口后改调它。
+- **事件：** 【量】`law_recorded`、`law_purged`、`owner_said`、`owner_issue`，见 `bus/registry/ledger/types.yaml`。
 
 ## 3. 用户与依赖
 
