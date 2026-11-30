@@ -86,16 +86,26 @@ for old in "${cache}"/*; do
   rm -rf "${old}" 2>/dev/null || true
 done
 
+# 2026-11-30 (ci-platform-4zsk6): with a dozen runs at once, npm ci on the
+# shared NFS cache failed once with ESTALE (errno -116), and the run was red
+# for no fault of the change. A failed install is tried once more with a
+# cache of this run's own; a real failure fails both.
+npm_ci() {
+  npm ci --prefer-offline --no-audit --no-fund && return 0
+  echo "==> npm ci failed on the shared cache; once more with a cache of this run's own"
+  npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund
+}
+
 # Scripts on: bifrost-ui's prepare builds dist/, which is not in git.
 echo "==> Installing bifrost-ui"
 cd "${ws}/bifrost-ui"
-npm ci --prefer-offline --no-audit --no-fund
+npm_ci
 test -f dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
 
 cd "${ws}/bifrost-platform/console"
 
 echo "==> npm ci"
-npm ci --prefer-offline --no-audit --no-fund
+npm_ci
 
 echo "==> tsc --noEmit"
 npx tsc --noEmit
