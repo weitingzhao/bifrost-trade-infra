@@ -39,6 +39,21 @@ class Classify(unittest.TestCase):
         self.assertIn("owner", classify("(Owner 2026-10-04, decision C)"))
         self.assertNotIn("owner", classify('who: "the Owner"'))
 
+    def test_board_states_are_not_process(self):
+        # rule 2, audit sample 2026-11-30: done/doing/todo are state values.
+        for t in ["State is the board's: done, doing or todo", "todo (plan: connect, the default, or delete)"]:
+            self.assertNotIn("process", classify(t), t)
+        self.assertIn("process", classify("TODO: retry"))
+
+    def test_seat_and_date_is_owner(self):
+        # rule 2, audit sample 2026-11-30: engineHardware.ts carried a seat's name and a date.
+        self.assertIn("owner", classify("箭10 2026-11-24 decided the order"))
+        self.assertNotIn("owner", classify("ISSUE-9: first the edge"))
+
+    def test_other_repository_not_checked_out_is_not_judged(self):
+        # rule 2, audit sample 2026-11-30: `bifrost-engine/…` was read as dangling.
+        self.assertNotIn("dangling", classify("see `bifrost-engine/scripts/x.ts`", lambda p: None))
+
     def test_dangling_path(self):
         exists = lambda p: p == "api/internal/x.go"
         self.assertIn("dangling", classify("see `api/internal/gone.go`", exists))

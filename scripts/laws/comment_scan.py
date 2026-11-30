@@ -13,8 +13,16 @@ Categories (LAW-19 二):
 A reading, not a gate (LAW-19 四 1). The word lists below are the rule's
 version; change them together with the cases in test_comment_scan.py and
 bump RULE. Test provenance (LAW-9 五: a date with an incident, issue or
-law number) is not history (LAW-19 一 5). Applied migrations and the
-database step records are not read (their text cannot change).
+law number) is not history (LAW-19 一 5): a test's origin note may say
+what went wrong before, as long as it carries that number. Applied
+migrations, the database step records and the scanners' own sources (their
+word lists name what they look for) are not read.
+
+Rule 2 (audit sample 2026-11-30, 14 of 20 right): to-do markers count only
+in capitals (done/doing/todo are a board's state values); a path written
+with another repository's name in front is looked up in that repository
+only, and not judged when it is not checked out; a seat's name next to a
+date counts as an Owner-date signature (LAW-19 二 3).
 
   scripts/laws/comment_scan.py --repos bifrost-platform bifrost-trade-infra
   scripts/laws/comment_scan.py --json out.json --sample 20
@@ -30,7 +38,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from residual_scan import OWNER_WORDS  # noqa: E402
 
-RULE = 1
+RULE = 2
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 # File kinds read and how a comment line starts in each.
@@ -39,19 +47,23 @@ MARKERS = {
     (".py", ".sh", ".bash", ".zsh", ".yaml", ".yml", ".toml", ".rb", ".tf", ".conf"): ("#",),
     (".sql",): ("--",),
 }
-SKIP_PATHS = re.compile(r"(^|/)(migrations|db-steps\.d|node_modules|vendor|dist|build|testdata|fixtures)/|\.lock$|\.min\.js$|(^|/)\.git/")
+SKIP_PATHS = re.compile(r"(^|/)(migrations|db-steps\.d|node_modules|vendor|dist|build|testdata|fixtures)/|\.lock$|\.min\.js$|(^|/)\.git/"
+                        r"|^scripts/laws/(test_)?(comment|residual)_scan\.py$")
 
 HISTORY = re.compile(
     r"以前是|原来是|曾经|改过[几一二三两]|之前的版本|老版本|旧版本里|过去是|"
     r"\bused to (?:be|have|sit|stand|name|call|decide|live|run|hold|read|write|keep|point)\b|\bformerly\b|\bwas changed\b|\bwe used to\b|\bin the old (?:days|version|code)\b",
     re.I)
+MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b")
 PROCESS = re.compile(
-    r"\bTODO\b|\bFIXME\b|\bXXX\b|\bHACK\b|待办|以后再|下一阶段|下一轮再|第[一二三四五六七八九十0-9]+阶段|"
+    r"待办|以后再|下一阶段|下一轮再|第[一二三四五六七八九十0-9]+阶段|"
     r"\bfor now\b|\bdo (?:it|this) later\b|\bto be done\b|\bnot yet (?:done|wired|built)\b|暂时先|先这样",
     re.I)
 # LAW-9 五 provenance: a date next to an incident, issue, law or decision number.
 PROVENANCE = re.compile(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}.{0,40}(事故|ISSUE-|LAW-|CORE-|ZONE-|决定|出处|Origin|incident)"
                         r"|(事故|ISSUE-|LAW-|CORE-|ZONE-|决定|出处|Origin|incident).{0,40}20[0-9]{2}-[0-9]{2}-[0-9]{2}", re.I)
+# a seat's name next to a date: who decided, signed in the code (二 3)
+SEAT_DATE = re.compile(r"(箭\s?\d+|主统筹|参谋长|seat[ :-]?[a-z0-9-]+)\s*[，,(（:：]?\s*20[0-9]{2}-[0-9]{2}-[0-9]{2}", re.I)
 PATH_REF = re.compile(r"`([A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)+\.[A-Za-z0-9]{1,5})`")
 
 
@@ -79,12 +91,12 @@ def classify(text, exists=lambda p: True):
     out = []
     if HISTORY.search(text) and not PROVENANCE.search(text):
         out.append("history")
-    if PROCESS.search(text):
+    if MARKER.search(text) or PROCESS.search(text):
         out.append("process")
-    if OWNER_WORDS.search(text):
+    if OWNER_WORDS.search(text) or SEAT_DATE.search(text):
         out.append("owner")
     for p in PATH_REF.findall(text):
-        if not exists(p):
+        if exists(p) is False:
             out.append("dangling")
             break
     return out
@@ -95,15 +107,24 @@ def tree(repo):
     return set(p.stdout.splitlines())
 
 
-def scan_repo(repo, everywhere):
-    files = tree(repo)
+def scan_repo(repo, trees):
+    files = trees[repo.name]
+    everywhere = set().union(*trees.values())
 
     def exists(p):
-        # a path may be written from its repository's root, from a deeper
-        # directory, or with the repository's name in front; it may name a
-        # file in another repository of the workspace
-        p = re.sub(r"^bifrost-[a-z-]+/", "", p)
-        return any(p == f or f.endswith("/" + p) for f in everywhere)
+        # a path may be written from its repository's root or a deeper
+        # directory, and may name a file in another repository of the
+        # workspace; with a repository's name in front it is looked up in
+        # that repository only, and None (not judged) when that one is not
+        # checked out here
+        m = re.match(r"^(bifrost-[a-z-]+)/(.*)$", p)
+        if m:
+            if m.group(1) not in trees:
+                return None
+            pool, p = trees[m.group(1)], m.group(2)
+        else:
+            pool = everywhere
+        return any(p == f or f.endswith("/" + p) for f in pool)
 
     hits = []
     for f in sorted(files):
@@ -131,13 +152,10 @@ def main(argv=None):
     root = pathlib.Path(a.root)
     repos = [root / r for r in a.repos] if a.repos else sorted(p for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists())
     repos = [r for r in repos if r.name not in set(a.exclude)]
-    everywhere = set()
-    for p in root.iterdir():
-        if p.name.startswith("bifrost-") and (p / ".git").exists():
-            everywhere |= tree(p)
+    trees = {p.name: tree(p) for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists()}
     hits = []
     for r in repos:
-        hits += scan_repo(r, everywhere)
+        hits += scan_repo(r, trees)
     by = {}
     for h in hits:
         top = h["path"].split("/", 2)
