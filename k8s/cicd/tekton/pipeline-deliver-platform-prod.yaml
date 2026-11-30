@@ -47,7 +47,7 @@ spec:
       runAfter: [freeze-check]
       taskSpec:
         steps:
-          # wall: tekton.platform-prod.stg-healthy law: LAW-17 二 guards: releasing platform PROD while platform-stg API or Console is down revoke: when STG health is part of check-source evidence
+          # wall: tekton.platform-prod.stg-healthy law: LAW-17 二 owner: delivery guards: releasing platform PROD while platform-stg API or Console is down revoke: when STG health is part of check-source evidence
           - name: check-stg-health
             image: alpine:3.20
             script: |
@@ -106,7 +106,7 @@ spec:
           - name: api-digest
           - name: console-digest
         steps:
-          # wall: tekton.platform-prod.check-source law: LAW-17 二 guards: platform PROD running a commit, ui or image STG did not run and verify, or one without green CI revoke: never while PROD follows STG
+          # wall: tekton.platform-prod.check-source law: LAW-17 二 owner: delivery guards: platform PROD running a commit, ui or image STG did not run and verify, or one without green CI revoke: never while PROD follows STG
           - name: check
             image: alpine/k8s:1.31.4
             env:
@@ -707,7 +707,7 @@ spec:
         workspaces:
           - name: source
         steps:
-          # wall: tekton.platform-prod.agentrt-schema law: LAW-17 二 guards: rolling out a platform api whose agentrt migrations PROD has not applied revoke: when the api applies its own migrations at start
+          # wall: tekton.platform-prod.agentrt-schema law: LAW-17 二 owner: delivery guards: rolling out a platform api whose agentrt migrations PROD has not applied revoke: when the api applies its own migrations at start
           - name: check
             image: alpine/k8s:1.31.4
             env:

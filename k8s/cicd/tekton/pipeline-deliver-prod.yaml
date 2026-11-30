@@ -68,7 +68,7 @@ spec:
           - name: gatewayHost
             type: string
         steps:
-          # wall: tekton.trade-prod.stg-smoke law: CORE-1 四 guards: Trade PROD shipping what STG smoke has not passed revoke: never (Trade PROD release is the Owner's)
+          # wall: tekton.trade-prod.stg-smoke law: CORE-1 四 owner: delivery guards: Trade PROD shipping what STG smoke has not passed revoke: never (Trade PROD release is the Owner's)
           - name: stg-smoke-gate
             image: curlimages/curl:8.11.1
             env:

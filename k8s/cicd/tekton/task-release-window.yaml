@@ -16,7 +16,7 @@ spec:
       type: string
       description: Pipeline name, matched against the window's what repos.
   steps:
-    # wall: tekton.release-window law: LAW-5 九 guards: two sessions shipping the same repositories at once (2026-09-27, 2026-11-19) revoke: never while releases share one window
+    # wall: tekton.release-window law: LAW-5 九 owner: delivery guards: two sessions shipping the same repositories at once (2026-09-27, 2026-11-19) revoke: never while releases share one window
     - name: check
       image: python:3.11-slim-bookworm
       env:
