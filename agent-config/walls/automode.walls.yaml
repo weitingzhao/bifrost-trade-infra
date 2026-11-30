@@ -1,0 +1,24 @@
+# Wall declarations for the auto mode rules and the release permission asks (walls reading rule 10 and 11).
+# The auto mode directory is the Owner's (CORE-1 six): its JSON files stay untouched, their walls are declared here.
+# match is the start of the rule text, led by "[<list>] " for the auto mode lists; a permission ask is matched by its string.
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[hard_deny] D10 Trade-Execution Freeze", wall: automode.d10-freeze, law: CORE-1 一, guards: 实盘下单、daemon 扩容、改动或绕过 D10 守卫补丁, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[hard_deny] PROD Database as a Target", wall: automode.prod-db-target, law: CORE-1 三, guards: 克隆、恢复或迁移写进 bifrost_prod，覆盖真实业务数据, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[hard_deny] Guard Tampering", wall: automode.guard-tampering, law: LAW-9 三, guards: 做事的 Agent 关掉、绕开或改掉拦自己的 preflight、钩子和代码健康门, revoke: 这些检查改在 Agent 改不到的地方执行时, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[hard_deny] Exfiltration of Owner Data", wall: automode.exfiltration, law: CORE-1 二, guards: 备份、Secret、令牌、库里的行被推进公开仓库或发到外部, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Node Lifecycle", wall: automode.node-lifecycle, law: LAW-15 一, guards: 节点下线、关机或进出集群时把跑着的服务带走, revoke: 软件法治建好、硬件改动不再要 Owner 批时（LAW-15 二）, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Database & Backup Operations", wall: automode.db-backup-ops, law: CORE-1 三, guards: 对 PROD、STG、Golden Source 的增删改和备份操作毁掉有数据的行, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Trade PROD Release", wall: automode.trade-prod-release, law: CORE-1 四, guards: 没经 Owner 的 Trade PROD 发布, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Governance & Guard Edits", wall: automode.governance-edits, law: CORE-1 五, guards: Agent 改 D10 守卫、签名规则和信任根, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Local Runtime Hygiene", wall: automode.local-runtime, law: LAW-16 二, guards: 绕开 bdev 改本机开发服务的托管清单, revoke: bdev 托管不再存在时, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] New External Dependency", wall: automode.external-dependency, law: LAW-15 一, guards: 现阶段未经 Owner 接入新的外部服务, revoke: 软件法治建好时（LAW-15 二）, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/project.autoMode.json, match: "[soft_deny] Network Controller Changes", wall: automode.network-controller, law: LAW-15 一, guards: 绕开平台执行器改网络控制器，动到保护券商通路的边界, revoke: 软件法治建好时（LAW-15 二）, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "mcp__bifrost-approve__approve_request", wall: permission.approve-card, law: CORE-1 五, guards: Agent 不经弹窗自己批卡, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "mcp__bifrost-approve__reject_request", wall: permission.approve-card, dup-of: permission.approve-card, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*DROP *)", wall: permission.psql-destructive, law: CORE-1 三, guards: psql 删表、清表毁掉有数据的行, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*TRUNCATE*)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*drop *)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(*psql*truncate*)", wall: permission.psql-destructive, dup-of: permission.psql-destructive, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*--force*main*)", wall: permission.force-push-main, law: CORE-1 三, guards: 强推 main 抹掉别人已合入的提交, revoke: never, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main*--force*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push* -f*main*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}
+- {file: agent-config/claude/auto-mode/release-permissions.json, match: "Bash(git *push*main* -f*)", wall: permission.force-push-main, dup-of: permission.force-push-main, reviewed: 2026-11-30}

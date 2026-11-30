@@ -22,3 +22,22 @@
 | hook.doorbell-guard | Claude Stop 钩子 | 拦一次停止，第二次放行 | 席位没挂门铃就停下，发给它的信没人收 | 没量（钩子不上报） | 无 | 低：最多多一轮 | 留，平台能自己唤醒空闲席位时撤 | 2026-11-30 |
 
 不是墙、源头标了 `not-a-wall` 的：git 钩子 commit-msg、prepare-commit-msg（只补血缘尾注）；Claude 钩子 owner-words-hint、seat-card、on-session-stop、report-owner-said、report-thread-title（只提醒或上报）。扫描器还不读文件头的 `not-a-wall`，读数里它们暂时仍算无主。
+
+auto mode 规则和发布放行里的 ask，声明在 `walls/automode.walls.yaml`（auto mode 目录是 Owner 的，不在里面写）。拦截读数：auto mode 的拒绝没量（计数钩子未接线），ask 弹窗不上报。
+
+| 墙 id | 设在哪 | 为什么是这个高度 | 防什么 | 真防住过吗 | 别处已防住吗 | 代价 | 结论 | 日期 |
+|---|---|---|---|---|---|---|---|---|
+| automode.d10-freeze | auto mode hard_deny | 六类，硬拦 | 实盘下单、daemon 扩容 | 没量 | preflight.d10、平台 X 级 | 极少 | CORE-1 不动 | 2026-11-30 |
+| automode.prod-db-target | auto mode hard_deny | 六类，硬拦 | 往 bifrost_prod 写克隆、恢复、迁移 | 没量 | agent_reader 只读身份 | 极少 | CORE-1 不动 | 2026-11-30 |
+| automode.guard-tampering | auto mode hard_deny | 运动员不改裁判，硬拦 | Agent 关掉或绕开拦自己的检查 | 没量 | 无 | 低 | 留，检查改在 Agent 改不到的地方时撤 | 2026-11-30 |
+| automode.exfiltration | auto mode hard_deny | 六类，硬拦 | Secret、备份、库里的行进公开仓库 | 没量 | infra pre-commit 只管配置 YAML | 极少 | CORE-1 不动 | 2026-11-30 |
+| automode.node-lifecycle | auto mode soft_deny | 阶段性，可在线程里放行 | 节点下线带走服务 | 没量 | 平台 drain/poweroff 动作有级别 | 中 | 留，LAW-15 二 达到时撤 | 2026-11-30 |
+| automode.db-backup-ops | auto mode soft_deny | 六类，可在线程里放行 | 有数据的删改 | 没量 | agent_reader 只读身份 | 低 | CORE-1 不动 | 2026-11-30 |
+| automode.trade-prod-release | auto mode soft_deny | 六类 | 没经 Owner 的 Trade PROD 发布 | 没量 | 平台 C 级卡 | 低 | CORE-1 不动 | 2026-11-30 |
+| automode.governance-edits | auto mode soft_deny | 六类 | 改 D10 守卫、签名规则、信任根 | 没量 | preflight.d10 管文件写 | 低 | CORE-1 不动 | 2026-11-30 |
+| automode.local-runtime | auto mode soft_deny | 可在线程里放行 | 绕开 bdev 改托管清单 | 没量 | preflight.dev-services 管命令 | 零 | 留 | 2026-11-30 |
+| automode.external-dependency | auto mode soft_deny | 阶段性 | 未经批准接外部服务 | 没量 | 无 | 中 | 留，LAW-15 二 达到时撤 | 2026-11-30 |
+| automode.network-controller | auto mode soft_deny | 阶段性 | 绕开执行器改网络边界 | 没量 | 平台 unifi_* 是 D 级 | 低 | 留，LAW-15 二 达到时撤 | 2026-11-30 |
+| permission.approve-card | 发布放行 ask（2 条） | 每次弹窗 | 不经弹窗自己批卡 | 没量 | preflight.approval | 低 | CORE-1 不动 | 2026-11-30 |
+| permission.psql-destructive | 发布放行 ask（4 条） | 每次弹窗 | psql 删表清表 | 没量 | automode.db-backup-ops | 低 | CORE-1 不动 | 2026-11-30 |
+| permission.force-push-main | 发布放行 ask（4 条） | 每次弹窗 | 强推 main 抹掉别人的提交 | 没量 | preflight.push-main | 零 | CORE-1 不动 | 2026-11-30 |
