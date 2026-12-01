@@ -123,6 +123,25 @@ spec:
             description: >-
               The PipelineRun janitor Job failed. Terminal runs older than
               7 days are then left in the cicd namespace.
+        - alert: BifrostLawsCheckupJobFailed
+          expr: |
+            (
+              kube_job_status_failed{namespace="bifrost-platform-prod",job_name=~"laws-checkup-.+"} > 0
+            )
+            and
+            (
+              time() - kube_job_status_start_time{namespace="bifrost-platform-prod",job_name=~"laws-checkup-.+"} < 86400
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "A laws-checkup Job failed in the last day"
+            description: >-
+              The daily checkup (06:30 UTC) read the universe's repositories
+              and posts coverage and law-scan records. A failure leaves that
+              day's readings unmeasured. Read `kubectl -n bifrost-platform-prod
+              logs job/<latest laws-checkup job>`: git's error is printed.
     - name: bifrost-maintainer-loops
       # The gauges live in platform-workers memory, so every rollout clears them
       # until each loop's next success (fleet-drift hourly, cert-expiry weekly).
