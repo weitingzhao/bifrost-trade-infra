@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# lands: LAW-16.1 kind: block
 """PROD patrol skills are mounted on both platform-api and platform-workers (W-33).
 
 LAW-16 一 (2026-10-07): autopilot and data maintenance run only in PROD; local and STG run none.

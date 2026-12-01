@@ -1,3 +1,4 @@
+# lands: LAW-16.3 kind: do
 # Daily age-encrypted copy of the k3s etcd snapshot and of Secrets /
 # platform state / the server token, onto nfs-cold. The snapshot is
 # ciphertext before it touches the volume. See backup.sh and
