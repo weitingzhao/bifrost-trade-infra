@@ -185,7 +185,7 @@ Owner **2026-08-31** 签批 D-14GF.1–6（R1）；同日 GitHub Archive + 授�
 
 | 主题 | 权威源 |
 |------|--------|
-| 里程碑、决策 D1–D13、D-Wave-*、north star、focus | `bifrost-platform/config/ops-context.yaml` → `GET /api/v1/context` |
+| 里程碑、决策 D1–D13、D-Wave-*、north star、focus | `bifrost-platform/config/ops-context.yaml` → `GET /api/v1/context`；D10 的状态单独在 `bifrost-platform/config/d10.yaml`（同一读口一并返回） |
 | Agent 模式 · 禁止动作 · D10 冻结 | `agent-config/AGENT_MODES.md`（`FORBIDDEN_ACTIONS`） |
 | 数据库 schema | `bifrost-trade-core/docs/DATABASE.md` |
 | 硬件 / 网络拓扑 | `bifrost-platform/config/topology.yaml` · `clusters.yaml` · Console Runtime Map |
@@ -229,7 +229,7 @@ Owner **2026-08-31** 签批 D-14GF.1–6（R1）；同日 GitHub Archive + 授�
 
 | id | status | 含义 |
 |----|--------|------|
-| **D10** | **BLOCKED** | 交易执行冻结，见 §8。机械强制与 spine 同源 |
+| **D10** | **BLOCKED** | 交易执行冻结，见 §8。状态在 `config/d10.yaml`，机械强制读同一个文件 |
 | `D-Playbook-Live` | `PENDING_STG` | 待 STG 验证 |
 | `D-Wave-8` | `EXECUTED` | 已执行（非待办） |
 
@@ -278,15 +278,15 @@ Owner **2026-08-31** 签批 D-14GF.1–6（R1）；同日 GitHub Archive + 授�
 
 ## 8. D10 — 交易执行冻结（硬边界）
 
-**状态：BLOCKED**（spine，signed 2026-07-04）。
+**状态：BLOCKED**（`bifrost-platform/config/d10.yaml`，signed 2026-07-04）。
 
 实盘下单、daemon 自动交易扩容、S08 execution wiring 全部禁止。
-解锁需要 **两个条件同时满足**：Owner 明文书面指令 **且** spine `decisions[id=D10].status` → `UNLOCKED`。
+解锁需要 **两个条件同时满足**：Owner 明文书面指令 **且** `bifrost-platform/config/d10.yaml` 的 `decisions[id=D10].status` → `UNLOCKED`。
 
 机械强制：`scripts/agent-guard/preflight.js`（Claude `PreToolUse`、Codex `PreToolUse`）
-运行时读 spine 的 D10 状态决定拦截与否 —— 闸门与 spine 同源，只有一个开关。被拦下时不要绕过、不要"修复" guard 文件，直接报告 Owner。
+运行时读 `d10.yaml` 的 D10 状态决定拦截与否 —— 与平台的闸门读同一个文件，只有一个开关；签名规则的 `no_d10_paths` 守着这个文件。被拦下时不要绕过、不要"修复" guard 文件，直接报告 Owner。
 
-权威链：① spine `bifrost-platform/config/ops-context.yaml` → `decisions[id=D10]`；
+权威链：① `bifrost-platform/config/d10.yaml` → `decisions[id=D10]`；
 ② `bifrost-platform/console/src/lib/architecture/tradeIbClientMigrationRolloutCatalog.ts`；
 ③ `agent-config/AGENT_MODES.md` → `FORBIDDEN_ACTIONS`；④ Ops Console → Architecture → Plugins → Trade IB Migration → Rollout。
 禁止与允许的动作清单见 `CLAUDE.md` §3。

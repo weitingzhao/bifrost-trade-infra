@@ -17,7 +17,7 @@ HEAD = '| # | 哪天 | 要点 | 落在哪 | 机器强制 | 状态 | 旧说法 |\
 def tree(tmp_path, law, rules='## 交单\n交单要短\n'):
     (tmp_path / '.claude/skills').mkdir(parents=True)
     (tmp_path / 'bifrost-platform/config').mkdir(parents=True)
-    (tmp_path / 'bifrost-platform/config/ops-context.yaml').write_text('- id: D10\n  status: BLOCKED\n')
+    (tmp_path / 'bifrost-platform/config/d10.yaml').write_text('decisions:\n  - id: D10\n    status: BLOCKED\n')
     (tmp_path / 'CLAUDE.md').write_text('D10 BLOCKED\n')
     (tmp_path / 'AGENT_FACTS.md').write_text('D10 BLOCKED\n')
     config = tmp_path / 'bifrost-trade-infra/agent-config'
@@ -80,7 +80,7 @@ def test_a_table_no_row_can_be_read_from_is_red(tmp_path):
 def test_this_repository_holds_its_own_table(tmp_path):
     (tmp_path / '.claude/skills').mkdir(parents=True)
     (tmp_path / 'bifrost-platform/config').mkdir(parents=True)
-    (tmp_path / 'bifrost-platform/config/ops-context.yaml').write_text('- id: D10\n  status: BLOCKED\n')
+    (tmp_path / 'bifrost-platform/config/d10.yaml').write_text('decisions:\n  - id: D10\n    status: BLOCKED\n')
     (tmp_path / 'CLAUDE.md').write_text('D10 BLOCKED\n')
     (tmp_path / 'AGENT_FACTS.md').write_text('D10 BLOCKED\n')
     infra = tmp_path / 'bifrost-trade-infra'

@@ -83,11 +83,10 @@ Claude、Codex（以及仍认 Cursor 钩子协议的会话）**共用同一份�
 
 ### 1. 闸门与 spine 同源
 
-`d10Status()` 在**每次调用时**读 `bifrost-platform/config/d10.yaml` 和 `ops-context.yaml` 里的 D10 条目，
-两处都是 `UNLOCKED` 才放行，平台 `opscontext.D10Status` 用同一判法 —— 不需要改代码。
-D10 条目从 ops-context.yaml 删掉以后只读 d10.yaml（决定 2026-12-01 #826）。
+`d10Status()` 在**每次调用时**读 `bifrost-platform/config/d10.yaml` 的 `decisions[id=D10].status`，
+是 `UNLOCKED` 才放行，平台 `opscontext.D10Status` 读同一个文件 —— 不需要改代码（决定 2026-12-01 #826）。
 
-任何一处读不到、没有这一条，都按 `BLOCKED` 处理（fail-closed）。
+读不到、没有这一条或写了别的，都按 `BLOCKED` 处理（fail-closed）。
 
 ### 2. 风险分级
 

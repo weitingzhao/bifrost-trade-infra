@@ -8,12 +8,12 @@
  *   Cursor      : beforeMCPExecution hook    → 输入 {hook_event_name:"beforeMCPExecution", tool_name, tool_input}
  *
  * 权威源：
- *   D10 状态      → bifrost-platform/config/d10.yaml 与 ops-context.yaml · decisions[id=D10].status（两处都 UNLOCKED 才放行）
+ *   D10 状态      → bifrost-platform/config/d10.yaml · decisions[id=D10].status
  *   禁止动作清单  → bifrost-trade-infra/agent-config/AGENT_MODES.md · FORBIDDEN_ACTIONS
  *   dev-services  → .cursor/rules/dev-services.mdc · CLAUDE.md §4
  *
  * 设计要点：
- *  1. D10 闸门与平台读同一份状态 —— 两个文件里的 D10 都改成 UNLOCKED，本脚本自动放行，
+ *  1. D10 闸门与平台读同一份状态 —— d10.yaml 里的 D10 改成 UNLOCKED，本脚本自动放行，
  *     不需要改代码。
  *  2. 风险分级 —— D10（高风险）宁可误报不可漏报；dev-services（卫生规则）对只读命令
  *     与写文件命令豁免，避免把"提到某命令的文本"误判成"要执行该命令"。
@@ -32,7 +32,7 @@ const path = require('node:path')
 
 /**
  * 从本文件位置向上查找工作区根（标记：bifrost-platform/config/ops-context.yaml）。
- * 这样脚本无论放在工作区根的 scripts/ 还是 bifrost-trade-infra/agent-config/scripts/ 都能定位 spine。
+ * 这样脚本无论放在工作区根的 scripts/ 还是 bifrost-trade-infra/agent-config/scripts/ 都能定位工作区。
  */
 function findWorkspace(start) {
   let dir = start
@@ -46,7 +46,6 @@ function findWorkspace(start) {
 }
 
 const WORKSPACE = findWorkspace(__dirname)
-const SPINE = path.join(WORKSPACE, 'bifrost-platform', 'config', 'ops-context.yaml')
 const D10_FILE = path.join(WORKSPACE, 'bifrost-platform', 'config', 'd10.yaml')
 
 // ─────────────────────────────── D10 状态 ───────────────────────────────
@@ -66,9 +65,9 @@ function d10StatusIn(file) {
 
 /**
  * D10 状态：每个文件都写 UNLOCKED 才是 UNLOCKED；有一个读不到、没有这一条或写别的，
- * 就是 BLOCKED（fail-closed）。平台 opscontext.D10Status 用同一判法（决定 2026-12-01 #826）。
+ * 就是 BLOCKED（fail-closed）。平台 opscontext.D10Status 读同一个文件（决定 2026-12-01 #826）。
  */
-function d10Status(files = [SPINE, D10_FILE]) {
+function d10Status(files = [D10_FILE]) {
   return files.every(f => d10StatusIn(f) === 'UNLOCKED') ? 'UNLOCKED' : 'BLOCKED'
 }
 
@@ -87,14 +86,14 @@ const isFileWrite = cmd =>
 const GUARD_FILES = /daemon-scale-zero\.patch\.yaml|daemon-observe-safe\.patch\.yaml/
 
 const AUTHORITY =
-  'spine D10 · bifrost-platform/config/ops-context.yaml · agent-config/AGENT_MODES.md FORBIDDEN_ACTIONS'
+  'D10 · bifrost-platform/config/d10.yaml · agent-config/AGENT_MODES.md FORBIDDEN_ACTIONS'
 
 // ─────────────────────────────── D10 规则（CORE-1 一，高风险，不豁免） ───────────────────────────────
 // Research domain writes are ALLOWED while D10 is BLOCKED:
 //   research.ai_draft kind=order_intent · research.candidate_pool · harness propose-only
 // ib:operator:cmd remains blocked (only Daemon may write that stream).
 
-/** 仅在 spine D10 !== UNLOCKED 时生效。 */
+/** 仅在 D10 !== UNLOCKED 时生效。 */
 function d10Rules(cmd) {
   // 1. 写 ib:operator:cmd（及 :dev / :stg 等派生流；唯一合法写入方是 Daemon 本身）
   //    只拦"真的在写"：redis-cli 带写命令（参数、管道、heredoc 都算），或代码里调用 redis
@@ -1244,7 +1243,7 @@ function denyMessage(kind, reason) {
   if (kind === 'D10') {
     return (
       `【D10 交易执行冻结 — BLOCKED】拦截原因：${reason}。\n` +
-      `解锁需要两个条件同时满足：Owner 明文书面指令，且 spine 中 decisions[id=D10].status → UNLOCKED。\n` +
+      `解锁需要两个条件同时满足：Owner 明文书面指令，且 bifrost-platform/config/d10.yaml 中 decisions[id=D10].status → UNLOCKED。\n` +
       `不要绕过本闸门、不要"修复" guard 文件 —— 直接向 Owner 报告。\n` +
       `权威源：${AUTHORITY}`
     )

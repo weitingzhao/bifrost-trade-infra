@@ -51,7 +51,7 @@ STATIC = bool(sys.argv[2])
 fails, warns = [], []
 
 if STATIC:
-    for name in ('CLAUDE.md', 'AGENT_FACTS.md', 'bifrost-platform/config/ops-context.yaml'):
+    for name in ('CLAUDE.md', 'AGENT_FACTS.md', 'bifrost-platform/config/d10.yaml'):
         path = ROOT / name
         if not path.exists() or not path.resolve().is_relative_to(ROOT):
             print(f'FAIL parity-static missing/outside candidate: {name}')
@@ -88,31 +88,27 @@ for p in ACTIVE:
             if re.search(pattern, line) and not RETIRED_CONTEXT.search(line):
                 fails.append(f"{rel(p)}:{n} 引用已退役实体 `{dead}`（{why}）")
 
-# ─────────── 4. D10 与 spine 一致 ───────────
-# 状态在 d10.yaml 和 ops-context.yaml 两处，都 UNLOCKED 才算 UNLOCKED，d10.yaml 读不到按 BLOCKED（决定 2026-12-01 #826）。
-def d10_in(p):
-    if not p.exists(): return None
-    y = p.read_text(); at = y.find('- id: D10')
-    m = re.search(r'^\s*status:\s*(\S+)', y[at:at+400], re.M) if at >= 0 else None
-    return m.group(1).upper() if m else None
-spine = ROOT / 'bifrost-platform/config/ops-context.yaml'
-if spine.exists():
-    spine_status = d10_in(spine)
-    own_status = d10_in(ROOT / 'bifrost-platform/config/d10.yaml')
-    status = None if spine_status is None else (
-        'UNLOCKED' if spine_status == own_status == 'UNLOCKED' else 'BLOCKED')
+# ─────────── 4. D10 与 d10.yaml 一致 ───────────
+# 状态只在 bifrost-platform/config/d10.yaml（决定 2026-12-01 #826）。
+d10_file = ROOT / 'bifrost-platform/config/d10.yaml'
+if (ROOT / 'bifrost-platform/config').is_dir():
+    status = None
+    if d10_file.exists():
+        y = d10_file.read_text(); at = y.find('- id: D10')
+        m = re.search(r'^\s*status:\s*(\S+)', y[at:at+400], re.M) if at >= 0 else None
+        status = m.group(1).upper() if m else None
     if status is None:
-        fails.append("spine 中找不到 decisions[id=D10].status")
+        fails.append("bifrost-platform/config/d10.yaml 中找不到 decisions[id=D10].status")
     else:
         for f in [ROOT / 'CLAUDE.md', ROOT / 'AGENT_FACTS.md']:
             if not f.exists():
                 fails.append(f"缺少 D10 规则文件 {rel(f)}"); continue
             t = f.read_text()
             if status == 'BLOCKED' and 'BLOCKED' not in t:
-                fails.append(f"{rel(f)} 未标注 D10 BLOCKED，但 spine 是 BLOCKED")
+                fails.append(f"{rel(f)} 未标注 D10 BLOCKED，但 d10.yaml 是 BLOCKED")
             if status == 'UNLOCKED' and 'BLOCKED' in t:
-                fails.append(f"{rel(f)} 仍写 D10 BLOCKED，但 spine 已 UNLOCKED — 需同步解冻文档")
-        print(f"  spine D10 = {status}")
+                fails.append(f"{rel(f)} 仍写 D10 BLOCKED，但 d10.yaml 已 UNLOCKED — 需同步解冻文档")
+        print(f"  D10 = {status}")
 
 # ─────────── 8. Owner 定的法落进了规则文件 ───────────
 # 出处：2026-11-14 夜，各线照仓库里的旧文字递了十来张收得回的卡；Owner 定过的方向只在统筹的记忆里，

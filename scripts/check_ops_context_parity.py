@@ -191,8 +191,6 @@ def check_files(source: pathlib.Path, copies: tuple[pathlib.Path, ...]) -> list[
         return [f"missing source {source}"]
     src_bytes = source.read_bytes()
     src_decisions = decisions(src_bytes.decode())
-    if "D10" not in src_decisions:
-        problems.append(f"{source} has no decisions[id=D10]")
     for copy in copies:
         if not copy.is_file():
             problems.append(f"missing copy {copy}")
@@ -248,13 +246,17 @@ def main() -> int:
     problems += check_running_images(platform / "config" / "running-images.yaml")
     problems += check_actuation_policy(platform / "config" / "actuation-policy.yaml")
     problems += check_plain_copies(platform)
+    d10_source = platform / "config" / "d10.yaml"
+    d10 = decisions(d10_source.read_text()) if d10_source.is_file() else {}
+    if "D10" not in d10:
+        problems.append(f"{d10_source} has no decisions[id=D10]")
     if problems:
         print(f"ops-context parity failed against {source}:", file=sys.stderr)
         for item in problems:
             print(f"  {item}", file=sys.stderr)
         return 1
     ids = decisions(source.read_text())
-    print(f"ok: {len(ids)} decisions match {source} (D10={ids.get('D10')})")
+    print(f"ok: {len(ids)} decisions match {source}; {d10_source.name} D10={d10.get('D10')}")
     return 0
 
 

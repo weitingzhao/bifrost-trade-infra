@@ -236,7 +236,7 @@ def test_parity_static_pass_reject_and_no_host(tmp_path):
     (tmp_path / 'bifrost-platform/config').mkdir(parents=True)
     (tmp_path / 'CLAUDE.md').write_text('D10 BLOCKED\n')
     (tmp_path / 'AGENT_FACTS.md').write_text('D10 BLOCKED\n')
-    (tmp_path / 'bifrost-platform/config/ops-context.yaml').write_text('- id: D10\n  status: BLOCKED\n')
+    (tmp_path / 'bifrost-platform/config/d10.yaml').write_text('decisions:\n  - id: D10\n    status: BLOCKED\n')
     script = ROOT / 'agent-config/scripts/check-governance-consistency.sh'
     cmd = ['bash', str(script), '--static-tree', str(tmp_path)]
     assert subprocess.run(cmd, capture_output=True, check=False).returncode == 0
@@ -257,30 +257,25 @@ def test_parity_static_pass_reject_and_no_host(tmp_path):
     assert subprocess.run(cmd, capture_output=True, check=False).returncode == 1
 
 
-# Origin: 决定 2026-12-01 #826 — section 4 reads D10 from d10.yaml and ops-context.yaml; UNLOCKED
-# only when both say so, so docs saying BLOCKED stay consistent while either file is still BLOCKED.
-def test_governance_d10_needs_both_files_unlocked(tmp_path):
+# Origin: 决定 2026-12-01 #826 — section 4 reads D10 only from bifrost-platform/config/d10.yaml; a
+# missing file fails the check, and an ops-context.yaml entry no longer counts.
+def test_governance_d10_reads_d10_yaml(tmp_path):
     (tmp_path / '.claude/skills').mkdir(parents=True)
     cfg = tmp_path / 'bifrost-platform/config'
     cfg.mkdir(parents=True)
+    (cfg / 'ops-context.yaml').write_text('- id: D10\n  status: UNLOCKED\n')
     for name in ('CLAUDE.md', 'AGENT_FACTS.md'):
         (tmp_path / name).write_text('D10 BLOCKED\n')
     cmd = ['bash', str(ROOT / 'agent-config/scripts/check-governance-consistency.sh'), '--static-tree', str(tmp_path)]
+    run = lambda: subprocess.run(cmd, capture_output=True, text=True, check=False)
 
-    def status(spine, own):
-        (cfg / 'ops-context.yaml').write_text(f'- id: D10\n  status: {spine}\n')
-        d10 = cfg / 'd10.yaml'
-        if own is None:
-            d10.unlink(missing_ok=True)
-        else:
-            d10.write_text(f'decisions:\n  - id: D10\n    status: {own}\n')
-        out = subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
-        return out.split('spine D10 = ')[1].split()[0]
-
-    assert status('UNLOCKED', 'UNLOCKED') == 'UNLOCKED'
-    assert status('UNLOCKED', 'BLOCKED') == 'BLOCKED'
-    assert status('BLOCKED', 'UNLOCKED') == 'BLOCKED'
-    assert status('UNLOCKED', None) == 'BLOCKED'
+    assert run().returncode == 1  # no d10.yaml
+    (cfg / 'd10.yaml').write_text('decisions:\n  - id: D10\n    status: BLOCKED\n')
+    r = run()
+    assert r.returncode == 0 and 'D10 = BLOCKED' in r.stdout
+    (cfg / 'd10.yaml').write_text('decisions:\n  - id: D10\n    status: UNLOCKED\n')
+    r = run()
+    assert r.returncode == 1 and 'D10 = UNLOCKED' in r.stdout  # docs still say BLOCKED
 
 
 def test_no_base_push_explicit_skip(ci_workspace, capsys):

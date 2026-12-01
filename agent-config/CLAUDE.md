@@ -70,12 +70,12 @@ Bifrost = 三个域，边界不可跨越（spine **D13**）：
 
 ## 3. ⚠️ D10 — 交易执行冻结（硬边界）
 
-**状态：BLOCKED**（spine `decisions[id=D10]`，signed 2026-07-04）。
+**状态：BLOCKED**（`bifrost-platform/config/d10.yaml` 的 `decisions[id=D10]`，signed 2026-07-04）。
 
 实盘交易（自动下单、daemon FSM `place_order`、实盘对冲、真实 IB 发单）是**最后才启用的能力**。
 Ops Platform（火箭）与 Trade（载荷）必须先稳定；研究与分析尚不足以支撑交易。
 
-**解锁需要两个条件同时满足**：Owner 明文书面指令（如「解禁交易执行」）**且** spine D10 → `UNLOCKED`。
+**解锁需要两个条件同时满足**：Owner 明文书面指令（如「解禁交易执行」）**且** `d10.yaml` 里的 D10 → `UNLOCKED`。
 
 ### 禁止（所有模式）
 
@@ -96,7 +96,7 @@ Ops Platform（火箭）与 Trade（载荷）必须先稳定；研究与分析�
 ### 机械强制
 
 `scripts/agent-guard/preflight.js` 在 `PreToolUse` 拦截上述动作。
-该脚本**运行时读 spine 的 D10 状态**——闸门与 spine 同源，解锁只有一个开关。
+该脚本**运行时读 `bifrost-platform/config/d10.yaml` 的 D10 状态**——与平台的闸门读同一个文件，解锁只有一个开关。签名规则的 `no_d10_paths` 守着这个文件。
 被拦截时不要绕过、不要"修复" guard 文件，直接向 Owner 报告。
 
 ### 集群写操作
@@ -329,7 +329,7 @@ release.sh、`start_pipeline_run`、`gitops_sync_app`，不再被 auto mode 拦�
 规则只写在 `CLAUDE.md`（本文件）和 `.claude/skills/`；Codex 与其他 Agent 从 `AGENTS.md`（三家入口，只放指针）找到这里。
 子仓库自己的 `.cursor/` 目录（例如 core 的 `versioning.mdc`）不在此列。
 
-提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`（已退役实体、D10 与 spine、preflight 与心跳钩子接线、
+提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`（已退役实体、D10 与 d10.yaml、preflight 与心跳钩子接线、
 仓库新鲜度、家目录路径棘轮）。完整检查必须覆盖待验收 checkout 的治理文件，并以脚本 exit 0 为准。独立 worktree 需有完整工作区布局；
 链接到共享 checkout 的规则不能证明当前修改通过。Codex 检查器启动失败、超时或响应缺失表示「验证未完成」，不能推断 hook 未运行，
 也不能记为 PASS。路径棘轮扫描各仓库 `origin/main`；未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`，局部通过不替代完整验收。
