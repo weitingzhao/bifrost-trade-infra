@@ -1192,6 +1192,44 @@ def test_ready_branches_whose_changes_are_on_main_are_removed():
     assert not any("ready%2Flive" in u for _, u in calls)  # a running landing's branch is not even read
 
 
+# 2026-12-01, the CI line: only main's last 200 commits were read, so a branch whose change
+# landed earlier stayed. Its ids are looked for further back, down to the commit it was cut
+# from; a branch whose change main lacks reads only that far and stays (positive control
+# for the deletion), and the reading stops at `most` pages.
+def test_a_change_that_landed_long_ago_is_found_further_back():
+    scope = module()
+    calls = []
+    commit = lambda cid, sha="x", parent=None: {"sha": sha, "commit": {"message": "x\n\nChange-Id: %s\n" % cid},
+                                                "parents": [{"sha": parent}] if parent else []}
+
+    def page_of(n):
+        return [commit("Ip%d_%d" % (n, i), sha="m%d_%d" % (n, i)) for i in range(50)]
+
+    def call(_token, method, url, body=None):
+        calls.append((method, url))
+        if method == "DELETE":
+            return 204, None
+        if "/commits?sha=main" in url:
+            n = int(url.split("page=")[1].split("&")[0])
+            rows = page_of(n)
+            if n == 6:
+                rows[3] = commit("Iold", sha="m6_3")
+            return 200, rows
+        if "/branches?" in url:
+            return 200, [{"name": n} for n in ("ready/old", "ready/new")]
+        if "/compare/" in url:
+            held = {"ready%2Fold": [commit("Iold", sha="b1", parent="m7_0")],
+                    "ready%2Fnew": [commit("Inew", sha="b2", parent="m9_0")]}
+            return 200, {"commits": held[url.rsplit("...", 1)[1]]}
+        return 404, None
+
+    scope["call"] = call
+    gone = scope["prune_superseded"]("tok", "http://g/api", set(), most=12)
+    assert gone == ["ready/old"]
+    pages = [int(u.split("page=")[1].split("&")[0]) for m, u in calls if "/commits?sha=main" in u]
+    assert max(pages) == 12 and len(pages) == len(set(pages))
+
+
 # Same origin: the queue is the unfinished landings of the same repository, oldest
 # first; not being able to read it holds nothing back.
 def test_the_first_in_line_is_the_oldest_unfinished_landing_of_the_repository():
