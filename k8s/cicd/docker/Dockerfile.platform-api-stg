@@ -22,6 +22,15 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /platform-api ./cmd/platform-api \
 RUN wget -q -O /kubectl https://dl.k8s.io/release/v1.35.5/bin/linux/amd64/kubectl \
     && echo "90f75ea6ecc9ea5633262e1c0b83a40560003b30fc94a04cb099404fcef0c224  /kubectl" | sha256sum -c - \
     && chmod 0755 /kubectl
+# helm and the monitoring chart for the owner card that upgrades kube-prometheus-stack:
+# owner-exec has no route out of the cluster, so the chart ships in the image. Both
+# pinned by checksum; the chart version is CHART_VERSION in scripts/k3s/install-kube-prometheus-stack.sh.
+RUN wget -q -O /tmp/helm.tgz https://get.helm.sh/helm-v3.19.4-linux-amd64.tar.gz \
+    && echo "759c656fbd9c11e6a47784ecbeac6ad1eb16a9e76d202e51163ab78504848862  /tmp/helm.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/helm.tgz -C /tmp linux-amd64/helm && mv /tmp/linux-amd64/helm /helm && chmod 0755 /helm \
+    && mkdir -p /charts \
+    && wget -q -O /charts/kube-prometheus-stack-88.1.3.tgz https://github.com/prometheus-community/helm-charts/releases/download/kube-prometheus-stack-88.1.3/kube-prometheus-stack-88.1.3.tgz \
+    && echo "8b51a20164aeb3177b1ce20f1d4cb89f103c02c201aa048afc07f73da50c9d73  /charts/kube-prometheus-stack-88.1.3.tgz" | sha256sum -c -
 
 FROM alpine:3.20
 # git: the STG landing drill (W-31 4.1 S2) clones, replays and pushes land/stg/**
@@ -33,6 +42,8 @@ RUN apk add --no-cache ca-certificates git openssh-client bash curl python3
 COPY --from=builder /platform-api /usr/local/bin/platform-api
 COPY --from=builder /owner-exec /usr/local/bin/owner-exec
 COPY --from=builder /kubectl /usr/local/bin/kubectl
+COPY --from=builder /helm /usr/local/bin/helm
+COPY --from=builder /charts /opt/charts
 
 ENV PLATFORM_CONFIG=/app/config/environments.yaml
 WORKDIR /app
