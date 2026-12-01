@@ -25,7 +25,7 @@ metadata:
     app.kubernetes.io/name: laws-checkup
 data:
   run.py: |
-    import json, os, pathlib, subprocess, sys, urllib.request
+    import json, os, pathlib, subprocess, sys, urllib.error, urllib.request
 
     API = os.environ.get("PLATFORM_API", "http://platform-api:8780")
     GITEA = os.environ.get("GITEA_URL", "http://192.168.10.73:30300/bifrost")
@@ -87,7 +87,34 @@ data:
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable, str(scans / "comment_scan.py"), "--root", str(root), "--ref", "HEAD",
                     "--repos", *names, "--checkup", str(out["comments"])], check=True, stdout=subprocess.DEVNULL)
+    # The four law scans (debt, origin, label, clause_refs): one raw record per (scan,
+    # repository) to the metrics line's law-scan reading, yesterday's whole Chicago day.
+    laws_file = WORK / "register.json"
+    try:
+        laws_file.write_text(json.dumps(call("GET", "/api/v1/agentrt/laws")["laws"]))
+        laws_arg = ["--laws", str(laws_file)]
+    except Exception as e:  # without the register clause_refs is left out and reads unmeasured
+        print("register not read:", e, file=sys.stderr)
+        laws_arg = []
+    scans_out = WORK / "law-scans.json"
+    law_scans = []
+    try:
+        subprocess.run([sys.executable, str(scans / "law_scan_records.py"), "--root", str(root), "--ref", "HEAD",
+                        "--repos", *names, *laws_arg, "--json", str(scans_out)], check=True, stdout=subprocess.DEVNULL)
+        law_scans = json.loads(scans_out.read_text())
+    except Exception as e:
+        print("law scans did not run:", e, file=sys.stderr)
     failed = 0
+    for rec in law_scans:
+        try:
+            call("POST", "/api/v1/readings/law-scan", rec)
+            print("law-scan", rec["scan"], rec["repo"], rec["count"])
+        except urllib.error.HTTPError as e:
+            if e.code == 404:  # the metrics line's route is not served yet: nothing to count against us
+                print("law-scan route not served yet; skipped", file=sys.stderr)
+                break
+            failed += 1
+            print("law-scan", rec["scan"], rec["repo"], "refused:", e)
     for f in out.values():
         for rec in json.loads(f.read_text()):
             try:
