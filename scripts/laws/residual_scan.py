@@ -92,6 +92,8 @@ def code_map(laws):
     return {law_code(l): str(l["law"]) for l in laws if law_code(l)}
 
 
+REF = "origin/main"  # --ref: a clone at the map's commit passes HEAD
+SKIP_WHY = {":!**/node_modules/**": "vendored packages", ":!*.lock": "lock files", ":!**/OWNER_LAW.md": "generated from the register", ":!scripts/laws/**": "the scans' own word lists"}
 SKIP = (":!**/node_modules/**", ":!*.lock", ":!**/OWNER_LAW.md", ":!scripts/laws/**")  # the scan's own examples are not citations
 SHADOW_FILES = ("agent-config/CLAUDE.md", "agent-config/OWNER_EXEC.md", "agent-config/claude/skills", "agent-config/charters",
                 # Round 2 (2026-11-25): the design contracts, the facts and the release doc carry Owner-dated rules too.
@@ -147,7 +149,7 @@ def verbatim(said, k=SHINGLE):
     if not sh:
         return out
     for r in repos():
-        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", r"[\x{4e00}-\x{9fff}]{%d}" % k, "origin/main", "--", *SKIP,
+        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", r"[\x{4e00}-\x{9fff}]{%d}" % k, REF, "--", *SKIP,
                             ":!**/package-lock.json"], capture_output=True, text=True)
         for line in p.stdout.splitlines():
             try:
@@ -163,7 +165,7 @@ def issue_refs(statuses):
     """Every ISSUE-n in every repository's main, with the status of what it points at (无: no such issue)."""
     out = []
     for r in repos():
-        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", ISSUE, "origin/main", "--", *SKIP], capture_output=True, text=True)
+        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", ISSUE, REF, "--", *SKIP], capture_output=True, text=True)
         for line in p.stdout.splitlines():
             _, path, num, text = line.split(":", 3)
             for c in re.findall(ISSUE, text):
@@ -206,7 +208,7 @@ def owner_words():
     """Every line in every repository's main carrying the Owner's words or an Owner date."""
     out = []
     for r in repos():
-        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", OWNER_WORDS.pattern, "origin/main", "--", *SKIP, ":!**/package-lock.json"],
+        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", OWNER_WORDS.pattern, REF, "--", *SKIP, ":!**/package-lock.json"],
                            capture_output=True, text=True)
         for line in p.stdout.splitlines():
             _, path, num, text = line.split(":", 3)
@@ -218,7 +220,7 @@ def attributions():
     """Lines naming a past act of the Owner's with no date, outside history (for review)."""
     out = []
     for r in repos():
-        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", ATTRIBUTION.pattern, "origin/main", "--", *SKIP, ":!**/package-lock.json"],
+        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", ATTRIBUTION.pattern, REF, "--", *SKIP, ":!**/package-lock.json"],
                            capture_output=True, text=True)
         for line in p.stdout.splitlines():
             _, path, num, text = line.split(":", 3)
@@ -232,7 +234,7 @@ def who_added(repo, path, line, cache={}):
     """The commit that last wrote this line on main, its date and the session it names (Claude-Session, else
     Claude-Transcript; "" for a commit made outside an agent session): the patrol's answer to who still writes
     the Owner's words into code (ISSUE-104)."""
-    p = subprocess.run(["git", "-C", str(ROOT / repo), "blame", "--porcelain", "-L", f"{line},{line}", "origin/main", "--", path],
+    p = subprocess.run(["git", "-C", str(ROOT / repo), "blame", "--porcelain", "-L", f"{line},{line}", REF, "--", path],
                        capture_output=True, text=True)
     sha = p.stdout.split(" ", 1)[0] if p.stdout else ""
     if not sha:
@@ -317,6 +319,21 @@ def registry_gap(root=None, tiers=("foundation", "shared")):
     return out
 
 
+def checkup(rule="residual"):
+    """Coverage of this scan per repository, for the map's checkup matrix (catalog/checkup):
+    the commit read, how many files the patterns ran over, and what was left out and why."""
+    out = []
+    for r in repos():
+        commit = subprocess.run(["git", "-C", str(r), "rev-parse", REF], capture_output=True, text=True).stdout.strip()
+        every = subprocess.run(["git", "-C", str(r), "ls-tree", "-r", "--name-only", REF],
+                               capture_output=True, text=True).stdout.splitlines()
+        files = [f for f in every if not ("node_modules" in f.split("/") or f.endswith(".lock")
+                                          or f.rsplit("/", 1)[-1] == "OWNER_LAW.md" or f.startswith("scripts/laws/"))]
+        out.append({"item": rule, "rule": 1, "repo": r.name, "commit": commit, "read": len(files),
+                    "excluded": [{"glob": k[2:], "why": v} for k, v in SKIP_WHY.items()]})
+    return out
+
+
 def repos():
     return sorted(p for p in ROOT.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists() and not p.name.endswith("-archived"))
 
@@ -324,7 +341,7 @@ def repos():
 def refs():
     out = []
     for r in repos():
-        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", f"{CITE}|{CODE}", "origin/main", "--", *SKIP], capture_output=True, text=True)
+        p = subprocess.run(["git", "-C", str(r), "grep", "-nP", f"{CITE}|{CODE}", REF, "--", *SKIP], capture_output=True, text=True)
         for line in p.stdout.splitlines():
             _, path, num, text = line.split(":", 3)
             found = [(n, "number") for n in re.findall(CITE, text)] + [(c, "code") for c in re.findall(CODE, text)]
@@ -336,7 +353,7 @@ def refs():
 def shadow():
     infra = ROOT / "bifrost-trade-infra"
     out = []
-    p = subprocess.run(["git", "-C", str(infra), "grep", "-nP", OWNER_DATE.pattern, "origin/main", "--", *SHADOW_FILES],
+    p = subprocess.run(["git", "-C", str(infra), "grep", "-nP", OWNER_DATE.pattern, REF, "--", *SHADOW_FILES],
                        capture_output=True, text=True)
     for line in p.stdout.splitlines():
         _, path, num, text = line.split(":", 3)
@@ -356,7 +373,7 @@ def shadow():
 def owner_asks():
     infra = ROOT / "bifrost-trade-infra"
     out = []
-    p = subprocess.run(["git", "-C", str(infra), "grep", "-nP", OWNER_ASK.pattern, "origin/main", "--", *SHADOW_FILES],
+    p = subprocess.run(["git", "-C", str(infra), "grep", "-nP", OWNER_ASK.pattern, REF, "--", *SHADOW_FILES],
                        capture_output=True, text=True)
     for line in p.stdout.splitlines():
         _, path, num, text = line.split(":", 3)
@@ -375,8 +392,11 @@ def main():
     ap.add_argument("--said", help="JSON list of the Owner's messages instead of reading owner_said")
     ap.add_argument("--since", help="name who added each line of the Owner's words written on or after this date (YYYY-MM-DD)")
     ap.add_argument("--root", help="the workspace holding the bifrost-* repositories (default: two levels above this repository)")
+    ap.add_argument("--ref", default="origin/main", help="the commit to read in each repository (HEAD for clones at the map's commit)")
+    ap.add_argument("--checkup", help="write this scan's coverage per repository here (the map's catalog/checkup)")
     a = ap.parse_args()
-    global ROOT
+    global ROOT, REF
+    REF = a.ref
     if a.root:
         ROOT = pathlib.Path(a.root).resolve()
     all_laws = read_laws(a.laws)
@@ -446,6 +466,8 @@ def main():
     print(f'shadow: {len(sh)} dated Owner rules in governance files outside the framework')
     print(f'owner asks: {len(asks)} undated lines asking the Owner, not tied to a law (for review; not part of LAW-1 s1)')
     print(f'issues: {len(irefs)} citations of an Owner issue; stale (dropped or no such issue): {report["issues"]["stale"]}')
+    if a.checkup:
+        pathlib.Path(a.checkup).write_text(json.dumps(checkup(), indent=1))
     gap = registry_gap()
     report["not_scanned"] = gap
     if gap:

@@ -46,6 +46,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from residual_scan import OWNER_WORDS, registry_gap  # noqa: E402
 
 RULE = 3
+REF = "origin/main"  # --ref: a clone at the map's commit passes HEAD
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 # File kinds read and how a comment line starts in each.
@@ -112,11 +113,11 @@ def classify(text, exists=lambda p: True):
 
 
 def tree(repo):
-    p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", "origin/main"], capture_output=True, text=True)
+    p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", REF], capture_output=True, text=True)
     return set(p.stdout.splitlines())
 
 
-def scan_repo(repo, trees):
+def scan_repo(repo, trees, read=None):
     files = trees[repo.name]
     everywhere = set().union(*trees.values())
 
@@ -140,7 +141,9 @@ def scan_repo(repo, trees):
         marks = markers_for(f)
         if not marks or SKIP_PATHS.search(f):
             continue
-        blob = subprocess.run(["git", "-C", str(repo), "show", f"origin/main:{f}"], capture_output=True, text=True, errors="replace").stdout
+        if read is not None:
+            read.append(f)
+        blob = subprocess.run(["git", "-C", str(repo), "show", f"{REF}:{f}"], capture_output=True, text=True, errors="replace").stdout
         for n, line in enumerate(blob.splitlines(), 1):
             t = comment_text(line, marks)
             if not t:
@@ -156,15 +159,24 @@ def main(argv=None):
     ap.add_argument("--exclude", nargs="*", default=[], help="repositories out of scope (decision 2026-11-30 #809: the map's out_of_scope)")
     ap.add_argument("--root", default=str(ROOT), help="the workspace holding the bifrost-* repositories")
     ap.add_argument("--json")
+    ap.add_argument("--ref", default="origin/main", help="the commit to read (HEAD for clones at the map's commit)")
+    ap.add_argument("--checkup", help="write this scan's coverage per repository here (the map's catalog/checkup)")
     ap.add_argument("--sample", type=int, default=0, help="also list n random hits per category, for the precision check (s1)")
     a = ap.parse_args(argv)
+    global REF
+    REF = a.ref
     root = pathlib.Path(a.root)
     repos = [root / r for r in a.repos] if a.repos else sorted(p for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists())
     repos = [r for r in repos if r.name not in set(a.exclude)]
     trees = {p.name: tree(p) for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists()}
-    hits = []
+    hits, cover = [], []
     for r in repos:
-        hits += scan_repo(r, trees)
+        read = []
+        hits += scan_repo(r, trees, read)
+        commit = subprocess.run(["git", "-C", str(r), "rev-parse", REF], capture_output=True, text=True).stdout.strip()
+        cover.append({"item": "comments", "rule": RULE, "repo": r.name, "commit": commit, "read": len(read),
+                      "excluded": [{"glob": "files with no comment syntax the scan knows (md, json, images…)", "why": "no comments to read"},
+                                   {"glob": SKIP_PATHS.pattern, "why": "applied migrations, database step records, vendored and generated files, the scanners' own sources"}]})
     by = {}
     for h in hits:
         top = h["path"].split("/", 2)
@@ -183,6 +195,8 @@ def main(argv=None):
     for repo, dirs in by.items():
         s = {c: sum(d.get(c, 0) for d in dirs.values()) for c in totals}
         print(f"  {repo}: {s}")
+    if a.checkup:
+        pathlib.Path(a.checkup).write_text(json.dumps(cover, indent=1))
     if a.json:
         pathlib.Path(a.json).write_text(json.dumps(out, ensure_ascii=False, indent=1))
 
