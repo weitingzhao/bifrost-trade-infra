@@ -74,12 +74,15 @@ spec:
           # 2026-11-19: at 2 CPUs Gitea used all of them (p95 1.99 over six hours) and
           # was throttled in 31% of periods; every clone and landing goes through it.
           # One step at a time: it shares ubt-k3s-01 with etcd.
+          # 2026-12-01 (ev-240626): at 3 CPUs it was throttled in up to 63% of
+          # periods over a day (5-minute peak 2.16); the node's busiest 5 minutes
+          # were 28% of 16 cores. Next step 4.
           resources:
             requests:
               cpu: "1"
               memory: 256Mi
             limits:
-              cpu: "3"
+              cpu: "4"
               memory: 2Gi
       volumes:
         - name: gitea-data

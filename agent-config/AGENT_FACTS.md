@@ -433,7 +433,7 @@ Mac mini `.50` / `.52`（Agent 主机：Agent 的岗位住这两台（RULE，执
 | `bifrost-stg` / `bifrost-prod` | Gitea `bifrost/bifrost-trade-infra` `main` | 手动 | Trade 由 `bifrost-deliver-{stg,prod}` rollout，再 `gitops_sync_app` |
 
 Tekton 流水线：`bifrost-ci-{frontend,platform,python}` · `bifrost-deliver-{stg,prod,platform,platform-prod,research}` ·
-`bifrost-build-{stg,frontend-stg,market-data,flex-query,research-dagster}` · `bifrost-smoke` · `bifrost-clone-frontend-smoke`。
+`bifrost-build-{stg,frontend-stg,market-data,flex-query,research-dagster}` · `bifrost-smoke`。
 镜像仓库 `registry.cicd.svc.cluster.local:5000`。PROD 清单只走 git + Argo；`kubectl apply` prod overlay 会剥掉 Argo 跟踪注解。
 
 ### Ops platform 的集群身份（TD-204，2026-10-07）

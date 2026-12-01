@@ -1,8 +1,5 @@
 # The release-window task reads two ConfigMaps: the window, and the release freeze
-# (W-42; written only by platform-api). bifrost-ui-stable was granted on 2026-11-25 for
-# R0E's pin (card #768) before the pin moved to the platform's own namespace
-# (rbac-ui-pin.yaml); nothing writes it (the admission policy keeps it away from the
-# platform), and it goes with the next RBAC card. Nothing else in cicd is granted here.
+# (W-42; written only by platform-api). Nothing else in cicd is granted here.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -13,7 +10,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: ["bifrost-release-window", "bifrost-release-freeze", "bifrost-ui-stable"]
+    resourceNames: ["bifrost-release-window", "bifrost-release-freeze"]
     verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
