@@ -118,3 +118,9 @@ def test_moved_tier_and_new_rule_are_referee():
     rule = patch("api/internal/catalog/walls.go", [], ['\t"14 (z, 12-01): c",'])
     for p in (tier, rule):
         assert [r["trigger"] for r in label_scan.check_commit(RULE, "5" * 40, "c\n", label_scan.parse_patch(p))] == ["referee-change"]
+
+
+# Audit's third rerun 2026-12-01 (5f65f17c, f96b5abe): landing's code is the referee (its refusals, LANDING_REPOS).
+def test_landing_pipeline_code_is_referee():
+    land = patch("k8s/cicd/tekton/pipeline-land.yaml", [], ['                    "bifrost-engine": {'])
+    assert [r["trigger"] for r in label_scan.check_commit(RULE, "6" * 40, "c\n", label_scan.parse_patch(land))] == ["referee-change"]
