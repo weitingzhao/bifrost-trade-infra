@@ -1,0 +1,52 @@
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import debt_scan  # noqa: E402
+
+LEDGER = """# Debt
+
+## 待你签收
+
+- **TD-1** — a sign-off line, not an entry.
+
+### 第 1 波
+
+### TD-10
+
+- **状态**：开。
+- **证据**：a.py:3
+- **修法**：do x
+- **防线**：test y
+
+### TD-11
+
+- **Evidence**: b.go:9
+- **Fix**: do z
+
+### TD-12
+
+- **状态**：开。 The word 防线 in prose is not the field.
+"""
+
+
+# LAW-9 七, audit's cross-line measure plan 2026-12-01: an entry missing a part counts 1.
+def test_counts_entries_missing_a_part():
+    n, recs = debt_scan.scan(LEDGER)
+    assert n == 3
+    assert recs == [
+        {"td": "TD-11", "missing": ["ratchet"]},
+        {"td": "TD-12", "missing": ["evidence", "fix", "ratchet"]},
+    ]
+
+
+# Control for the case above: a complete entry in either language is not counted.
+def test_complete_entries_in_both_languages_pass():
+    text = "### TD-2\n\n- **Evidence**: x\n- **Fix**: y\n- **Ratchet**: z\n\n### TD-3\n\n- **证据**：x\n- **修法**：y\n- **防线**：z\n"
+    assert debt_scan.scan(text) == (2, [])
+
+
+# 2026-12-01 first run read 16 where a looser count read 5: labels that run on were missed.
+def test_labels_that_run_on_count():
+    text = "### TD-4\n\n- **证据（2026-11-13 复核）**：x\n- **修法方向**：y\n- **防线 / 验收**：z\n"
+    assert debt_scan.scan(text) == (1, [])
