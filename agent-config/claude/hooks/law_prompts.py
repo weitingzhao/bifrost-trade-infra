@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
 # not-a-wall: 提示文字表，只被写时提醒和开工卡读，不拦
+# lands: LAW-2.2 kind: prompt
+# lands: LAW-2.5 kind: prompt
+# lands: LAW-2.7 kind: prompt
+# lands: LAW-9.5 kind: prompt
+# lands: LAW-17.3 kind: prompt
+# lands: LAW-17.5 kind: prompt
+# lands: CORE-1.6 kind: prompt
+# lands: LAW-2.4 kind: prompt
+# lands: LAW-2.6 kind: prompt
+# lands: LAW-3.1 kind: prompt
+# lands: LAW-3.2 kind: prompt
+# lands: LAW-5.1 kind: prompt
+# lands: LAW-5.2 kind: prompt
+# lands: LAW-5.4 kind: prompt
+# lands: LAW-5.5 kind: prompt
+# lands: LAW-5.6 kind: prompt
+# lands: LAW-7.1 kind: prompt
+# lands: LAW-7.2 kind: prompt
+# lands: LAW-7.4 kind: prompt
+# lands: LAW-9.1 kind: prompt
+# lands: LAW-9.7 kind: prompt
+# lands: LAW-17.1 kind: prompt
+# lands: LAW-5.3 kind: prompt
+# lands: LAW-2.1 kind: prompt
 """Prompt texts for the cross-line clauses, in one place (read by owner-words-hint.py and seat-card.py).
 
 Each prompt names its clause ids; the clause text lives in the platform register (get_laws).
 Paths are matched as substrings of the absolute file path, so the same table works in the
 shared checkout and in a private clone.
 
-lands: LAW-2.2 kind: prompt
-lands: LAW-2.5 kind: prompt
-lands: LAW-2.7 kind: prompt
-lands: LAW-9.5 kind: prompt
-lands: LAW-17.3 kind: prompt
-lands: LAW-17.5 kind: prompt
-lands: CORE-1.6 kind: prompt
-lands: LAW-2.4 kind: prompt
-lands: LAW-2.6 kind: prompt
-lands: LAW-3.1 kind: prompt
-lands: LAW-3.2 kind: prompt
-lands: LAW-5.1 kind: prompt
-lands: LAW-5.2 kind: prompt
-lands: LAW-5.4 kind: prompt
-lands: LAW-5.5 kind: prompt
-lands: LAW-5.6 kind: prompt
-lands: LAW-7.1 kind: prompt
-lands: LAW-7.2 kind: prompt
-lands: LAW-7.4 kind: prompt
-lands: LAW-9.1 kind: prompt
-lands: LAW-9.7 kind: prompt
-lands: LAW-17.1 kind: prompt
-lands: LAW-5.3 kind: prompt
-lands: LAW-2.1 kind: prompt
 """
 import os
 import re
@@ -55,7 +55,6 @@ TESTS = 'LAW-9.5：新加的测试用例旁边写一句出处（哪天、哪次�
 AUTOMODE = ('CORE-1.6：auto mode 规则是 Owner 的。只备 payload 并提交在本地，'
             '推送前等他在线程里亲口放行；写进设置走 host 卡。')
 
-
 def path_hints(path, written):
     """Prompts for one write: [(key, text)]; key dedupes within a session."""
     out = []
@@ -70,7 +69,6 @@ def path_hints(path, written):
     if AUTOMODE_PART in p:
         out.append(('automode', AUTOMODE))
     return out
-
 
 # One line per clause, loaded with the identity card at session start and after compaction.
 STARTUP = (

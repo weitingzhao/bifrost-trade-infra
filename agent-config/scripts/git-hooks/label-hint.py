@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 # not-a-wall: 提交时提示欠哪几个标签，只打印，退出码永远是 0
+# lands: LAW-2.1 kind: prompt
+# lands: LAW-2.2 kind: prompt
+# lands: LAW-2.5 kind: prompt
+# lands: LAW-2.7 kind: prompt
+# lands: LAW-17.5 kind: prompt
 """Tell the committer which commit labels this commit owes (commit_labels.yaml), at commit time.
-
-lands: LAW-2.1 kind: prompt
-lands: LAW-2.2 kind: prompt
-lands: LAW-2.5 kind: prompt
-lands: LAW-2.7 kind: prompt
-lands: LAW-17.5 kind: prompt
 
 The judgement is label_scan.py's own (triggered, check_commit) on the staged diff and the
 message being written, so the prompt and the reading never disagree. The rule file and
@@ -17,7 +16,6 @@ import os
 import pathlib
 import subprocess
 import sys
-
 
 def main(msg_file):
     laws = pathlib.Path(__file__).resolve().parents[3] / 'scripts' / 'laws'
@@ -37,7 +35,6 @@ def main(msg_file):
             continue
         print(f"提交说明还欠：{'、'.join(r['missing'])}（{r['trigger']}，{' '.join(r['clauses'])}；"
               f"写法见 scripts/laws/commit_labels.yaml）", file=sys.stderr)
-
 
 if __name__ == '__main__':
     try:
