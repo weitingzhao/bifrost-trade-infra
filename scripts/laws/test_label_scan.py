@@ -55,3 +55,41 @@ def test_unrelated_change_triggers_nothing():
 def test_referee_tests_alone_trigger_nothing():
     files = label_scan.parse_patch("diff --git a/api/internal/releasepolicy/x_test.go b/api/internal/releasepolicy/x_test.go\n+++ b/api/internal/releasepolicy/x_test.go\n+func TestX() {}\n")
     assert label_scan.check_commit(RULE, "d" * 40, "test\n", files) == []
+
+
+def patch(path, minus, plus, extra=""):
+    body = "".join(f"-{l}\n" for l in minus) + "".join(f"+{l}\n" for l in plus)
+    return f"diff --git a/{path} b/{path}\n{extra}--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n{body}"
+
+
+# Audit rerun 2026-12-01 (be83c28c, 4b3cf8e3): a change to a judge's comments alone changes no verdict.
+def test_comment_only_change_triggers_nothing():
+    files = label_scan.parse_patch(patch("api/internal/releasepolicy/judge.go", ["// old words"], ["// new words"]))
+    assert label_scan.check_commit(RULE, "e" * 40, "c\n", files) == []
+
+
+# Audit rerun 2026-12-01 (57a004b5, bb648481, bba8f848): a RATCHETS row whose citation or wording was
+# rewritten is neither a new step nor a threshold change.
+def test_ratchet_row_rewrite_is_not_new_or_rethresholded():
+    old = "| 写死的事实只许减（2026-11-17，法 93） | scan.sh | 新增 | 基线 12 |"
+    new = "| 写死的事实只许减（2026-11-17，LAW-8） | scan.sh | 新增 | 基线 12 |"
+    files = label_scan.parse_patch(patch("agent-config/RATCHETS.md", [old], [new]))
+    assert label_scan.check_commit(RULE, "f" * 40, "c\n", files) == []
+
+
+# Control for the case above: the same row with its baseline number changed is a referee change.
+def test_ratchet_threshold_change_is_a_referee_change():
+    old = "| 写死的事实只许减 | scan.sh | 新增 | 基线 12 |"
+    new = "| 写死的事实只许减 | scan.sh | 新增 | 基线 15 |"
+    files = label_scan.parse_patch(patch("agent-config/RATCHETS.md", [old], [new]))
+    recs = label_scan.check_commit(RULE, "1" * 40, "c\n\n卡：#819\n", files)
+    assert [(r["trigger"], r["missing"], r.get("card")) for r in recs] == [("referee-change", [], 819)]
+
+
+# Audit rerun 2026-12-01 (61b8c821): a package moved by renamed files is not a new component.
+def test_moved_package_is_not_new():
+    moved = ("diff --git a/api/internal/agentrt/planapi/laws.go b/api/internal/agentrt/lawapi/laws.go\n"
+             "similarity index 90%\nrename from api/internal/agentrt/planapi/laws.go\nrename to api/internal/agentrt/lawapi/laws.go\n")
+    own = patch("config/domain-ownership.json", [], ['    "api/internal/agentrt/lawapi": {'])
+    files = label_scan.parse_patch(moved + own)
+    assert label_scan.check_commit(RULE, "2" * 40, "c\n", files) == []

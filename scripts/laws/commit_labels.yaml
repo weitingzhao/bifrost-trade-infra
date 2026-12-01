@@ -14,13 +14,16 @@
 # repository. A trigger is a change in the commit (an added file or an added line under a path) that
 # makes the labels below it owed. A commit that matches a trigger and lacks any of its labels
 # is one record per trigger. origin_scan-style raw records only (LAW-8 三); not a gate.
-version: 1
+# A file whose changed lines are all comments or blank does not trigger (it changes no behaviour).
+# Renames are followed (git log -M): a file moved is not a new file.
+# Rule 2 (audit rerun 2026-12-01): comment-only changes, edits of existing RATCHETS rows as new rows,
+# and moves no longer count; the referee's scope is complete per LAW-17 s3 and LAW-9 s2.
+version: 2
 triggers:
   - id: new-step               # LAW-2 一 (四样) and 二 (三问): a new check, gate, review or approval step
     clauses: [LAW-2.1, LAW-2.2]
-    added_lines:
-      - path: agent-config/RATCHETS.md
-        line: '^\s*(\||- )'
+    new_rows:                                     # a table row whose first cell is a key the file did not have
+      - agent-config/RATCHETS.md
     added_files:
       - 'k8s/cicd/tekton/task-*.yaml'             # a new CI task (infra)
       - 'agent-config/scripts/agent-guard/*'      # a new preflight guard (infra)
@@ -30,23 +33,34 @@ triggers:
     added_files_with:
       - path: 'k8s/*'
         line: '^kind:\s*Deployment\s*$'
-    added_lines:
+    net_added_lines:                              # more such lines added than removed: a package moved is not new
       - path: config/domain-ownership.json
         line: '^\s*"api/internal/[^"]+":\s*\{'   # a new package keyed in the ownership table (platform)
     labels: [开源候选, 准入]
   - id: referee-change         # LAW-17 五: a change to the referee pairs with its card
     clauses: [LAW-17.5]
+    changed_rows:                                 # an existing row changed (a threshold, a scope)
+      - agent-config/RATCHETS.md
     changed_files:                                # paths as each repository has them
       - 'scripts/landing/admission.yaml'          # infra: what landing admits
       - 'agent-config/release-policy/*'           # infra: the release rules and their signature
       - 'k8s/cicd/release-policy/*'               # infra
       - 'agent-config/scripts/agent-guard/*'      # infra: preflight
       - 'agent-config/scripts/code-health/*'      # infra: code-health baselines
+      - 'k8s/cicd/tekton/pipeline-ci-*'           # infra: the CI pipelines
+      - 'k8s/cicd/tekton/pipeline-land*'          # infra: the landing pipeline
       - 'api/internal/releasepolicy/*'            # platform: the release judge
+      - 'config/actuation-policy.yaml'            # platform: the actuation tiers
+    changed_lines:                                # only these lines of a busy file are the referee
+      - path: api/internal/actions/catalog.go     # platform: an action's tier
+        line: '\bTier[BCDX]\b'
+      - path: api/internal/catalog/walls.go       # platform: the walls reading's rule numbers
+        line: '^\s*"[0-9]+ \('
     except_files:                                 # a judge's tests and fixtures are not the judge
       - '*_test.go'
       - '*/testdata/*'
       - '*/test_*.py'
-    # Over-counts: a refactor that keeps the verdicts, or a baseline lowered after a debt is
-    # paid (daily running, not a change of the rule), still matches. Audit samples it.
+    # Two numbers: records with no 卡 label, and records whose card is not an executed approval
+    # (checked against --approvals; unmeasured without it). The standard is judged by the second.
+    # Over-counts still: a refactor that keeps the verdicts, a baseline lowered after a debt is paid.
     labels: [卡]
