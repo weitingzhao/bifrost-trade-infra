@@ -17,6 +17,12 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: node-reboot-required
+  # A standby node (gpu-server, cordoned and NotReady) keeps one pod unavailable;
+  # with the default maxUnavailable 1 a rollout never replaces any pod.
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 2
   template:
     metadata:
       labels:
