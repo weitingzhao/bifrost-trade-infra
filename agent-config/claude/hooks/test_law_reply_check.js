@@ -14,6 +14,11 @@ test('inverted "can not do" gets LAW-2.3', () => {
 test('naming the harm it protects against is quiet', () => { // control for the test above
   assert.strictEqual(check('被拦了。这条规则保护 main，这次会造成那种坏事，所以不做。'), null)
 })
+// 2026-12-01 station measurement: 3 of 15 hits only quoted the words, others said nothing was blocked.
+test('quoted words and "not blocked" are not a reason given', () => {
+  assert.strictEqual(check('检查名叫「被拦了当理由」，命中 15 次。'), null)
+  assert.strictEqual(check('推送这一步没被拦下。'), null)
+})
 test('a mostly English reply gets LAW-7.6', () => {
   assert.match(check('The change landed and the card is ready for review now. '.repeat(8)), /中文/)
 })

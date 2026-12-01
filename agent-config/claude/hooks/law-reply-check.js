@@ -18,6 +18,8 @@ const fs = require('node:fs')
 
 const INVERTED = /规则不让|规矩不让|被拦了|被拦下|被拦住|拦下了我|不允许所以|because (the )?(rule|guard|hook|preflight) (blocks?|forbids?|does not allow)/i
 const PROTECTS = /保护/
+// Words quoted in 「」 and a plain "was not blocked" are not a reason given for not doing something.
+const unquoted = (s) => s.replace(/「[^」]*」/g, '').replace(/没(有)?被拦/g, '')
 const UTC_TIME = /\b\d{1,2}:\d{2}(:\d{2})?\s*(Z|UTC)\b/
 const WAITING = /(?<![平相对同均高初])等 ?(待|着|它|他|你|一|这|那|Owner|平台|立法|审计|主统筹|卡|批|回|进|发|下一|结果|合入|CI)|进了 ?main ?(后|以后|之后|再)|批了(以后|之后|再)|waiting (on|for)/i
 // A reply that already names its next independent work, or what will wake it, owes nothing.
@@ -90,7 +92,7 @@ function check(text, opts = {}) {
   if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !opts.backgroundStarted) {
     owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你。')
   }
-  if (INVERTED.test(p) && !PROTECTS.test(p)) {
+  if (INVERTED.test(unquoted(p)) && !PROTECTS.test(p)) {
     owed.push('LAW-2.3：说「不能做」时不写「规则不让」「被拦了」；写三句：这条规则保护什么、这次的事会不会造成那种坏事、所以做或不做。')
   }
   const cjk = (p.match(/[一-鿿]/g) || []).length
