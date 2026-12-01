@@ -218,6 +218,22 @@ spec:
       script: |
         #!/bin/sh
         set -u
+        # With a database sidecar beside the run (UNIT_SIDECAR_STOP_DIR set),
+        # tell it the steps are over however this step ends, and wait up to
+        # 30 s for it to stop. A sidecar still running when the steps end is
+        # stopped by Tekton swapping its image for nop, which exits 255 and
+        # records the Pod of a green run as Error (事故 2026-12-01). This is
+        # the last step; when an earlier one fails this one is skipped.
+        sidecar_stop() {
+          [ -n "${UNIT_SIDECAR_STOP_DIR:-}" ] || return 0
+          touch "$UNIT_SIDECAR_STOP_DIR/steps-done" 2>/dev/null || return 0
+          waited=0
+          while [ ! -e "$UNIT_SIDECAR_STOP_DIR/sidecar-stopped" ] && [ "$waited" -lt 30 ]; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+        }
+        trap 'rc=$?; set +e; sidecar_stop; exit "$rc"' EXIT
         case "$UNIT_WORKDIR" in /*|..|../*|*/..|*/../*) echo "workdir must stay under the checkout root" >&2; exit 2 ;; esac
         cd "$UNIT_SRC/$UNIT_WORKDIR" || exit 2
         started="$(date +%s)"

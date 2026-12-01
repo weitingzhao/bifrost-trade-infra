@@ -72,12 +72,18 @@ spec:
     - name: build-cache
       persistentVolumeClaim:
         claimName: ci-build-cache
+    # The go-test step writes steps-done here however it ends; the postgres
+    # sidecar then stops its server, writes sidecar-stopped and exits 0.
+    - name: sidecar-stop
+      emptyDir: {}
   sidecars:
     - name: postgres
       image: ghcr.io/cloudnative-pg/postgresql:17.9@sha256:ae81813008a9ef66ee9b348114c96d11c204981ac0d74b38f07fae4174c2973e
       volumeMounts:
         - name: pgdata
           mountPath: /pgdata
+        - name: sidecar-stop
+          mountPath: /sidecar-stop
       # R5:5.7 CI time (2026-11-06): the store share spent 13.5 min against
       # one CPU here; the same tests take 6.5 min on a Mac with the server
       # below unbounded and not syncing to disk.
@@ -106,8 +112,22 @@ spec:
           -c "CREATE ROLE agentrt_owner_dev LOGIN" -c "CREATE ROLE platform_agentrt_dev LOGIN" \
           -c "CREATE ROLE platform_agentrt_stg LOGIN" -c "CREATE ROLE agent_reader LOGIN"
         touch /pgdata/roles-ready
-        while kill -0 "$(head -1 /pgdata/data/postmaster.pid)" 2>/dev/null; do sleep 2; done
-        exit 1
+        # Serve until the steps are over (steps-done) or the server stops by
+        # itself (exit 1), then stop the server and exit 0. A sidecar still
+        # running when the steps end is stopped by Tekton swapping its image
+        # for nop, which cannot run this script: exit 255, and the Pod of a
+        # green run is Error (事故 2026-12-01). One that has exited is not
+        # started again (restartPolicy Never), so the Pod is Succeeded.
+        while [ ! -e /sidecar-stop/steps-done ]; do
+          kill -0 "$(head -1 /pgdata/data/postmaster.pid)" 2>/dev/null || exit 1
+          sleep 1
+        done
+        pg_ctl -D /pgdata/data -m fast -t 20 -w stop >/dev/null || true
+        trap - EXIT
+        cat /pgdata/log 2>/dev/null || true
+        # Last before the exit: the go-test step waits for this file.
+        touch /sidecar-stop/sidecar-stopped 2>/dev/null || true
+        exit 0
     - name: redis
       image: docker.io/library/redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
       args: [redis-server, --bind, 127.0.0.1, --port, "6379", --save, "", --appendonly, "no"]
@@ -184,11 +204,15 @@ spec:
           value: $(params.landing-base)
         - name: BASE_COMMIT_RESULT
           value: $(results.base-commit.path)
+        - name: SIDECAR_STOP_DIR
+          value: /sidecar-stop
       volumeMounts:
         - name: build-cache
           mountPath: /ci-cache
         - name: gotmp
           mountPath: /gotmp
+        - name: sidecar-stop
+          mountPath: /sidecar-stop
       # Go runs as many tests at once as it has CPUs (GOMAXPROCS follows this
       # limit); most of them wait on the database above (R5:5.7 CI time).
       # The limit is 4Gi since the work directory moved into memory: the step's
@@ -203,6 +227,21 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        # Tell the postgres sidecar the steps are over however this step (the
+        # only one) ends, and wait up to 30 s for it to stop. A sidecar still
+        # running when the steps end is stopped by Tekton swapping its image
+        # for nop, which exits 255 and records the Pod of a green run as Error
+        # (事故 2026-12-01). SIDECAR_STOP_DIR is unset outside the cluster.
+        sidecar_stop() {
+          [ -n "${SIDECAR_STOP_DIR:-}" ] || return 0
+          touch "$SIDECAR_STOP_DIR/steps-done" 2>/dev/null || return 0
+          local waited=0
+          while [ ! -e "$SIDECAR_STOP_DIR/sidecar-stopped" ] && [ "$waited" -lt 30 ]; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+        }
+        trap 'rc=$?; set +e; sidecar_stop; exit "$rc"' EXIT
         if [ "${REUSE:-no}" = yes ]; then
           cp "$(workspaces.source.path)/ci-api-results/"* /tekton/results/
           # A reuse task from before 2026-11-15 hands over no base-commit.

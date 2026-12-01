@@ -8,6 +8,7 @@ step scripts are also run here against a local repository.
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -200,3 +201,131 @@ def test_run_refuses_a_workdir_outside_the_checkout(tmp_path, workdir):
         **os.environ, 'UNIT_SRC': f'{tmp_path}/unit/src', 'UNIT_WORKDIR': workdir, 'UNIT_COMMAND': 'true',
         'UNIT_SHARD_INDEX': '0', 'UNIT_SHARD_TOTAL': '1'})
     assert done.returncode == 2
+
+
+# --- the postgres sidecar stops itself when the steps are over ----------------------
+# 事故 2026-12-01: Tekton stops a sidecar still running after the last step by
+# swapping its image for nop, which cannot run a sidecar script: the container
+# exits 255 and the Pod of a green run is Error (324 of 428 Error Pods in cicd
+# were unit runs). The last step writes steps-done however it ends; the
+# sidecar stops its server, writes sidecar-stopped and exits 0 first.
+PLATFORM_API = TEKTON / 'task-ci-platform-test-api.yaml'
+DB_TASKS = [WITH_DB, PLATFORM_API]
+
+
+def postgres(path):
+    return next(s for s in task(path)['spec']['sidecars'] if s['name'] == 'postgres')
+
+
+@pytest.mark.parametrize('path', DB_TASKS)
+def test_the_last_step_and_the_postgres_sidecar_share_the_stop_directory(path):
+    spec = task(path)['spec']
+    last = spec['steps'][-1]
+    assert {'name': 'sidecar-stop', 'emptyDir': {}} in spec['volumes']
+    for container in (last, postgres(path)):
+        assert {'name': 'sidecar-stop', 'mountPath': '/sidecar-stop'} in container['volumeMounts'], container['name']
+    assert '/sidecar-stop' in [e['value'] for e in last['env'] if e['name'].endswith('SIDECAR_STOP_DIR')]
+    # The readiness gate stays as it was: steps start only after the roles exist.
+    assert postgres(path)['readinessProbe']['exec']['command'] == ['test', '-f', '/pgdata/roles-ready']
+
+
+def fake_postgres(tmp_path):
+    """initdb, pg_ctl and psql on PATH: pg_ctl start leaves a live process whose pid is in
+    postmaster.pid, pg_ctl stop ends it."""
+    shim = tmp_path / 'pgbin'
+    shim.mkdir()
+    scripts = {
+        'initdb': 'while [ $# -gt 0 ]; do case "$1" in -D) mkdir -p "$2"; shift 2 ;; *) shift ;; esac; done\n',
+        'psql': 'exit 0\n',
+        'pg_ctl': ('d=""\nwhile [ $# -gt 0 ]; do case "$1" in\n'
+                   '  -D) d="$2"; shift 2 ;;\n  -l|-o|-m|-t) shift 2 ;;\n'
+                   '  start) sleep 300 >/dev/null 2>&1 </dev/null & echo $! > "$d/postmaster.pid"; shift ;;\n'
+                   '  stop) kill "$(head -1 "$d/postmaster.pid")"; echo stopped > "$d/../stopped-by-pg_ctl"; shift ;;\n'
+                   '  *) shift ;;\nesac; done\n'),
+    }
+    for name, body in scripts.items():
+        (shim / name).write_text('#!/bin/sh\n' + body)
+        (shim / name).chmod(0o755)
+    return {**os.environ, 'PATH': f'{shim}:{os.environ["PATH"]}', 'DB_ROLES': 'one+two'}
+
+
+def start_sidecar(path, tmp_path):
+    body = postgres(path)['script'].replace('/pgdata', str(tmp_path / 'pgdata')).replace(
+        '/sidecar-stop/', str(tmp_path / 'sidecar-stop') + '/')
+    (tmp_path / 'pgdata').mkdir()
+    (tmp_path / 'sidecar-stop').mkdir()
+    script = tmp_path / 'sidecar.sh'
+    script.write_text(body)
+    proc = subprocess.Popen(['sh', str(script)], env=fake_postgres(tmp_path), stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    for _ in range(100):
+        if (tmp_path / 'pgdata/roles-ready').exists():
+            return proc
+        if proc.poll() is not None:
+            break
+        time.sleep(0.05)
+    proc.kill()
+    raise AssertionError('sidecar never became ready: %s' % proc.communicate()[0])
+
+
+def server_pid(tmp_path):
+    return int((tmp_path / 'pgdata/data/postmaster.pid').read_text().split()[0])
+
+
+@pytest.mark.parametrize('path', DB_TASKS)
+def test_the_sidecar_stops_its_server_and_exits_0_once_the_steps_are_over(path, tmp_path):
+    proc = start_sidecar(path, tmp_path)
+    pid = server_pid(tmp_path)
+    try:
+        time.sleep(1.5)
+        assert proc.poll() is None  # serves while the steps run
+        (tmp_path / 'sidecar-stop/steps-done').touch()
+        assert proc.wait(timeout=15) == 0
+        assert (tmp_path / 'sidecar-stop/sidecar-stopped').exists()
+        assert (tmp_path / 'pgdata/stopped-by-pg_ctl').exists()
+    finally:
+        proc.kill()
+        subprocess.run(['kill', str(pid)], capture_output=True)
+
+
+# Control: a server that dies on its own while the steps still run is a failure of the sidecar.
+@pytest.mark.parametrize('path', DB_TASKS)
+def test_a_server_that_dies_by_itself_still_fails_the_sidecar(path, tmp_path):
+    proc = start_sidecar(path, tmp_path)
+    try:
+        subprocess.run(['kill', str(server_pid(tmp_path))], check=True)
+        assert proc.wait(timeout=15) == 1
+        assert not (tmp_path / 'sidecar-stop/sidecar-stopped').exists()
+    finally:
+        proc.kill()
+
+
+@pytest.mark.parametrize('command,workdir,code', [('true', 'repo', 0), ('exit 7', 'repo', 7), ('true', '/etc', 2)])
+def test_the_run_step_says_the_steps_are_over_however_it_ends(tmp_path, command, workdir, code):
+    (tmp_path / 'unit/src/repo').mkdir(parents=True)
+    stop = tmp_path / 'stop'
+    stop.mkdir()
+    (stop / 'sidecar-stopped').touch()  # the sidecar has answered: no wait
+    done = subprocess.run(['sh', str(step_script('run', tmp_path))], env={
+        **os.environ, 'UNIT_SRC': f'{tmp_path}/unit/src', 'UNIT_WORKDIR': workdir, 'UNIT_COMMAND': command,
+        'UNIT_SHARD_INDEX': '0', 'UNIT_SHARD_TOTAL': '1', 'UNIT_SIDECAR_STOP_DIR': str(stop)})
+    assert done.returncode == code
+    assert (stop / 'steps-done').exists()
+
+
+def test_the_go_test_step_says_the_steps_are_over_and_keeps_its_exit_code(tmp_path):
+    step = task(PLATFORM_API)['spec']['steps'][-1]
+    head = step['script'].split('if [ "${REUSE:-no}" = yes ]; then', 1)[0]
+    assert 'sidecar_stop' in head
+    stop = tmp_path / 'stop'
+    stop.mkdir()
+    (stop / 'sidecar-stopped').touch()
+    for tail, code in (('exit 0\n', 0), ('false\n', 1), ('exit 3\n', 3)):
+        (stop / 'steps-done').unlink(missing_ok=True)
+        done = subprocess.run(['bash', '-c', head + tail], env={**os.environ, 'SIDECAR_STOP_DIR': str(stop)})
+        assert done.returncode == code and (stop / 'steps-done').exists(), tail
+    # Outside the cluster (no SIDECAR_STOP_DIR) it writes nothing and waits for nothing.
+    (stop / 'steps-done').unlink()
+    env = {k: v for k, v in os.environ.items() if k != 'SIDECAR_STOP_DIR'}
+    assert subprocess.run(['bash', '-c', head + 'exit 4\n'], env=env).returncode == 4
+    assert not (stop / 'steps-done').exists()

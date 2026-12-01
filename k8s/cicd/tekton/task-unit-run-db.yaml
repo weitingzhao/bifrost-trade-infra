@@ -106,6 +106,10 @@ spec:
         claimName: ci-build-cache
     - name: pgdata
       emptyDir: {}
+    # The run step writes steps-done here however it ends; the postgres sidecar
+    # then stops its server, writes sidecar-stopped and exits 0 (see its script).
+    - name: sidecar-stop
+      emptyDir: {}
   # A throwaway PostgreSQL and Redis on 127.0.0.1, one pair per run. Tekton
   # starts the steps only after both are ready. Images are the ones the data
   # namespace already runs, pinned by digest. No CPU limit, as for the steps.
@@ -118,6 +122,8 @@ spec:
       volumeMounts:
         - name: pgdata
           mountPath: /pgdata
+        - name: sidecar-stop
+          mountPath: /sidecar-stop
       computeResources:
         requests:
           cpu: 500m
@@ -145,8 +151,22 @@ spec:
           psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "CREATE ROLE \"$role\" LOGIN"
         done
         touch /pgdata/roles-ready
-        while kill -0 "$(head -1 /pgdata/data/postmaster.pid)" 2>/dev/null; do sleep 2; done
-        exit 1
+        # Serve until the steps are over (steps-done) or the server stops by
+        # itself (exit 1), then stop the server and exit 0. A sidecar still
+        # running when the steps end is stopped by Tekton swapping its image
+        # for nop, which cannot run this script: exit 255, and the Pod of a
+        # green run is Error (事故 2026-12-01). One that has exited is not
+        # started again (restartPolicy Never), so the Pod is Succeeded.
+        while [ ! -e /sidecar-stop/steps-done ]; do
+          kill -0 "$(head -1 /pgdata/data/postmaster.pid)" 2>/dev/null || exit 1
+          sleep 1
+        done
+        pg_ctl -D /pgdata/data -m fast -t 20 -w stop >/dev/null || true
+        trap - EXIT
+        cat /pgdata/log 2>/dev/null || true
+        # Last before the exit: the run step waits for this file.
+        touch /sidecar-stop/sidecar-stopped 2>/dev/null || true
+        exit 0
     - name: redis
       image: docker.io/library/redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
       args: [redis-server, --bind, 127.0.0.1, --port, "6379", --save, "", --appendonly, "no"]
@@ -266,6 +286,8 @@ spec:
           value: host=127.0.0.1 port=5432 user=postgres sslmode=disable application_name=ci-pg17.9
         - name: UNIT_REDIS_URL
           value: redis://127.0.0.1:6379/0
+        - name: UNIT_SIDECAR_STOP_DIR
+          value: /sidecar-stop
       volumeMounts:
         - name: src
           mountPath: /unit/src
@@ -273,6 +295,8 @@ spec:
           mountPath: /ci-cache
         - name: result
           mountPath: /unit/result
+        - name: sidecar-stop
+          mountPath: /sidecar-stop
       computeResources:
         requests:
           cpu: "1"
@@ -282,6 +306,22 @@ spec:
       script: |
         #!/bin/sh
         set -u
+        # With a database sidecar beside the run (UNIT_SIDECAR_STOP_DIR set),
+        # tell it the steps are over however this step ends, and wait up to
+        # 30 s for it to stop. A sidecar still running when the steps end is
+        # stopped by Tekton swapping its image for nop, which exits 255 and
+        # records the Pod of a green run as Error (事故 2026-12-01). This is
+        # the last step; when an earlier one fails this one is skipped.
+        sidecar_stop() {
+          [ -n "${UNIT_SIDECAR_STOP_DIR:-}" ] || return 0
+          touch "$UNIT_SIDECAR_STOP_DIR/steps-done" 2>/dev/null || return 0
+          waited=0
+          while [ ! -e "$UNIT_SIDECAR_STOP_DIR/sidecar-stopped" ] && [ "$waited" -lt 30 ]; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+        }
+        trap 'rc=$?; set +e; sidecar_stop; exit "$rc"' EXIT
         case "$UNIT_WORKDIR" in /*|..|../*|*/..|*/../*) echo "workdir must stay under the checkout root" >&2; exit 2 ;; esac
         cd "$UNIT_SRC/$UNIT_WORKDIR" || exit 2
         started="$(date +%s)"
