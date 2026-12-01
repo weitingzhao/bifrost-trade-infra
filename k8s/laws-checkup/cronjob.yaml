@@ -1,0 +1,145 @@
+# Checkup coverage, daily: the two law scans read every repository of the map's
+# universe at the universe's commit and report each (scan, repository) pair to
+# the metrics line's reading (POST /api/v1/readings/checkup-coverage). The
+# platform recomputes the files a pair should have read from the tree; this job
+# only reports what it read and what it left out, with the reason.
+#
+# Writes nothing in the cluster. Reads the map (GET /api/v1/catalog/universe),
+# clones the public repositories anonymously from Gitea, posts one record per
+# pair. The reporter token is platform-api's own Secret in this namespace
+# (bifrost-platform-reporter-token); nothing new is created.
+#
+# Not under Argo: apply with plan_manifest / apply_manifest. Remove with the
+# same, or delete the CronJob; nothing else depends on it.
+# lands: LAW-1.10 kind: measure
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: laws-checkup
+  namespace: bifrost-platform-prod
+  labels:
+    app.kubernetes.io/name: laws-checkup
+data:
+  run.py: |
+    import json, os, pathlib, subprocess, sys, urllib.request
+
+    API = os.environ.get("PLATFORM_API", "http://platform-api:8780")
+    GITEA = os.environ.get("GITEA_URL", "http://192.168.10.73:30300/bifrost")
+    TOKEN = os.environ["PLATFORM_PROD_REPORTER_TOKEN"]
+    WORK = pathlib.Path(os.environ.get("WORK", "/work"))
+
+    def call(method, path, body=None):
+        req = urllib.request.Request(API + path, method=method,
+                                     data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def git(*a):
+        subprocess.run(["git", *a], check=True, capture_output=True, text=True)
+
+    universe = call("GET", "/api/v1/catalog/universe")["repos"]
+    root = WORK / "root"
+    for u in universe:
+        d = root / u["repo"]
+        git("init", "-q", str(d))
+        git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{u['repo']}.git", u["commit"])
+        git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
+    names = [u["repo"] for u in universe]
+    # The scans run from infra main (the rule version they report), the repositories
+    # they read stay at the universe's commits.
+    tools = WORK / "tools"
+    git("clone", "-q", "--depth", "1", "--branch", "main", f"{GITEA}/bifrost-trade-infra.git", str(tools))
+    scans = tools / "scripts" / "laws"
+    empty = {"laws": "[]", "issues": "{}", "said": "[]"}
+    for k, v in empty.items():
+        (WORK / f"{k}.json").write_text(v)
+    out = {"residual": WORK / "residual.json", "comments": WORK / "comments.json"}
+    # Coverage only: the scans' findings need the law register, which this job
+    # does not read; the empty inputs leave the file sets unchanged.
+    subprocess.run([sys.executable, str(scans / "residual_scan.py"), "--root", str(root), "--ref", "HEAD",
+                    "--repos", *names, "--checkup", str(out["residual"]), "--json", str(WORK / "residual-report.json"),
+                    "--laws", str(WORK / "laws.json"), "--issues", str(WORK / "issues.json"), "--said", str(WORK / "said.json")],
+                   check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, str(scans / "comment_scan.py"), "--root", str(root), "--ref", "HEAD",
+                    "--repos", *names, "--checkup", str(out["comments"])], check=True, stdout=subprocess.DEVNULL)
+    failed = 0
+    for f in out.values():
+        for rec in json.loads(f.read_text()):
+            try:
+                r = call("POST", "/api/v1/readings/checkup-coverage", rec)
+                print(rec["item"], rec["repo"], "read", rec["read"], "should", r.get("should"))
+            except Exception as e:  # one refused pair must not hide the others
+                failed += 1
+                print(rec["item"], rec["repo"], "refused:", e)
+    sys.exit(1 if failed else 0)
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: laws-checkup
+  namespace: bifrost-platform-prod
+  labels:
+    app.kubernetes.io/name: laws-checkup
+spec:
+  schedule: "30 6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: laws-checkup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: checkup
+              image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-I", "/etc/laws-checkup/run.py"]
+              env:
+                - name: HOME
+                  value: /work
+                - name: WORK
+                  value: /work
+                - name: BIFROST_SESSION
+                  value: cronjob:laws-checkup
+                - name: PLATFORM_PROD_REPORTER_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: bifrost-platform-reporter-token
+                      key: PLATFORM_PROD_REPORTER_TOKEN
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {cpu: "1", memory: 1Gi}
+              volumeMounts:
+                - {name: script, mountPath: /etc/laws-checkup, readOnly: true}
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: script
+              configMap:
+                name: laws-checkup
+            - name: work
+              emptyDir:
+                sizeLimit: 2Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
