@@ -298,7 +298,12 @@ def test_a_server_that_dies_by_itself_still_fails_the_sidecar(path, tmp_path):
     proc = start_sidecar(path, tmp_path)
     try:
         # The CI tools image has no kill binary; signal the process directly.
-        os.kill(server_pid(tmp_path), signal.SIGTERM)
+        # Where nothing reaps orphans (the CI Pod's PID 1), the killed server stays a
+        # zombie that still answers kill -0; its pid file goes too, as a stopped
+        # postgres leaves none.
+        pidfile = tmp_path / 'pgdata/data/postmaster.pid'
+        os.kill(server_pid(tmp_path), signal.SIGKILL)
+        pidfile.unlink()
         assert proc.wait(timeout=15) == 1
         assert not (tmp_path / 'sidecar-stop/sidecar-stopped').exists()
     finally:
