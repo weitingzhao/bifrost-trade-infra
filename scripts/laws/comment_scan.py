@@ -43,7 +43,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from residual_scan import OWNER_WORDS, RULE_SHA, checkup_fields, exclusion_globs, registry_gap  # noqa: E402
+from residual_scan import OWNER_WORDS, RULE_SHA, blob_paths, checkup_fields, exclusion_globs, registry_gap  # noqa: E402
 
 RULE = 3
 REF = "origin/main"  # --ref: a clone at the map's commit passes HEAD
@@ -113,8 +113,7 @@ def classify(text, exists=lambda p: True):
 
 
 def tree(repo):
-    p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", REF], capture_output=True, text=True)
-    return set(p.stdout.splitlines())
+    return set(blob_paths(repo, REF))
 
 
 def written_on(repo, path, line):

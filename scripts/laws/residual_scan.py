@@ -322,13 +322,24 @@ def registry_gap(root=None, tiers=("foundation", "shared")):
     return out
 
 
+def blob_paths(repo, ref):
+    """Every file on the ref as the readings count files: blobs (regular, executable and symbolic
+    links), not submodules (160000) or directories."""
+    out = []
+    for line in subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", ref], capture_output=True, text=True).stdout.splitlines():
+        meta, _, path = line.partition("\t")
+        if meta.split()[1:2] == ["blob"]:
+            out.append(path)
+    return out
+
+
 def checkup_fields(repo, ref, every):
     """The fields every checkup record carries besides read and excluded: the full commit,
     the sha256 of the enumerated file paths (sorted, one per line, each ending in a newline,
     the universe's algorithm), when, and the session that ran it."""
     import datetime, hashlib, os
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True, text=True).stdout.strip()
-    listing = "".join(p + "\n" for p in sorted(every))
+    listing = "\n".join(sorted(every))
     return {"commit": commit, "files_sha256": hashlib.sha256(listing.encode()).hexdigest(),
             "checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "session": os.environ.get("CLAUDE_SESSION", os.environ.get("BIFROST_SESSION", ""))}
@@ -368,8 +379,7 @@ def checkup(rule="residual"):
     the commit read, how many files the patterns ran over, and what was left out and why."""
     out = []
     for r in repos():
-        every = subprocess.run(["git", "-C", str(r), "ls-tree", "-r", "--name-only", REF],
-                               capture_output=True, text=True).stdout.splitlines()
+        every = blob_paths(r, REF)
         files = [f for f in every if not ("node_modules" in f.split("/") or f.endswith(".lock")
                                           or f.rsplit("/", 1)[-1] == "OWNER_LAW.md" or f.startswith("scripts/laws/"))]
         out.append({"item": rule, "rule": f"residual_scan@{RULE_SHA}", "repo": r.name, **checkup_fields(r, REF, every),
