@@ -49,3 +49,11 @@ test('startedBackground reads this turn only', () => {
   fs.appendFileSync(f, '\n' + bg)
   assert.strictEqual(startedBackground(turnEntries(f)), true)
 })
+
+// 2026-12-01 legislation reply m_01M8S35D: the 8-hour stop came right after re-arming the doorbell, which also runs in the background.
+test('re-arming the doorbell does not count as background work', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lrc-')), 't.jsonl')
+  const bell = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', input: { run_in_background: true, command: 'npx tsx mcp/platform/src/doorbell.ts --minutes 1440' } }] } })
+  fs.writeFileSync(f, bell)
+  assert.strictEqual(startedBackground(turnEntries(f)), false)
+})

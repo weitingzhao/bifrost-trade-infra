@@ -47,7 +47,8 @@ function turnEntries(transcriptPath) {
 
 function startedBackground(entries) {
   return entries.some((e) => e.type === 'assistant' && Array.isArray(e.message && e.message.content) &&
-    e.message.content.some((c) => c.type === 'tool_use' && c.input && c.input.run_in_background === true))
+    e.message.content.some((c) => c.type === 'tool_use' && c.input && c.input.run_in_background === true &&
+      !/doorbell\.ts/.test(String(c.input.command || '')))) // the doorbell is re-armed every turn; it is not work
 }
 
 function lastReply(transcriptPath) {
