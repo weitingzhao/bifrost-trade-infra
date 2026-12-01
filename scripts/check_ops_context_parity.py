@@ -54,16 +54,40 @@ ACTUATION_COPIES = (
 # file is the one home (LAW-18 一), each copy must be its bytes. Shipped names
 # are the component generator's entries; the patrol skills ship from the PROD
 # overlay's own generator, which lists only the skills PROD runs.
-# topology, agent-tasks and sessions-catalog ship from the PROD overlay for one step:
-# the platform image carries them (决定 2026-12-01：platform 配置只留一份).
+# topology, agent-tasks and sessions-catalog are not copied: the platform image
+# carries them, and check_bundled holds both platform-api Dockerfiles to that
+# (决定 2026-12-01：platform 配置只留一份).
+BUNDLED = ("topology.yaml", "agent-tasks.yaml", "sessions-catalog.yaml")
+BUNDLED_DOCKERFILES = (
+    INFRA / "k8s" / "cicd" / "docker" / "Dockerfile.platform-api-prebuilt",
+    INFRA / "k8s" / "cicd" / "docker" / "Dockerfile.platform-api-stg",
+)
 PLAIN_COPIES = (
-    ("sessions-catalog.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "sessions-catalog.yaml", False),
     ("release-rules.yaml", SHARED / "config" / "release-rules.yaml", True),
-    ("topology.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "topology.yaml", False),
-    ("agent-tasks.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "agent-tasks.yaml", False),
     ("d10.yaml", SHARED / "config" / "d10.yaml", True),
 )
 PATROL_COPIES = INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "patrol-skills"
+
+
+def check_bundled() -> list[str]:
+    """Both platform-api images carry the files no overlay mounts any more, and say where.
+
+    platform-api cannot start without topology.yaml once no overlay mounts it."""
+    problems: list[str] = []
+    component = SHARED_KUSTOMIZATION.read_text()
+    for dockerfile in BUNDLED_DOCKERFILES:
+        text = dockerfile.read_text() if dockerfile.is_file() else ""
+        rel = dockerfile.relative_to(INFRA)
+        if "ENV PLATFORM_BUNDLED_CONFIG_DIR=/app/bundled-config" not in text:
+            problems.append(f"{rel} does not set PLATFORM_BUNDLED_CONFIG_DIR=/app/bundled-config")
+        copy = [line for line in text.splitlines() if line.startswith("COPY ") and line.rstrip().endswith(" /app/bundled-config/")]
+        for name in BUNDLED:
+            if not any(f"bifrost-platform/config/{name}" in line.split() for line in copy):
+                problems.append(f"{rel} does not COPY bifrost-platform/config/{name} into /app/bundled-config/")
+    for name in BUNDLED:
+        if f"- config/{name}" in component:
+            problems.append(f"{SHARED_KUSTOMIZATION.relative_to(INFRA)} still lists config/{name}; the image carries it")
+    return problems
 
 
 def check_shipped(name: str) -> list[str]:
@@ -234,6 +258,13 @@ tracks:
     if not any("missing decision D10" in item for item in missing):
         print(f"self-test: missing D10 not reported: {missing}", file=sys.stderr)
         return 1
+    good = "COPY bifrost-platform/config/topology.yaml bifrost-platform/config/agent-tasks.yaml bifrost-platform/config/sessions-catalog.yaml /app/bundled-config/"
+    if not all(f"bifrost-platform/config/{n}" in good.split() for n in BUNDLED):
+        print("self-test: bundled COPY line not recognised", file=sys.stderr)
+        return 1
+    if "bifrost-platform/config/topology.yaml" in "COPY bifrost-platform/config/topology.yaml.bak /app/bundled-config/".split():
+        print("self-test: a near-miss file name was taken for topology.yaml", file=sys.stderr)
+        return 1
     print("self-test ok")
     return 0
 
@@ -248,6 +279,7 @@ def main() -> int:
     problems += check_running_images(platform / "config" / "running-images.yaml")
     problems += check_actuation_policy(platform / "config" / "actuation-policy.yaml")
     problems += check_plain_copies(platform)
+    problems += check_bundled()
     d10_source = platform / "config" / "d10.yaml"
     d10 = decisions(d10_source.read_text()) if d10_source.is_file() else {}
     if "D10" not in d10:

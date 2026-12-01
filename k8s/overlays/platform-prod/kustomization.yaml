@@ -26,11 +26,6 @@ configMapGenerator:
       - config/environments.yaml
       - config/clusters.yaml
       - config/platform-auth.yaml
-      # Moved from components/platform-config for one step: STG reads the image copy
-      # first, PROD keeps mounting these until it is checked on it.
-      - config/topology.yaml
-      - config/agent-tasks.yaml
-      - config/sessions-catalog.yaml
     options:
       disableNameSuffixHash: true
   # PROD-only patrol skill set. Hashed name, so a skill change rolls both

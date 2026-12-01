@@ -4,8 +4,7 @@
 # (both overlays include that component); each is its platform file's bytes
 # (LAW-18 一), and check_ops_context_parity.py fails when one is not:
 # ops-context, trust-overrides, running-images, actuation-policy (also the
-# Tekton copy), release-rules, d10, and in PROD's overlay topology, agent-tasks,
-# sessions-catalog and the patrol skills it lists. A refresh here changes PROD on the next
+# Tekton copy), release-rules, d10, and the patrol skills PROD's overlay lists. A refresh here changes PROD on the next
 # Argo sync, as the platform change it mirrors intends.
 # environments, clusters and platform-auth are per environment: each overlay's
 # file is its own home (URLs, smoke gateways, STG-only principals), so none is
@@ -60,13 +59,8 @@ for f in release-rules.yaml d10.yaml; do
   fi
 done
 
-# topology, agent-tasks and sessions-catalog: the platform image carries them; PROD
-# mounts them from its overlay for one more step (决定 2026-12-01：platform 配置只留一份).
-for f in topology.yaml agent-tasks.yaml sessions-catalog.yaml; do
-  if [[ -f "${PLATFORM_ROOT}/config/${f}" ]]; then
-    cp "${PLATFORM_ROOT}/config/${f}" "${ROOT}/k8s/overlays/platform-prod/config/${f}"
-  fi
-done
+# topology, agent-tasks and sessions-catalog are not copied: the platform image
+# carries them (决定 2026-12-01：platform 配置只留一份).
 
 # PROD's patrol skills: only the ones its overlay already lists.
 patrol_dest="${ROOT}/k8s/overlays/platform-prod/config/patrol-skills"
@@ -83,4 +77,4 @@ if ! grep -q 'bifrost-platform-stg' "${DEST_STG}/clusters.yaml"; then
   echo "WARN: add bifrost-platform-stg to clusters.yaml bifrost_namespaces after sync" >&2
 fi
 
-echo "Synced ops-context, trust-overrides, running-images, actuation-policy, release-rules and d10 → ${DEST_SHARED}; topology, agent-tasks, sessions-catalog and the patrol skills → ${ROOT}/k8s/overlays/platform-prod/config"
+echo "Synced ops-context, trust-overrides, running-images, actuation-policy, release-rules and d10 → ${DEST_SHARED}; the patrol skills → ${ROOT}/k8s/overlays/platform-prod/config"

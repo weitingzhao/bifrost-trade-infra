@@ -6,8 +6,7 @@
 # clusters and platform-auth; this component merges the shared files into it.
 # topology, agent-tasks and sessions-catalog are no longer here: the platform image
 # carries its own copy (/app/bundled-config) and reads it when the mount lacks the
-# file (决定 2026-12-01：platform 配置只留一份). PROD still mounts them from its overlay
-# until it has run on the image copy; then they go there too.
+# file (决定 2026-12-01：platform 配置只留一份); neither overlay mounts them.
 # Kustomize >= 5.1 runs a kustomization's own generators before its components
 # (kubectl 1.31 in the ci-infra tools image, Argo CD 3.4 both qualify), so
 # `behavior: merge` finds the overlay's ConfigMap.
