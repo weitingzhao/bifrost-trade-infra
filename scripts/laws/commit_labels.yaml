@@ -1,0 +1,52 @@
+# Commit labels (RULE, executes LAW-2 一、二、五、七 and LAW-17 五; written by the legislation line).
+#
+# A label is a line in the commit message that starts with the label's name and a colon
+# (full-width or ASCII), anywhere in the message, e.g.
+#   谁要的：事故 2026-11-22 的空列表放行
+#   回报：效率，CI 每次少等 4 分钟（ci-* 近 30 次中位数）
+#   后悔药：revert 这个提交，一分钟
+#   为什么不够：现有检查只看文件名，缺信息
+#   三问：会发生（11-22 发生过）；现有检查不看内容；机器比人多知道全部历史
+#   开源候选：kustomize 不行，因为它不渲染 helm 钩子
+#   准入：不加就跑不通（第一条）
+#   卡：#829
+# Globs are fnmatch (* crosses /), matched against repository-relative paths in every scanned
+# repository. A trigger is a change in the commit (an added file or an added line under a path) that
+# makes the labels below it owed. A commit that matches a trigger and lacks any of its labels
+# is one record per trigger. origin_scan-style raw records only (LAW-8 三); not a gate.
+version: 1
+triggers:
+  - id: new-step               # LAW-2 一 (四样) and 二 (三问): a new check, gate, review or approval step
+    clauses: [LAW-2.1, LAW-2.2]
+    added_lines:
+      - path: agent-config/RATCHETS.md
+        line: '^\s*(\||- )'
+    added_files:
+      - 'k8s/cicd/tekton/task-*.yaml'             # a new CI task (infra)
+      - 'agent-config/scripts/agent-guard/*'      # a new preflight guard (infra)
+    labels: [谁要的, 回报, 后悔药, 为什么不够, 三问]
+  - id: new-component          # LAW-2 五 (先看开源) and 七 (新组件准入)
+    clauses: [LAW-2.5, LAW-2.7]
+    added_files_with:
+      - path: 'k8s/*'
+        line: '^kind:\s*Deployment\s*$'
+    added_lines:
+      - path: config/domain-ownership.json
+        line: '^\s*"api/internal/[^"]+":\s*\{'   # a new package keyed in the ownership table (platform)
+    labels: [开源候选, 准入]
+  - id: referee-change         # LAW-17 五: a change to the referee pairs with its card
+    clauses: [LAW-17.5]
+    changed_files:                                # paths as each repository has them
+      - 'scripts/landing/admission.yaml'          # infra: what landing admits
+      - 'agent-config/release-policy/*'           # infra: the release rules and their signature
+      - 'k8s/cicd/release-policy/*'               # infra
+      - 'agent-config/scripts/agent-guard/*'      # infra: preflight
+      - 'agent-config/scripts/code-health/*'      # infra: code-health baselines
+      - 'api/internal/releasepolicy/*'            # platform: the release judge
+    except_files:                                 # a judge's tests and fixtures are not the judge
+      - '*_test.go'
+      - '*/testdata/*'
+      - '*/test_*.py'
+    # Over-counts: a refactor that keeps the verdicts, or a baseline lowered after a debt is
+    # paid (daily running, not a change of the rule), still matches. Audit samples it.
+    labels: [卡]
