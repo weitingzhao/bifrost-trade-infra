@@ -4,7 +4,7 @@
 # lands: LAW-18.5 kind: answer   (the map reads this list as the homes it shows)
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
-version: 2
+version: 3
 
 homes:
   - kind: owner_words          # what the Owner said, verbatim
@@ -31,6 +31,9 @@ homes:
   - kind: messages_between_lines
     home: "platform mailbox"
     write_event: "message_posted"
+  - kind: interpretations_and_precedents   # how a clause reads in a case; which law a case fell under (LAW-20 四)
+    home: "platform memory store, layer all, an entry naming its clause and kind (interpretation or precedent)"
+    write_event: "memory_written"
   - kind: agent_memory         # lessons and judgements ("noted")
     home: "platform memory store (provider: coordination); three layers per LAW-18 六"
     write_event: "set by the provider when the store is built"
