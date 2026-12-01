@@ -185,6 +185,14 @@ B 级直接调；C、D 级出卡（签名规则覆盖的 C 级发布直接发，
 
 ### 业务优先（ZONE-1）
 
+<!--
+# lands: ZONE-1.1 kind: prompt
+# lands: ZONE-1.2 kind: prompt
+# lands: ZONE-1.3 kind: prompt
+# lands: ZONE-1.4 kind: prompt
+# coverage: Claude Code sessions started at the workspace root, which load this file
+-->
+
 设计美观、页面精简、代码整洁与业务能力冲突时，**业务能力赢**；美化发生在业务被满足之后。细则在
 `DESIGN_CONTRACTS.md` §15（15.6–15.9），四条要点：
 
