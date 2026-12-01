@@ -39,13 +39,15 @@ import sys
 from zoneinfo import ZoneInfo
 
 DEFINITION = {
-    "version": 2,
+    "version": 3,
     "rule": "typed messages with type deliver created in the window; "
     "has_section: the body names 在 Ops 上怎么看 (or 如何看); "
     "links: http(s) URLs in the body and in refs; "
     "no_link counts 1 each (LAW-8.1 s3); the rest wait for the audit verdict; "
     "headings: a fixed heading at a line start, followed by a colon or line end; "
-    "all_six: the six of LAW-7 s3; feedback_and_cost: both of LAW-9 s6",
+    "all_six: the six of LAW-7 s3; feedback_and_cost: both of LAW-9 s6; "
+    "v3: a delivery's structured deliver field counts too: a key with a value is that part written; "
+    "after (做完之后的话, which holds the executor's feedback) counts as feedback",
 }
 CHICAGO = ZoneInfo("America/Chicago")
 SECTION_RE = re.compile(r"在\s*Ops\s*上(?:怎么|如何)看")
@@ -58,6 +60,10 @@ SIX = {
     "after": r"做完之后(?:的话)?",
 }
 RETRO = {"feedback": r"执行者反馈", "cost": r"花费"}
+# The structured deliver field of the mailbox envelope (platform 0e7e346b): its
+# keys as the headings they stand for.
+FIELDS = {"done": ("done",), "evidence": ("evidence",), "where": ("ops",),
+          "unverified": ("not_checked",), "cost": ("cost",), "after": ("after", "feedback")}
 
 
 def _heading(word: str) -> re.Pattern[str]:
@@ -87,7 +93,8 @@ def read_delivery(raw: bytes) -> dict | None:
         return None
     if not isinstance(body, dict) or body.get("type") != "deliver":
         return None
-    text = " ".join(str(body.get(k) or "") for k in ("summary", "body", "text"))
+    parts0 = body.get("deliver") if isinstance(body.get("deliver"), dict) else {}
+    text = " ".join([str(body.get(k) or "") for k in ("summary", "body", "text")] + [str(v or "") for v in parts0.values()])
     refs = body.get("refs") if isinstance(body.get("refs"), list) else []
     links = URL_RE.findall(text) + [r for r in refs if isinstance(r, str) and URL_RE.fullmatch(r)]
     seen: list[str] = []
@@ -96,8 +103,14 @@ def read_delivery(raw: bytes) -> dict | None:
         if link not in seen:
             seen.append(link)
     full = "\n".join(str(body.get(k) or "") for k in ("summary", "body", "text"))
-    headings = sorted(k for k, pat in HEADINGS.items() if pat.search(full))
-    return {"has_section": bool(SECTION_RE.search(text)), "links": seen, "headings": headings,
+    found = {k for k, pat in HEADINGS.items() if pat.search(full)}
+    parts = body.get("deliver") if isinstance(body.get("deliver"), dict) else {}
+    for key, names in FIELDS.items():
+        if str(parts.get(key) or "").strip():
+            found.update(names)
+    headings = sorted(found)
+    return {"has_section": bool(SECTION_RE.search(text)) or "ops" in headings, "links": seen, "headings": headings,
+            "structured": bool(parts),
             "all_six": all(k in headings for k in SIX),
             "feedback_and_cost": all(k in headings for k in RETRO)}
 
@@ -144,6 +157,7 @@ def measure(rows: list[tuple[str, str, str, str, bytes]]) -> dict:
         "all_six": sum(d["all_six"] for d in deliveries),
         "missing_six": sum(not d["all_six"] for d in deliveries),
         "feedback_and_cost": sum(d["feedback_and_cost"] for d in deliveries),
+        "structured": sum(d["structured"] for d in deliveries),
         "by_recipient": by_recipient(deliveries),
         "deliveries": deliveries,
     }

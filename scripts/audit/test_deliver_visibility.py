@@ -66,6 +66,21 @@ class Headings(unittest.TestCase):
         self.assertEqual(got["by_recipient"], {"thread:coord": {"deliver": 2, "all_six": 0, "feedback_and_cost": 1}})
 
 
+class Structured(unittest.TestCase):
+    # Origin: LAW-7 s3 (audit, 2026-12-01): after 0/205 deliveries carried the
+    # six headings, the mailbox got a structured deliver field (platform
+    # 0e7e346b); a key with a value is that part written, blank keys are not.
+    def test_deliver_field(self):
+        parts = {"done": "x", "evidence": "y", "where": "https://ops.bifrost.lan/#laws",
+                 "unverified": "z", "cost": "1h", "after": "顺"}
+        rec = dv.read_delivery(body(type="deliver", summary="s", deliver=parts))
+        self.assertTrue(rec["all_six"] and rec["feedback_and_cost"] and rec["structured"] and rec["has_section"])
+        self.assertEqual(rec["links"], ["https://ops.bifrost.lan/#laws"])
+        rec = dv.read_delivery(body(type="deliver", summary="s", deliver=dict(parts, cost=" ")))
+        self.assertFalse(rec["all_six"])
+        self.assertFalse(rec["feedback_and_cost"])
+
+
 class Window(unittest.TestCase):
     # Origin: LAW-8 three: a closed window of whole Chicago days, the same
     # whoever reads it and whenever.
