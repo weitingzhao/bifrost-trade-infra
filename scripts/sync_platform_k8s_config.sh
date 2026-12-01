@@ -4,8 +4,8 @@
 # (both overlays include that component); each is its platform file's bytes
 # (LAW-18 一), and check_ops_context_parity.py fails when one is not:
 # ops-context, trust-overrides, running-images, actuation-policy (also the
-# Tekton copy), sessions-catalog, release-rules, topology, agent-tasks, d10, and the
-# patrol skills PROD's overlay lists. A refresh here changes PROD on the next
+# Tekton copy), release-rules, d10, and in PROD's overlay topology, agent-tasks,
+# sessions-catalog and the patrol skills it lists. A refresh here changes PROD on the next
 # Argo sync, as the platform change it mirrors intends.
 # environments, clusters and platform-auth are per environment: each overlay's
 # file is its own home (URLs, smoke gateways, STG-only principals), so none is
@@ -24,11 +24,6 @@ if [[ ! -d "${PLATFORM_ROOT}/config" ]]; then
 fi
 
 mkdir -p "${DEST_STG}" "${DEST_SHARED}"
-
-# Sessions catalog is the shared STG/PROD allowlist.
-if [[ -f "${PLATFORM_ROOT}/config/sessions-catalog.yaml" ]]; then
-  cp "${PLATFORM_ROOT}/config/sessions-catalog.yaml" "${DEST_SHARED}/sessions-catalog.yaml"
-fi
 
 # The spine is one document. Argo applies this copy; a hand-kept PROD file
 # drifted (TD-109). check_ops_context_parity.py fails when they diverge.
@@ -59,9 +54,17 @@ if [[ -f "${PLATFORM_ROOT}/config/actuation-policy.yaml" ]]; then
 fi
 
 # The other shared files, unchanged.
-for f in release-rules.yaml topology.yaml agent-tasks.yaml d10.yaml; do
+for f in release-rules.yaml d10.yaml; do
   if [[ -f "${PLATFORM_ROOT}/config/${f}" ]]; then
     cp "${PLATFORM_ROOT}/config/${f}" "${DEST_SHARED}/${f}"
+  fi
+done
+
+# topology, agent-tasks and sessions-catalog: the platform image carries them; PROD
+# mounts them from its overlay for one more step (决定 2026-12-01：platform 配置只留一份).
+for f in topology.yaml agent-tasks.yaml sessions-catalog.yaml; do
+  if [[ -f "${PLATFORM_ROOT}/config/${f}" ]]; then
+    cp "${PLATFORM_ROOT}/config/${f}" "${ROOT}/k8s/overlays/platform-prod/config/${f}"
   fi
 done
 
@@ -80,4 +83,4 @@ if ! grep -q 'bifrost-platform-stg' "${DEST_STG}/clusters.yaml"; then
   echo "WARN: add bifrost-platform-stg to clusters.yaml bifrost_namespaces after sync" >&2
 fi
 
-echo "Synced sessions-catalog, ops-context, trust-overrides, running-images, actuation-policy, release-rules, topology, agent-tasks and d10 → ${DEST_SHARED}; PROD patrol skills → ${patrol_dest}"
+echo "Synced ops-context, trust-overrides, running-images, actuation-policy, release-rules and d10 → ${DEST_SHARED}; topology, agent-tasks, sessions-catalog and the patrol skills → ${ROOT}/k8s/overlays/platform-prod/config"

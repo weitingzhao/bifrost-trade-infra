@@ -54,11 +54,13 @@ ACTUATION_COPIES = (
 # file is the one home (LAW-18 一), each copy must be its bytes. Shipped names
 # are the component generator's entries; the patrol skills ship from the PROD
 # overlay's own generator, which lists only the skills PROD runs.
+# topology, agent-tasks and sessions-catalog ship from the PROD overlay for one step:
+# the platform image carries them (决定 2026-12-01：platform 配置只留一份).
 PLAIN_COPIES = (
-    ("sessions-catalog.yaml", SHARED / "config" / "sessions-catalog.yaml", True),
+    ("sessions-catalog.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "sessions-catalog.yaml", False),
     ("release-rules.yaml", SHARED / "config" / "release-rules.yaml", True),
-    ("topology.yaml", SHARED / "config" / "topology.yaml", True),
-    ("agent-tasks.yaml", SHARED / "config" / "agent-tasks.yaml", True),
+    ("topology.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "topology.yaml", False),
+    ("agent-tasks.yaml", INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "agent-tasks.yaml", False),
     ("d10.yaml", SHARED / "config" / "d10.yaml", True),
 )
 PATROL_COPIES = INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "patrol-skills"
