@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
+# lands: LAW-9.7 kind: measure
 """Debt entries missing one of the three parts LAW-9 七 asks of a debt: evidence,
 fix and ratchet. Reads agent-config/TECH_DEBT.md at a git ref; one record per
 TD-n entry that lacks a part. Raw records only; the reading is computed elsewhere
 (LAW-8 三).
 
     python3 debt_scan.py [--root W] [--ref origin/main] [--json out.json]
-
-lands: LAW-9.7 kind: measure
 """
 import argparse
 import json

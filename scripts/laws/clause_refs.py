@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
+# lands: LAW-1.4 kind: measure
 """Broken clause references: a citation of a clause (LAW-6 三, CORE-1 三、四, LAW-1.10)
 that the register does not have. Citers: the law texts, the laws' standards (standard
 and measure) and the walls' source declarations (`wall: ... law: ...`) in the scanned
 repositories. Raw records only; the reading is computed elsewhere (LAW-8 三).
 
     python3 clause_refs.py [--root W] [--ref origin/main] [--laws laws.json] [--json out.json]
-
-lands: LAW-1.4 kind: measure
 """
 import argparse
 import json

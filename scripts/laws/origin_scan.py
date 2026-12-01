@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# lands: LAW-9.5 kind: measure
 """New test cases without a provenance note (LAW-9 五). A test function added in
 the window is judged by the five lines above it, and its own name:
 
@@ -17,8 +18,6 @@ record per test missing by s3. Raw records only; the reading is computed
 elsewhere (LAW-8 三).
 
     python3 origin_scan.py [--root W] [--ref origin/main] [--days 7] [--end YYYY-MM-DD] [--repos a b] [--json out.json]
-
-lands: LAW-9.5 kind: measure
 """
 import argparse
 import json

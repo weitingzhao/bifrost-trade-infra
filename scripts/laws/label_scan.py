@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# lands: LAW-2.1 kind: measure
+# lands: LAW-2.2 kind: measure
+# lands: LAW-2.5 kind: measure
+# lands: LAW-2.7 kind: measure
+# lands: LAW-17.5 kind: measure
 """Commits that owe labels under commit_labels.yaml (the RULE for LAW-2 一、二、五、七
 and LAW-17 五) and lack one. One record per (commit, trigger). For the referee, two
 numbers: records with no 卡 label, and records whose card is not an executed approval
@@ -8,12 +13,6 @@ them; unmeasured without it). Raw records only; the reading is computed elsewher
 
     python3 label_scan.py [--root W] [--ref origin/main] [--days 7] [--end YYYY-MM-DD] [--repos a b]
                           [--approvals approvals.json] [--json out.json]
-
-lands: LAW-2.1 kind: measure
-lands: LAW-2.2 kind: measure
-lands: LAW-2.5 kind: measure
-lands: LAW-2.7 kind: measure
-lands: LAW-17.5 kind: measure
 """
 import argparse
 import fnmatch
