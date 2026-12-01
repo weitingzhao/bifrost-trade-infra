@@ -34,6 +34,17 @@ def record(scan, rule, repo, commit, now, items):
             "count": len(items), "records": items[:MAX_RECORDS], "truncated": len(items) > MAX_RECORDS}
 
 
+def trigger_file(rule, repo, r):
+    """The first file of a label record's commit that made its trigger owe labels."""
+    patch = subprocess.run(["git", "-C", str(repo), "show", "-M", "-U0", "--format=", r["commit"]], capture_output=True, text=True).stdout
+    files = label_scan.parse_patch(patch)
+    t = next(x for x in rule["triggers"] if x["id"] == r["trigger"])
+    for path, f in files.items():
+        if label_scan.triggered(t, {path: f}):
+            return path
+    return next(iter(files), "unknown")
+
+
 def head(repo):
     return subprocess.run(["git", "-C", str(repo), "rev-parse", rs.REF], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -56,7 +67,8 @@ def build(names, laws, days, end, now):
                  for t in tests if not t["s3"]]
         out.append(record("origin", origin_scan.RULE, name, head(repo), now, items))
         _, recs = label_scan.scan_repo(rule, repo, since, until)
-        items = [{"file": "", "clause": c, "kind": r["trigger"], "ref": f"{r['commit'][:12]} " + (f"卡#{r['card']}" if r.get("card") else "missing " + ",".join(r["missing"]))}
+        items = [{"file": trigger_file(rule, repo, r), "clause": c, "kind": r["trigger"],
+                  "ref": f"{r['commit'][:12]} " + (f"卡#{r['card']}" if r.get("card") else "missing " + ",".join(r["missing"]))}
                  for r in recs if r["missing"] or r["trigger"] == "referee-change" for c in r["clauses"]]
         out.append(record("label", rule["version"], name, head(repo), now, items))
     if laws is not None:
@@ -65,7 +77,9 @@ def build(names, laws, days, end, now):
             repo = r["where"].split(":", 1)[0] if r["citer"] == "wall" else "bifrost-platform"
             path_line = r["where"].split(":", 1)[1] if r["citer"] == "wall" else ""
             f, _, ln = path_line.rpartition(":")
-            by.setdefault(repo, []).append({"file": f or r["where"], "line": int(ln) if ln.isdigit() else 0, "clause": r["ref"], "kind": r["why"]})
+            # A citation in a law's text or standards lives in the register, not in a file.
+            by.setdefault(repo, []).append({"file": f or "register/" + r["where"].split(" ")[0], "line": int(ln) if ln.isdigit() else 0,
+                                            "clause": f"{r['code']}.{r['clause']}", "kind": r["why"], "ref": r["ref"]})
         for name, repo in repos.items():
             out.append(record("clause_refs", rs.RULE_SHA, name, head(repo), now, by.get(name, [])))
     return out
