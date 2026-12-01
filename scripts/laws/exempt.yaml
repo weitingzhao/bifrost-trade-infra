@@ -1,0 +1,13 @@
+# Clauses that need no landing point (RULE, executes LAW-1 十; kept by the legislation line).
+# LAW-1 十 names what may be exempt: a definition clause, and the whole 道 level (the register
+# marks 道 itself). Only definition clauses go here: any other reason is an exception LAW-1 十
+# does not have, and would read fewer clauses unlanded for the same behaviour (LAW-20 二), so it
+# needs a law ticket. Audit checks every entry; a wrong one is removed. The map's landing reading
+# folds these into exempt.
+version: 1
+exempt:
+  - clause: LAW-5.1
+    why: definition
+    note: "says who is what (the owner is an Agent, the Owner is the judge); no act can break it"
+    by: 1-plan
+    at: 2026-12-01
