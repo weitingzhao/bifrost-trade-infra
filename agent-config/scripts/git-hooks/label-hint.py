@@ -33,6 +33,8 @@ def main(msg_file):
                            capture_output=True, text=True).stdout
     owed = label_scan.check_commit(label_scan.load_rule(), 'staged', message, label_scan.parse_patch(patch))
     for r in owed:
+        if not r['missing']:  # since rule v4 a referee change with its card is kept as a record, not owed
+            continue
         print(f"提交说明还欠：{'、'.join(r['missing'])}（{r['trigger']}，{' '.join(r['clauses'])}；"
               f"写法见 scripts/laws/commit_labels.yaml）", file=sys.stderr)
 
