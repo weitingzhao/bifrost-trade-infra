@@ -8,13 +8,13 @@
  *   Cursor      : beforeMCPExecution hook    → 输入 {hook_event_name:"beforeMCPExecution", tool_name, tool_input}
  *
  * 权威源：
- *   D10 状态      → bifrost-platform/config/ops-context.yaml · decisions[id=D10].status
+ *   D10 状态      → bifrost-platform/config/d10.yaml 与 ops-context.yaml · decisions[id=D10].status（两处都 UNLOCKED 才放行）
  *   禁止动作清单  → bifrost-trade-infra/agent-config/AGENT_MODES.md · FORBIDDEN_ACTIONS
  *   dev-services  → .cursor/rules/dev-services.mdc · CLAUDE.md §4
  *
  * 设计要点：
- *  1. D10 闸门与 spine 同源 —— Owner 把 spine 里的 D10 改成 UNLOCKED，本脚本自动放行，
- *     不需要改代码、不需要改两处配置。
+ *  1. D10 闸门与平台读同一份状态 —— 两个文件里的 D10 都改成 UNLOCKED，本脚本自动放行，
+ *     不需要改代码。
  *  2. 风险分级 —— D10（高风险）宁可误报不可漏报；dev-services（卫生规则）对只读命令
  *     与写文件命令豁免，避免把"提到某命令的文本"误判成"要执行该命令"。
  *
@@ -47,20 +47,29 @@ function findWorkspace(start) {
 
 const WORKSPACE = findWorkspace(__dirname)
 const SPINE = path.join(WORKSPACE, 'bifrost-platform', 'config', 'ops-context.yaml')
+const D10_FILE = path.join(WORKSPACE, 'bifrost-platform', 'config', 'd10.yaml')
 
-// ─────────────────────────────── spine ───────────────────────────────
+// ─────────────────────────────── D10 状态 ───────────────────────────────
 
-/** 读 spine 的 D10 状态。读不到时按 BLOCKED 处理（fail-closed）。 */
-function d10Status() {
+/** 一个文件里 decisions[id=D10] 的 status；读不到或没有这一条返回 null。 */
+function d10StatusIn(file) {
   try {
-    const yaml = fs.readFileSync(SPINE, 'utf8')
+    const yaml = fs.readFileSync(file, 'utf8')
     const at = yaml.indexOf('- id: D10')
-    if (at === -1) return 'BLOCKED'
+    if (at === -1) return null
     const m = /^\s*status:\s*(\S+)/m.exec(yaml.slice(at, at + 400))
-    return m ? m[1].toUpperCase() : 'BLOCKED'
+    return m ? m[1].toUpperCase() : null
   } catch {
-    return 'BLOCKED'
+    return null
   }
+}
+
+/**
+ * D10 状态：每个文件都写 UNLOCKED 才是 UNLOCKED；有一个读不到、没有这一条或写别的，
+ * 就是 BLOCKED（fail-closed）。平台 opscontext.D10Status 用同一判法（决定 2026-12-01 #826）。
+ */
+function d10Status(files = [SPINE, D10_FILE]) {
+  return files.every(f => d10StatusIn(f) === 'UNLOCKED') ? 'UNLOCKED' : 'BLOCKED'
 }
 
 // ─────────────────────────────── 命令性质判定 ───────────────────────────────
@@ -1378,4 +1387,4 @@ function main() {
 }
 
 if (require.main === module) main()
-module.exports = { nasMountPoints, nasPathRule, nasGuard, readMountTable, evaluate, githubRepoOf, blockLogLine }
+module.exports = { nasMountPoints, nasPathRule, nasGuard, readMountTable, evaluate, githubRepoOf, blockLogLine, d10Status }

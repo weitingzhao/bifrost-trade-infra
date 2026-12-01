@@ -16,6 +16,7 @@ configMapGenerator:
     files:
       - config/topology.yaml
       - config/ops-context.yaml
+      - config/d10.yaml
       - config/agent-tasks.yaml
       - config/sessions-catalog.yaml
       - config/release-rules.yaml

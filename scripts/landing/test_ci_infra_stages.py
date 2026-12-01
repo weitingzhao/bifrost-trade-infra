@@ -257,6 +257,32 @@ def test_parity_static_pass_reject_and_no_host(tmp_path):
     assert subprocess.run(cmd, capture_output=True, check=False).returncode == 1
 
 
+# Origin: 决定 2026-12-01 #826 — section 4 reads D10 from d10.yaml and ops-context.yaml; UNLOCKED
+# only when both say so, so docs saying BLOCKED stay consistent while either file is still BLOCKED.
+def test_governance_d10_needs_both_files_unlocked(tmp_path):
+    (tmp_path / '.claude/skills').mkdir(parents=True)
+    cfg = tmp_path / 'bifrost-platform/config'
+    cfg.mkdir(parents=True)
+    for name in ('CLAUDE.md', 'AGENT_FACTS.md'):
+        (tmp_path / name).write_text('D10 BLOCKED\n')
+    cmd = ['bash', str(ROOT / 'agent-config/scripts/check-governance-consistency.sh'), '--static-tree', str(tmp_path)]
+
+    def status(spine, own):
+        (cfg / 'ops-context.yaml').write_text(f'- id: D10\n  status: {spine}\n')
+        d10 = cfg / 'd10.yaml'
+        if own is None:
+            d10.unlink(missing_ok=True)
+        else:
+            d10.write_text(f'decisions:\n  - id: D10\n    status: {own}\n')
+        out = subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+        return out.split('spine D10 = ')[1].split()[0]
+
+    assert status('UNLOCKED', 'UNLOCKED') == 'UNLOCKED'
+    assert status('UNLOCKED', 'BLOCKED') == 'BLOCKED'
+    assert status('BLOCKED', 'UNLOCKED') == 'BLOCKED'
+    assert status('UNLOCKED', None) == 'BLOCKED'
+
+
 def test_no_base_push_explicit_skip(ci_workspace, capsys):
     args, infra, platform = ci_workspace
     args.base_sha, args.purpose = '', 'push'

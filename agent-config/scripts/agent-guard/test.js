@@ -614,6 +614,35 @@ console.log('\n── 拦截日志的一行 ──')
   ok2 ? pass++ : fail++
   console.log(`  ${ok2 ? '✓' : '✗'} 会话号里的制表符和换行被替换 ${JSON.stringify(odd)}`)
 }
+// Origin: 决定 2026-12-01 #826 — D10 moves to bifrost-platform/config/d10.yaml; while ops-context.yaml
+// still carries it, unlocking needs both files, and a missing file or entry stays BLOCKED.
+console.log('\n── D10 状态两处都读 ──')
+{
+  const { d10Status } = require(GUARD)
+  const nodeFs = require('node:fs'), nodePath = require('node:path')
+  const dir = nodeFs.mkdtempSync(nodePath.join(require('node:os').tmpdir(), 'preflight-d10-'))
+  const put = (name, status) => {
+    const f = nodePath.join(dir, name)
+    nodeFs.writeFileSync(f, status ? `decisions:\n  - id: D10\n    status: ${status}\n    conclusion: test\n` : 'decisions: []\n')
+    return f
+  }
+  const missing = nodePath.join(dir, 'missing.yaml')
+  for (const [spine, own, want] of [
+    ['UNLOCKED', 'UNLOCKED', 'UNLOCKED'],
+    ['unlocked', 'UNLOCKED', 'UNLOCKED'],
+    ['UNLOCKED', 'BLOCKED', 'BLOCKED'],
+    ['BLOCKED', 'UNLOCKED', 'BLOCKED'],
+    ['UNLOCKED', '', 'BLOCKED'],
+    ['UNLOCKED', null, 'BLOCKED'],
+  ]) {
+    const a = put('spine.yaml', spine)
+    const b = own === null ? missing : put('d10.yaml', own)
+    const got = d10Status([a, b])
+    const ok = got === want
+    ok ? pass++ : fail++
+    console.log(`  ${ok ? '✓' : '✗'} spine=${spine} d10=${own === null ? '(无文件)' : own || '(无条目)'} → ${got}${ok ? '' : `   ← 期望 ${want}`}`)
+  }
+}
 // 复核 244 第 9 项：push-main.sh 的 github_repo 读同一份用例（scripts/release/test_push_main.py）
 console.log('\n── GitHub 地址解析（与 push-main.sh 共用 github-repo-cases.json）──')
 for (const [address, want] of require('./github-repo-cases.json')) {

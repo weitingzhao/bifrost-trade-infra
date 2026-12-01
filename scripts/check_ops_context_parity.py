@@ -19,7 +19,7 @@ Also checks running-images.yaml (W-33) the same way: the Releases page reads
 which workloads to version from that file, and a missing ConfigMap entry makes
 Research and plugin versions disappear.
 Also checks the other plain copies (sessions-catalog, release-rules, topology,
-agent-tasks, the PROD patrol skills): the platform file is their one home.
+agent-tasks, d10, the PROD patrol skills): the platform file is their one home.
 `--self-test` checks the decision parser without the repos.
 
 Usage:
@@ -59,6 +59,7 @@ PLAIN_COPIES = (
     ("release-rules.yaml", SHARED / "config" / "release-rules.yaml", True),
     ("topology.yaml", SHARED / "config" / "topology.yaml", True),
     ("agent-tasks.yaml", SHARED / "config" / "agent-tasks.yaml", True),
+    ("d10.yaml", SHARED / "config" / "d10.yaml", True),
 )
 PATROL_COPIES = INFRA / "k8s" / "overlays" / "platform-prod" / "config" / "patrol-skills"
 

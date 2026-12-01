@@ -4,7 +4,7 @@
 # (both overlays include that component); each is its platform file's bytes
 # (LAW-18 一), and check_ops_context_parity.py fails when one is not:
 # ops-context, trust-overrides, running-images, actuation-policy (also the
-# Tekton copy), sessions-catalog, release-rules, topology, agent-tasks, and the
+# Tekton copy), sessions-catalog, release-rules, topology, agent-tasks, d10, and the
 # patrol skills PROD's overlay lists. A refresh here changes PROD on the next
 # Argo sync, as the platform change it mirrors intends.
 # environments, clusters and platform-auth are per environment: each overlay's
@@ -59,7 +59,7 @@ if [[ -f "${PLATFORM_ROOT}/config/actuation-policy.yaml" ]]; then
 fi
 
 # The other shared files, unchanged.
-for f in release-rules.yaml topology.yaml agent-tasks.yaml; do
+for f in release-rules.yaml topology.yaml agent-tasks.yaml d10.yaml; do
   if [[ -f "${PLATFORM_ROOT}/config/${f}" ]]; then
     cp "${PLATFORM_ROOT}/config/${f}" "${DEST_SHARED}/${f}"
   fi
@@ -80,4 +80,4 @@ if ! grep -q 'bifrost-platform-stg' "${DEST_STG}/clusters.yaml"; then
   echo "WARN: add bifrost-platform-stg to clusters.yaml bifrost_namespaces after sync" >&2
 fi
 
-echo "Synced sessions-catalog, ops-context, trust-overrides, running-images, actuation-policy, release-rules, topology and agent-tasks → ${DEST_SHARED}; PROD patrol skills → ${patrol_dest}"
+echo "Synced sessions-catalog, ops-context, trust-overrides, running-images, actuation-policy, release-rules, topology, agent-tasks and d10 → ${DEST_SHARED}; PROD patrol skills → ${patrol_dest}"

@@ -89,11 +89,18 @@ for p in ACTIVE:
                 fails.append(f"{rel(p)}:{n} 引用已退役实体 `{dead}`（{why}）")
 
 # ─────────── 4. D10 与 spine 一致 ───────────
+# 状态在 d10.yaml 和 ops-context.yaml 两处，都 UNLOCKED 才算 UNLOCKED，d10.yaml 读不到按 BLOCKED（决定 2026-12-01 #826）。
+def d10_in(p):
+    if not p.exists(): return None
+    y = p.read_text(); at = y.find('- id: D10')
+    m = re.search(r'^\s*status:\s*(\S+)', y[at:at+400], re.M) if at >= 0 else None
+    return m.group(1).upper() if m else None
 spine = ROOT / 'bifrost-platform/config/ops-context.yaml'
 if spine.exists():
-    y = spine.read_text(); at = y.find('- id: D10')
-    m = re.search(r'^\s*status:\s*(\S+)', y[at:at+400], re.M) if at >= 0 else None
-    status = m.group(1).upper() if m else None
+    spine_status = d10_in(spine)
+    own_status = d10_in(ROOT / 'bifrost-platform/config/d10.yaml')
+    status = None if spine_status is None else (
+        'UNLOCKED' if spine_status == own_status == 'UNLOCKED' else 'BLOCKED')
     if status is None:
         fails.append("spine 中找不到 decisions[id=D10].status")
     else:
