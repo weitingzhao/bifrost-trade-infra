@@ -50,3 +50,9 @@ def test_complete_entries_in_both_languages_pass():
 def test_labels_that_run_on_count():
     text = "### TD-4\n\n- **证据（2026-11-13 复核）**：x\n- **修法方向**：y\n- **防线 / 验收**：z\n"
     assert debt_scan.scan(text) == (1, [])
+
+
+# Audit rerun 2026-12-01: TD-92 and TD-94 carry their fix as 「Original Fix」; it is the fix part.
+def test_original_fix_is_the_fix_part():
+    text = "### TD-5\n\n- **Evidence**: x\n- **Original Fix**: y\n- **Ratchet**: z\n"
+    assert debt_scan.scan(text) == (1, [])

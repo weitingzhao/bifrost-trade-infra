@@ -14,7 +14,7 @@ import pathlib
 import re
 import subprocess
 
-RULE = 1
+RULE = 2
 FILE = "agent-config/TECH_DEBT.md"
 ENTRY = re.compile(r"(?m)^(?=#{2,3} )")
 HEAD = re.compile(r"### (TD-\d+)\b")
@@ -22,7 +22,7 @@ HEAD = re.compile(r"### (TD-\d+)\b")
 # the label may run on (「修法方向」「证据（2026-11-13 复核）」「防线 / 验收」).
 PARTS = {
     "evidence": re.compile(r"(?m)^\s*- \*\*(证据|Evidence)"),
-    "fix": re.compile(r"(?m)^\s*- \*\*(修法|Fix)"),
+    "fix": re.compile(r"(?m)^\s*- \*\*(修法|Fix|Original Fix)"),
     "ratchet": re.compile(r"(?m)^\s*- \*\*(防线|Ratchet)"),
 }
 
