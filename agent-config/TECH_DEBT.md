@@ -340,8 +340,19 @@
 | [TD-590](#td-590) | P3 | market-data | Owner 的 Market data 格写「Missing」时判不了是否已到期：数据里没有「该有的时间」，只能先算 warn | 待主统筹分派 |
 | [TD-593](#td-593) | P3 | platform | 平台的动作表里有 8 个载荷业务动作（IB 网关 4 个、行情插件 2 个、Trade 库克隆 2 个），平台本不该认识这些业务 | 不用批 |
 | [TD-594](#td-594) | P3 | delivery | platform `config/d10.yaml` 的头注释还写着「ops-context 也有 D10、两处取严」，读法已改成只读 d10.yaml；文件在 no_d10_paths 里，等下一次真改 D10 一起改 | 不用批 |
+| [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 
 ## 条目
+
+### TD-596
+
+**P2 · delivery · PROD 平台坏了时，修复的路都要经过 PROD 平台自己（LAW-16 五）**
+
+- **状态**：开（CI 线，2026-12-01）。
+- **证据**：自动发布（含 revert 之后的重发）由 `HEAD_RELEASE=stg` 打开（bifrost-platform `api/internal/headrelease/live.go:38`），这个开关在集群里设在 `bifrost-platform-prod` 的 `platform-workers` 上（`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml -n bifrost-platform-prod get deploy platform-workers`，12-01 读），发的行里有 `bifrost-deliver-platform-prod`（`api/internal/headrelease/deliverables.yaml:43`）。手动发布 `release.sh` 和 `start_pipeline_run` 都打 PROD platform-api（infra `scripts/release/release.sh:160`）。`gitops_rollback_app` 对开着自动同步的 `bifrost-platform-prod` 直接拒绝（`docs/RELEASE.md:173`）。PROD 清单钉的是会移动的 `prod` 标签（`k8s/overlays/platform-prod/kustomization.yaml:68-71`），退回旧镜像要靠流水线重打标签，流水线又要经平台起。
+- **影响**：一次坏发布让 PROD 平台的 api 和 workers 一起起不来时，自动发布、手动发布、回滚三条路都断，只剩 Owner 手上的路，而那条也没写成手续。
+- **修法**：先写一条不经 PROD 平台的退路并在 STG 演练一次：把 `platform-prod` 覆盖层的 `newTag` 改成上一个成功发布的 sha 标签，推 `ready/` 进 infra 的 main，靠 Argo 的自动同步生效（要先核：registry 里留着 sha 标签；合入流水线 `pipeline-land` 在 PROD 平台不可用时照样合入）。之后再判要不要把 PROD 平台的自动发布挪到 STG 平台的 workers 上跑。退路演练过之后，在 `release_context.go` 或退路脚本旁登记 `lands: LAW-16.5 kind: do`。
+- **防线**：演练记录（日期、用时、走的哪条路）进证据账，每季度一次，和 LAW-16 三的恢复演练同一个周期；读数由 CI 线出。
 
 ### TD-595
 
