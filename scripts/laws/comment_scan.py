@@ -43,7 +43,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from residual_scan import OWNER_WORDS, registry_gap  # noqa: E402
+from residual_scan import OWNER_WORDS, RULE_SHA, checkup_fields, exclusion_globs, registry_gap  # noqa: E402
 
 RULE = 3
 REF = "origin/main"  # --ref: a clone at the map's commit passes HEAD
@@ -128,6 +128,15 @@ def written_on(repo, path, line):
     return ""
 
 
+def comment_skip(f):
+    m = re.search(r"(^|/)(migrations|db-steps\.d|node_modules|vendor|dist|build|testdata|fixtures)/", f)
+    if m:
+        return (f"**/{m.group(2)}/**", "applied migrations, database step records, vendored or generated files")
+    if f.startswith("scripts/laws/") and f.endswith("_scan.py"):
+        return (f, "the scanners' own word lists")
+    return None
+
+
 def scan_repo(repo, trees, read=None):
     files = trees[repo.name]
     everywhere = set().union(*trees.values())
@@ -185,10 +194,9 @@ def main(argv=None):
     for r in repos:
         read = []
         hits += scan_repo(r, trees, read)
-        commit = subprocess.run(["git", "-C", str(r), "rev-parse", REF], capture_output=True, text=True).stdout.strip()
-        cover.append({"item": "comments", "rule": RULE, "repo": r.name, "commit": commit, "read": len(read),
-                      "excluded": [{"glob": "files with no comment syntax the scan knows (md, json, images…)", "why": "no comments to read"},
-                                   {"glob": SKIP_PATHS.pattern, "why": "applied migrations, database step records, vendored and generated files, the scanners' own sources"}]})
+        cover.append({"item": "comments", "rule": f"comment_scan@{RULE_SHA}.r{RULE}", "repo": r.name,
+                      **checkup_fields(r, REF, trees[r.name]), "read": len(read),
+                      "excluded": exclusion_globs(trees[r.name], read, comment_skip)})
     by = {}
     for h in hits:
         top = h["path"].split("/", 2)

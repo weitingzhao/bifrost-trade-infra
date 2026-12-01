@@ -92,8 +92,10 @@ def code_map(laws):
     return {law_code(l): str(l["law"]) for l in laws if law_code(l)}
 
 
+RULE_SHA = subprocess.run(["git", "-C", str(pathlib.Path(__file__).resolve().parent), "rev-parse", "--short=8", "HEAD"],
+                          capture_output=True, text=True).stdout.strip() or "local"
 REF = "origin/main"  # --ref: a clone at the map's commit passes HEAD
-SKIP_WHY = {":!**/node_modules/**": "vendored packages", ":!*.lock": "lock files", ":!**/OWNER_LAW.md": "generated from the register", ":!scripts/laws/**": "the scans' own word lists"}
+SKIP_WHY = {":!**/node_modules/**": "vendored packages", ":!**/*.lock": "lock files", ":!**/OWNER_LAW.md": "generated from the register", ":!scripts/laws/**": "the scans' own word lists"}
 SKIP = (":!**/node_modules/**", ":!*.lock", ":!**/OWNER_LAW.md", ":!scripts/laws/**")  # the scan's own examples are not citations
 SHADOW_FILES = ("agent-config/CLAUDE.md", "agent-config/OWNER_EXEC.md", "agent-config/claude/skills", "agent-config/charters",
                 # Round 2 (2026-11-25): the design contracts, the facts and the release doc carry Owner-dated rules too.
@@ -320,18 +322,58 @@ def registry_gap(root=None, tiers=("foundation", "shared")):
     return out
 
 
+def checkup_fields(repo, ref, every):
+    """The fields every checkup record carries besides read and excluded: the full commit,
+    the sha256 of the enumerated file paths (sorted, one per line, each ending in a newline,
+    the universe's algorithm), when, and the session that ran it."""
+    import datetime, hashlib, os
+    commit = subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True, text=True).stdout.strip()
+    listing = "".join(p + "\n" for p in sorted(every))
+    return {"commit": commit, "files_sha256": hashlib.sha256(listing.encode()).hexdigest(),
+            "checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "session": os.environ.get("CLAUDE_SESSION", os.environ.get("BIFROST_SESSION", ""))}
+
+
+def residual_skip(f):
+    if "node_modules" in f.split("/"):
+        return ("**/node_modules/**", "vendored packages")
+    if f.endswith(".lock"):
+        return ("**/*.lock", "lock files")
+    if f.rsplit("/", 1)[-1] == "OWNER_LAW.md":
+        return ("**/OWNER_LAW.md", "generated from the register")
+    if f.startswith("scripts/laws/"):
+        return ("scripts/laws/**", "the scans' own word lists")
+    return None
+
+
+def exclusion_globs(every, read, why_of):
+    """Globs (relative to the repository root, ** for any depth) that cover exactly the files
+    enumerated but not read, so tree minus globs equals what was read: a directory the
+    scan skips, an extension it does not read, or else the path itself. why_of(path) gives
+    (glob, reason) for a skipped path, or None."""
+    read = set(read)
+    out = {}
+    for f in sorted(set(every) - read):
+        g = why_of(f)
+        if not g:
+            ext = f.rsplit(".", 1)[-1] if "." in f.rsplit("/", 1)[-1] else ""
+            g = (f"**/*.{ext}", "a file kind the scan does not read") if ext and not any(
+                r.endswith("." + ext) for r in read) else (f, "not read")
+        out.setdefault(g[0], g[1])
+    return [{"glob": k, "why": v} for k, v in out.items()]
+
+
 def checkup(rule="residual"):
     """Coverage of this scan per repository, for the map's checkup matrix (catalog/checkup):
     the commit read, how many files the patterns ran over, and what was left out and why."""
     out = []
     for r in repos():
-        commit = subprocess.run(["git", "-C", str(r), "rev-parse", REF], capture_output=True, text=True).stdout.strip()
         every = subprocess.run(["git", "-C", str(r), "ls-tree", "-r", "--name-only", REF],
                                capture_output=True, text=True).stdout.splitlines()
         files = [f for f in every if not ("node_modules" in f.split("/") or f.endswith(".lock")
                                           or f.rsplit("/", 1)[-1] == "OWNER_LAW.md" or f.startswith("scripts/laws/"))]
-        out.append({"item": rule, "rule": 1, "repo": r.name, "commit": commit, "read": len(files),
-                    "excluded": [{"glob": k[2:], "why": v} for k, v in SKIP_WHY.items()]})
+        out.append({"item": rule, "rule": f"residual_scan@{RULE_SHA}", "repo": r.name, **checkup_fields(r, REF, every),
+                    "read": len(files), "excluded": exclusion_globs(every, files, residual_skip)})
     return out
 
 
