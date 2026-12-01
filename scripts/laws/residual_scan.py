@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# lands: LAW-1.4 kind: measure
+# lands: LAW-1.1 kind: measure
 """Residual scan of the laws (legislation, 2026-11-24).
 
 LAW-1: deleting or merging a law is not done until nothing in the

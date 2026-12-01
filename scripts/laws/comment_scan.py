@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# lands: LAW-19.4 kind: measure
 """Comment scan (LAW-19 四 1, s1): what code comments say that LAW-19 二
 keeps out of them, counted per repository and per top directory.
 

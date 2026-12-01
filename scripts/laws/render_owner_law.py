@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# lands: LAW-1.1 kind: do
 """Render agent-config/OWNER_LAW.md's register table from the platform's
 register of laws (legislation, 2026-11-24).
 
