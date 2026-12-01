@@ -1,10 +1,13 @@
 // not-a-wall: 只读本轮最后一条回复，命中时让会话续一轮补一句，不拦任何工具
 // lands: LAW-2.3 kind: prompt
 // lands: LAW-7.6 kind: prompt
+// lands: LAW-5.2 kind: prompt
 /**
  * Read the last assistant reply of this turn and say what it owes:
  *   LAW-2.3: a "can't do" reason that names the rule or the block instead of the harm it protects against;
- *   LAW-7.6: a reply to the Owner that is mostly English, or that gives a clock time in UTC.
+ *   LAW-7.6: a reply to the Owner that is mostly English, or that gives a clock time in UTC;
+ *   LAW-5.2: a reply that stops to wait ("等…", "进了 main 后…") while this turn started no background
+ *            task, so nothing will wake the session: name the next piece of work that waits on nobody.
  * Returns the reminder text or null. Code blocks, inline code, URLs and paths are not read.
  * on-session-stop.js turns a non-null result into one continuation (decision: block); the
  * continuation itself runs with stop_hook_active and is never checked again, so it costs one turn at most.
@@ -16,6 +19,36 @@ const fs = require('node:fs')
 const INVERTED = /规则不让|规矩不让|被拦了|被拦下|被拦住|拦下了我|不允许所以|because (the )?(rule|guard|hook|preflight) (blocks?|forbids?|does not allow)/i
 const PROTECTS = /保护/
 const UTC_TIME = /\b\d{1,2}:\d{2}(:\d{2})?\s*(Z|UTC)\b/
+const WAITING = /(?<![平相对同均高初])等 ?(待|着|它|他|你|一|这|那|Owner|平台|立法|审计|主统筹|卡|批|回|进|发|下一|结果|合入|CI)|进了 ?main ?(后|以后|之后|再)|批了(以后|之后|再)|waiting (on|for)/i
+
+// The entries of this turn, newest first, back to the person's last message.
+function turnEntries(transcriptPath) {
+  if (!transcriptPath) return []
+  let lines
+  try {
+    lines = fs.readFileSync(transcriptPath, 'utf8').trimEnd().split('\n')
+  } catch {
+    return []
+  }
+  const out = []
+  for (let i = lines.length - 1; i >= 0 && i >= lines.length - 400; i--) {
+    let e
+    try {
+      e = JSON.parse(lines[i])
+    } catch {
+      continue
+    }
+    const content = e.message && e.message.content
+    if (e.type === 'user' && !(Array.isArray(content) && content.some((c) => c.type === 'tool_result'))) break
+    out.push(e)
+  }
+  return out
+}
+
+function startedBackground(entries) {
+  return entries.some((e) => e.type === 'assistant' && Array.isArray(e.message && e.message.content) &&
+    e.message.content.some((c) => c.type === 'tool_use' && c.input && c.input.run_in_background === true))
+}
 
 function lastReply(transcriptPath) {
   if (!transcriptPath) return ''
@@ -48,9 +81,12 @@ function prose(text) {
     .replace(/[\w.~-]*\/[\w./~-]+/g, ' ')
 }
 
-function check(text) {
+function check(text, opts = {}) {
   const p = prose(text || '')
   const owed = []
+  if (WAITING.test(p) && !opts.backgroundStarted) {
+    owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你。')
+  }
   if (INVERTED.test(p) && !PROTECTS.test(p)) {
     owed.push('LAW-2.3：说「不能做」时不写「规则不让」「被拦了」；写三句：这条规则保护什么、这次的事会不会造成那种坏事、所以做或不做。')
   }
@@ -67,7 +103,8 @@ function check(text) {
 }
 
 function replyCheck(payload) {
-  return check(lastReply(payload && payload.transcript_path))
+  const t = payload && payload.transcript_path
+  return check(lastReply(t), { backgroundStarted: startedBackground(turnEntries(t)) })
 }
 
-module.exports = { replyCheck, check, lastReply }
+module.exports = { replyCheck, check, lastReply, turnEntries, startedBackground }

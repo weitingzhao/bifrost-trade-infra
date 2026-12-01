@@ -6,7 +6,7 @@ const assert = require('node:assert')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { check, lastReply } = require('./law-reply-check.js')
+const { check, lastReply, turnEntries, startedBackground } = require('./law-reply-check.js')
 
 test('inverted "can not do" gets LAW-2.3', () => {
   assert.match(check('这个推送被拦了，所以没做。'), /LAW-2\.3/)
@@ -31,4 +31,21 @@ test('lastReply reads the latest assistant text of this turn only', () => {
   fs.appendFileSync(f, '\n' + a('新回复'))
   assert.strictEqual(lastReply(f), '新回复')
   assert.strictEqual(lastReply('/nonexistent'), '')
+})
+
+// 2026-12-01 legislation ask m_01M8S2X0: a session stopped 8 hours "waiting on a card" with three independent tasks queued.
+test('waiting with nothing in the background gets LAW-5.2', () => {
+  assert.match(check('推到 ready/ 了，等它进 main。'), /LAW-5\.2/)
+})
+test('waiting with a background task started this turn is quiet', () => { // control for the test above
+  assert.strictEqual(check('推到 ready/ 了，等它进 main。', { backgroundStarted: true }), null)
+})
+test('startedBackground reads this turn only', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lrc-')), 't.jsonl')
+  const bg = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', input: { run_in_background: true } }] } })
+  const user = JSON.stringify({ type: 'user', message: { content: '新问题' } })
+  fs.writeFileSync(f, [bg, user].join('\n'))
+  assert.strictEqual(startedBackground(turnEntries(f)), false)
+  fs.appendFileSync(f, '\n' + bg)
+  assert.strictEqual(startedBackground(turnEntries(f)), true)
 })
