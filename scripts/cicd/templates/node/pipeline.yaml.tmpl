@@ -1,0 +1,194 @@
+# CI of {{repo}}, rendered from scripts/cicd/templates/node by scripts/cicd/new_repo_ci.py
+# (R0C): change the template and render again rather than editing this file. Every branch push:
+# npm ci, the tests and the type check, as the repository's package.json declares them. A push to
+# main also builds the image with Kaniko and pushes it tagged with the commit (never a moving tag).
+#
+# The run is ci-{{short}}-<id>: a ci-* run of the exact commit, as push-main.sh and the landing
+# pipeline read CI. The EventListener's {{short}}-ci trigger (trigger-trade-ci.yaml) starts it.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: bifrost-ci-{{short}}
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: ci
+    bifrost.io/repo: {{repo}}
+spec:
+  description: >-
+    Clone {{repo}} at the pushed commit, run npm test and npm run typecheck; on main, build
+    and push registry.cicd.svc.cluster.local:5000/{{repo}}:<commit>.
+  params:
+    - name: revision
+      type: string
+      description: The pushed commit (40 hex).
+    - name: ref
+      type: string
+      default: ""
+      description: The pushed ref; refs/heads/main also builds the image.
+    - name: giteaBase
+      type: string
+      default: http://gitea.cicd.svc.cluster.local:3000/bifrost
+  workspaces:
+    - name: source
+  results:
+    # What the run tested, for the evidence ledger: the platform reads source-commit and
+    # source-tree as the run's own repository (runfacts) and writes a row of
+    # bifrost-ci-{{short}} for that tree.
+    - name: source-commit
+      value: $(tasks.clone.results.commit)
+    - name: source-tree
+      value: $(tasks.clone.results.tree)
+    - name: image
+      description: The image pushed for the commit, or "" when the ref is not main.
+      value: $(tasks.image.results.image)
+  tasks:
+    # Every task after the freeze check, as in every pipeline (scripts/release/freeze_chain.py).
+    - name: freeze-check
+      taskRef:
+        name: bifrost-release-freeze-check
+    - name: clone
+      runAfter: [freeze-check]
+      taskRef:
+        kind: Task
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/{{repo}}.git
+        - name: revision
+          value: $(params.revision)
+        - name: subdir
+          value: {{short}}
+      workspaces:
+        - name: output
+          workspace: source
+    - name: test
+      runAfter: [clone]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        results:
+          - name: version
+            description: package.json's version, for the image's {{SHORT}}_VERSION.
+        steps:
+          - name: test
+            # node:22-alpine by digest (Node >= 22.18 runs TypeScript by stripping its types).
+            image: docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+            workingDir: $(workspaces.source.path)/{{short}}
+            env:
+              - name: HOME
+                value: /tmp
+              - name: npm_config_cache
+                value: /tmp/npm
+            script: |
+              #!/bin/sh
+              set -eu
+              node --version
+              npm ci --no-audit --no-fund
+              npm test
+              npm run typecheck
+              node -p "require('./package.json').version" | tr -d '\n' > "$(results.version.path)"
+    - name: image
+      runAfter: [test]
+      when:
+        - input: $(params.ref)
+          operator: in
+          values: ["refs/heads/main"]
+      params:
+        - name: revision
+          value: $(tasks.clone.results.commit)
+        - name: version
+          value: $(tasks.test.results.version)
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        params:
+          - name: revision
+            type: string
+          - name: version
+            type: string
+        workspaces:
+          - name: source
+        results:
+          - name: image
+        steps:
+          - name: build-and-push
+            image: gcr.io/kaniko-project/executor:v1.23.2
+            args:
+              - --dockerfile=Dockerfile
+              - --context=$(workspaces.source.path)/{{short}}
+              - --destination=registry.cicd.svc.cluster.local:5000/{{repo}}:$(params.revision)
+              - --build-arg={{SHORT}}_COMMIT=$(params.revision)
+              - --build-arg={{SHORT}}_VERSION=$(params.version)
+              - --custom-platform=linux/amd64
+              - --insecure
+              - --skip-tls-verify
+              - --insecure-registry=registry.cicd.svc.cluster.local:5000
+              - --image-name-tag-with-digest-file=$(results.image.path)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: bifrost-ci-{{short}}-template
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: ci-trigger
+spec:
+  params:
+    - name: revision
+    - name: ref
+      default: ""
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: ci-{{short}}-
+        namespace: cicd
+        labels:
+          tekton.dev/pipeline: bifrost-ci-{{short}}
+          bifrost.io/trigger: gitea-webhook
+          bifrost.io/repo: {{repo}}
+      spec:
+        pipelineRef:
+          name: bifrost-ci-{{short}}
+        params:
+          - name: revision
+            value: $(tt.params.revision)
+          - name: ref
+            value: $(tt.params.ref)
+        taskRunTemplate:
+          podTemplate:
+            # As the other CI templates: never the etcd node, amd64, outside batch=deny when possible.
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/etcd
+                          operator: NotIn
+                          values: ["true"]
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - key: bifrost.io/batch
+                          operator: NotIn
+                          values: [deny]
+            nodeSelector:
+              kubernetes.io/arch: amd64
+            tolerations:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+                effect: NoSchedule
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                storageClassName: local-path
+                resources:
+                  requests:
+                    storage: {{storage}}

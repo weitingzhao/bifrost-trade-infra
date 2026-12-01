@@ -1,0 +1,16 @@
+    # L2: {{repo}} (pipeline-ci-{{short}}.yaml): tests on every branch push, the image on main.
+    - name: {{short}}-ci
+      interceptors:
+        - ref:
+            name: "cel"
+          params:
+            - name: filter
+              value: >-
+                body.ref.startsWith('refs/heads/') &&
+                body.after.matches('^[0-9a-f]{40}$') &&
+                body.after != '0000000000000000000000000000000000000000' &&
+                body.repository.name == '{{repo}}'
+      bindings:
+        - ref: bifrost-gitea-push
+      template:
+        ref: bifrost-ci-{{short}}-template
