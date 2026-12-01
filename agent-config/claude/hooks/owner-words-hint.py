@@ -11,11 +11,21 @@ PostToolUse on Edit, Write and MultiEdit: if the text just written matches the s
 the legislation patrol uses (scripts/laws/residual_scan.py OWNER_WORDS), add one line of
 context naming the matching lines. It only informs: no decision is returned, nothing is
 refused. Notes and memory outside the repositories are not checked.
+It also adds the path prompts of law_prompts.py (referee files, dependency manifests, new tests
+without an origin, the auto mode payload), each once per session.
 Fail-soft: any error prints nothing and exits 0.
 """
 import json
+import os
 import re
 import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import law_prompts  # noqa: E402
+except Exception:  # a missing prompt table must not break the hook
+    law_prompts = None
 
 # Same pattern as scripts/laws/residual_scan.py OWNER_WORDS; keep the two in step.
 OWNER_WORDS = re.compile(
@@ -41,10 +51,32 @@ def hint(payload):
     path = str(inp.get('file_path', ''))
     if not path or any(p in path for p in SKIP_PARTS):
         return None
-    hits = [ln.strip()[:120] for ln in written_text(tool, inp).splitlines() if OWNER_WORDS.search(ln)]
-    if not hits:
-        return None
-    return HINT + '\n' + '\n'.join('  ' + h for h in hits[:5])
+    text = written_text(tool, inp)
+    parts = []
+    hits = [ln.strip()[:120] for ln in text.splitlines() if OWNER_WORDS.search(ln)]
+    if hits:
+        parts.append(HINT + '\n' + '\n'.join('  ' + h for h in hits[:5]))
+    if law_prompts:
+        parts += unseen(payload.get('session_id', ''), law_prompts.path_hints(path, text))
+    return '\n'.join(parts) or None
+
+
+def unseen(session_id, hints):
+    """Drop prompts this session has already been shown; remember the rest."""
+    if not hints:
+        return []
+    state = os.path.join(tempfile.gettempdir(), f"bifrost-law-hints-{re.sub(r'[^A-Za-z0-9_-]', '', session_id) or 'none'}.json")
+    try:
+        seen = set(json.load(open(state)))
+    except Exception:
+        seen = set()
+    fresh = [(k, t) for k, t in hints if k not in seen]
+    try:
+        with open(state, 'w') as f:
+            json.dump(sorted(seen | {k for k, _ in fresh}), f)
+    except Exception:
+        pass
+    return [t for _, t in fresh]
 
 
 def main():

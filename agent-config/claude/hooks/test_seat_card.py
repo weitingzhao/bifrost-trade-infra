@@ -26,6 +26,7 @@ class SeatCard(unittest.TestCase):
         (ac / 'charters/cards').mkdir(parents=True)
         (ac / 'scripts').mkdir()
         shutil.copy(HERE / 'seat-card.py', ac / 'claude/hooks/seat-card.py')
+        shutil.copy(HERE / 'law_prompts.py', ac / 'claude/hooks/law_prompts.py')
         shutil.copy(HERE.parents[1] / 'scripts/render-card.py', ac / 'scripts/render-card.py')
         (ac / 'charters/seats.yaml').write_text(textwrap.dedent(f'''\
             seats:
@@ -69,8 +70,19 @@ class SeatCard(unittest.TestCase):
         out = self.run_hook(json.dumps({'hook_event_name': 'SessionStart'}), sid=None)
         self.assertIn('AGENTS.md', out)
 
-    def test_unknown_session_asking_gets_nothing(self):
-        self.assertIsNone(self.run_hook(json.dumps({'hook_event_name': 'PreToolUse'}), sid='local_other'))
+    def test_unknown_session_asking_gets_the_ask_clause(self):
+        # 2026-12-01 LAW-5.3 / LAW-2.1 prompt: a temporary seat asking a person still gets the four items.
+        out = self.run_hook(json.dumps({'hook_event_name': 'PreToolUse'}), sid='local_other')
+        self.assertIn('LAW-5.3', out)
+        self.assertNotIn('【t1】', out)
+
+    def test_session_start_carries_the_cross_line_lines(self):
+        # 2026-12-01 cross-line clauses loaded at start (dispatch round 7); a missing table must not break the card.
+        self.assertIn('LAW-7.1/7.2', self.run_hook(json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup'})))
+        (self.hook.parent / 'law_prompts.py').unlink()
+        out = self.run_hook(json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup'}))
+        self.assertIn('【t1】', out)
+        self.assertNotIn('LAW-7.1/7.2', out)
 
     def test_garbage_input_never_breaks_the_session(self):
         # Positive control for the fail-soft path: same hook, unparseable stdin.

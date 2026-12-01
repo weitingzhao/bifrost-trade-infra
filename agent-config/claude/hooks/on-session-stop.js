@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// not-a-wall: Stop 时上报标题和原话，不拦
+// not-a-wall: Stop 时上报标题和原话；回复欠 LAW-2.3 / LAW-7.6 时续一轮补一句（law-reply-check.js），不拦工具
 /**
  * Claude Code `Stop` hook — 上报本会话的标题给 Commit Lineage（TD-197，见 report-thread-title.js）。
  *
@@ -11,6 +11,7 @@
 const fs = require('node:fs')
 const { reportThreadTitle } = require('./report-thread-title.js')
 const { reportOwnerSaid } = require('./report-owner-said.js')
+const { replyCheck } = require('./law-reply-check.js')
 
 async function main() {
   let payload = {}
@@ -34,6 +35,13 @@ async function main() {
     await reportOwnerSaid(payload)
   } catch {
     // never block a session
+  }
+  // 回复欠的款（law-reply-check.js）：命中就续一轮补一句；续的那一轮带 stop_hook_active，上面已跳过。
+  try {
+    const reason = replyCheck(payload)
+    if (reason) process.stdout.write(JSON.stringify({ decision: 'block', reason }))
+  } catch {
+    // never block a session on an error
   }
 }
 

@@ -1,3 +1,4 @@
 #!/bin/sh
-# not-a-wall: 只补血缘尾注（lineage.sh），从不拒绝提交
-exec "$(dirname "$0")/lineage.sh" commit-msg "$@"
+# not-a-wall: 补血缘尾注（lineage.sh），再提示欠哪几个标签（label-hint.py），从不拒绝提交
+"$(dirname "$0")/lineage.sh" commit-msg "$@" || exit $?
+python3 "$(dirname "$0")/label-hint.py" "$@" || true

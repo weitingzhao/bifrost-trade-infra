@@ -23,6 +23,12 @@ import pathlib
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import law_prompts  # noqa: E402
+except Exception:  # a missing prompt table must not break the hook
+    law_prompts = None
+
 AGENT_CONFIG = pathlib.Path(__file__).resolve().parents[2]
 SEATS = AGENT_CONFIG / 'charters' / 'seats.yaml'
 CARDS = AGENT_CONFIG / 'charters' / 'cards'
@@ -35,7 +41,8 @@ WAY_IN = (
     '你若是被某个主人席位请来的临时席位：照它给的任务书做，交回给它；边界以 CLAUDE.md §3、§5 为准。'
 )
 ASK_HEAD = '你正要停下来找人。先对一下自己的身份卡（LAW-5：权限内的事自己定，不问别人）：'
-ASK_TAIL = '要问的是权限外的事，先过 .claude/skills/owner-decision-check/。'
+ASK_LAW = law_prompts.ASK if law_prompts else ''
+ASK_TAIL = (ASK_LAW + '\n' if ASK_LAW else '') + '要问的是权限外的事，先过 .claude/skills/owner-decision-check/。'
 
 
 def seat_for(session_id):
@@ -66,9 +73,9 @@ def context_for(payload, session_id):
     seat = seat_for(session_id)
     if event == 'SessionStart':
         card = full_card(seat) if seat else None
-        return card or WAY_IN.format(sid=session_id or '无')
+        return (card or WAY_IN.format(sid=session_id or '无')) + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
     if event == 'PreToolUse':
-        return ask_reminder(seat) if seat else None
+        return ask_reminder(seat) if seat else (ASK_LAW or None)
     return None
 
 

@@ -39,5 +39,44 @@ class Hint(unittest.TestCase):
             self.assertIsNone(h.hint({'tool_name': 'Write', 'tool_input': {'file_path': p, 'content': DATED}}))
 
 
+class PathPrompts(unittest.TestCase):
+    """2026-12-01 cross-line prompts (dispatch round 7): referee files, manifests, new tests, auto mode payload."""
+
+    def run_hint(self, path, text):
+        import uuid
+        return h.hint({'tool_name': 'Write', 'session_id': 't' + uuid.uuid4().hex,
+                       'tool_input': {'file_path': path, 'content': text}})
+
+    def test_referee_file_gets_three_questions(self):
+        out = self.run_hint('/w/bifrost-trade-infra/agent-config/scripts/agent-guard/preflight.js', 'x')
+        self.assertIn('LAW-17.5', out)
+
+    def test_manifest_gets_open_source_candidates(self):
+        self.assertIn('LAW-2.5', self.run_hint('/w/bifrost-platform/api/go.mod', 'require x v1'))
+
+    def test_new_test_without_origin_gets_origin_prompt(self):
+        self.assertIn('LAW-9.5', self.run_hint('/w/r/test_a.py', 'def test_x():\n    pass'))
+
+    def test_new_test_with_origin_is_quiet(self):  # control for test_new_test_without_origin_gets_origin_prompt
+        self.assertIsNone(self.run_hint('/w/r/test_a.py', '# 事故 2026-11-22\ndef test_x():\n    pass'))
+
+    def test_automode_payload_gets_core16(self):
+        self.assertIn('CORE-1.6', self.run_hint('/w/bifrost-trade-infra/agent-config/claude/auto-mode/user.autoMode.json', '{}'))
+
+    def test_same_prompt_once_per_session(self):
+        p = '/w/bifrost-platform/api/go.mod'
+        payload = {'tool_name': 'Write', 'session_id': 'tonce', 'tool_input': {'file_path': p, 'content': 'x'}}
+        import os, tempfile
+        try:
+            os.remove(os.path.join(tempfile.gettempdir(), 'bifrost-law-hints-tonce.json'))
+        except FileNotFoundError:
+            pass
+        self.assertIsNotNone(h.hint(payload))
+        self.assertIsNone(h.hint(payload))
+
+    def test_ordinary_file_is_quiet(self):
+        self.assertIsNone(self.run_hint('/w/bifrost-platform/api/internal/x/x.go', 'package x'))
+
+
 if __name__ == '__main__':
     unittest.main()
