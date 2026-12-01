@@ -133,7 +133,7 @@
       {
         "repo": "bifrost-platform",
         "paths": [
-          "config/ops-context.yaml"
+          "config/d10.yaml"
         ]
       }
     ],
