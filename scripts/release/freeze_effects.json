@@ -25,7 +25,7 @@
     {
       "pipeline": "bifrost-land",
       "task": "refusal",
-      "taskspec_sha256": "8696abe558b5d90f3d6124a9f28eaa8d1fb92d3ab113d08465c4374b6ea293fd"
+      "taskspec_sha256": "2c7a91fa3354c6d4dc8d02341b787351c658ef20dd0181d2a570d45eb4a2697f"
     },
     {
       "pipeline": "bifrost-build-frontend-stg",

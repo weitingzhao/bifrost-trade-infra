@@ -15,7 +15,11 @@ import yaml
 LANDING = pathlib.Path(__file__).resolve().parent
 INFRA = LANDING.parents[1]
 DOC = yaml.safe_load((LANDING / "admission.yaml").read_text())
-SCRIPT = (INFRA / DOC["checked_by"]).read_text()
+WHOLE = (INFRA / DOC["checked_by"]).read_text()
+# The script's REFUSAL_IDS table quotes every match; the sentences the script says are
+# looked for in the rest, or the table alone would make every entry "said".
+TABLE = re.search(r"# refusal ids: begin\..*?# refusal ids: end\.", WHOLE, re.S).group(0)
+SCRIPT = WHOLE.replace(TABLE, "")
 
 
 class AdmissionIsTheLandScript(unittest.TestCase):
@@ -30,6 +34,18 @@ class AdmissionIsTheLandScript(unittest.TestCase):
         for r in DOC["refusals"]:
             self.assertIn(r["match"], SCRIPT, r["match"])
             self.assertIn(r["kind"], ("you", "system", "wall"), r["match"])
+
+    # 2026-12-01, metrics line (wall_blocks): refusals were counted by kind from a second copy
+    # of these prefixes. The land run now writes the matched entry's id (refusal-id); the
+    # script's table and the entries are one table, and every entry has its own id.
+    def test_the_script_names_each_refusal_by_the_id_given_here(self):
+        table = dict(re.findall(r"\(('refused: [^']+'), '([a-z0-9-]+)'\)", TABLE))
+        table = {k.strip("'"): v for k, v in table.items()}
+        mine = {r["match"]: r["id"] for r in DOC["refusals"]}
+        self.assertEqual(table, mine)
+        ids = [r["id"] for r in DOC["refusals"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", i) for i in ids), ids)
 
     def test_every_quoted_sentence_of_bring_is_in_its_checking_file(self):
         for b in DOC["bring"]:

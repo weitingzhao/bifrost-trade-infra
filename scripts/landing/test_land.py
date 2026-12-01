@@ -210,7 +210,8 @@ def test_freeze_check_then_land():
     assert [t["name"] for t in fin] == ["refusal"]
     assert fin[0]["when"] == [{"input": "$(tasks.land.status)", "operator": "in", "values": ["Failed"]}]
     assert fin[0]["params"] == [{"name": "refusal", "value": "$(tasks.land.results.refusal)"},
-                                {"name": "change-ids", "value": "$(tasks.land.results.change-ids)"}]
+                                {"name": "change-ids", "value": "$(tasks.land.results.change-ids)"},
+                                {"name": "refusal-id", "value": "$(tasks.land.results.refusal-id)"}]
     assert "gitea" not in json.dumps(fin).lower() and "volumes" not in fin[0]["taskSpec"]
     assert all("when" not in t and "onError" not in t and "retries" not in t for t in tasks)
 
@@ -231,15 +232,18 @@ def test_land_is_inline_takes_the_pushed_commit_and_talks_to_gitea_only():
         # 2026-11-21: a refused run's refusal reaches the run's results through the finally task.
         "refusal": "$(finally.refusal.results.refusal)",
         # 2026-11-24: and the pushed commit's Change-Id, so the delivery lanes can place it.
-        "refused-change-ids": "$(finally.refusal.results.change-ids)"}
+        "refused-change-ids": "$(finally.refusal.results.change-ids)",
+        # 2026-12-01: and the id of the admission.yaml refusal it matched, see
+        # test_a_refusal_is_named_by_its_admission_id.
+        "refusal-id": "$(finally.refusal.results.refusal-id)"}
     # refusal (2026-11-17): the sentence a refused run ends with is a result of the task, so that
     # what wakes the pusher can say why; it is not a result of the pipeline, which a failed run does not give.
     # tripwire: 2026-11-17, see test_a_change_to_the_head_release_loop_lands_and_is_reported.
     # rerun: 2026-11-24, see test_a_rebase_onto_main_that_touched_other_directories_lands_on_the_pushed_commits_ci.
     # trailers: 2026-11-25, see test_a_commit_without_a_change_id_gets_one_and_lands_on_the_pushed_commits_ci.
-    assert [r["name"] for r in land_task()["taskSpec"]["results"]] == ["outcome", "commit", "change-ids", "refusal", "tripwire",
-                                                                       "rerun", "trailers"]
-    assert "('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids)" in script()
+    assert [r["name"] for r in land_task()["taskSpec"]["results"]] == ["outcome", "commit", "change-ids", "refusal",
+                                                                       "refusal-id", "tripwire", "rerun", "trailers"]
+    assert "('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),\n" in script()
 
 
 # --- which CI runs count -------------------------------------------------------------
@@ -1228,6 +1232,19 @@ def test_a_change_that_landed_long_ago_is_found_further_back():
     assert gone == ["ready/old"]
     pages = [int(u.split("page=")[1].split("&")[0]) for m, u in calls if "/commits?sha=main" in u]
     assert max(pages) == 12 and len(pages) == len(set(pages))
+
+# 2026-12-01, metrics line (wall_blocks): a refusal reached the ledger only as its sentence.
+# The land run names the admission.yaml entry it matched: the longest match wins (a closed
+# pull request is not "could not"), %s and %d stand for anything, and a sentence no entry
+# has is unknown (control).
+def test_a_refusal_is_named_by_its_admission_id():
+    name = module()["refusal_id"]
+    assert name("refused: CI of %s failed (test-api); fix it and push ready/ again" % ("a" * 40)) == "ci-red"
+    assert name("refused: commit 0123456789ab has no Change-Id trailer (scripts/git-hooks adds it") == "no-change-id"
+    assert name("refused: a pull request for this branch exists but could not be read") == "pull-request-unreadable"
+    assert name("refused: could not read main (500)") == "gitea-read-failed"
+    assert name("refused: pull request #12 was closed while this run worked on it") == "pull-request-closed"
+    assert name("refused: something new") == "unknown" and name("") == "unknown"
 
 
 # Same origin: the queue is the unfinished landings of the same repository, oldest

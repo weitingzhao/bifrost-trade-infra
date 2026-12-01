@@ -63,6 +63,9 @@ spec:
     - name: refused-change-ids
       description: The pushed commit's Change-Id when the run did not land (copied like refusal); absent when it landed.
       value: $(finally.refusal.results.change-ids)
+    - name: refusal-id
+      description: The id of the scripts/landing/admission.yaml refusal the refusal matched (unknown when none did; copied like refusal); absent when it landed.
+      value: $(finally.refusal.results.refusal-id)
   tasks:
     - name: freeze-check
       taskRef:
@@ -94,6 +97,8 @@ spec:
           # reading that had not moved; the sentence was only in the pod's log,
           # which the bus that wakes the pusher does not read.
           - name: refusal
+          # The id of the admission.yaml refusal it matched (REFUSAL_IDS), for counting by kind.
+          - name: refusal-id
           # The watched paths a landed change touched, comma-separated; empty when none.
           # 2026-11-17: the head-release loop starts its delivery runs in the service
           # layer, which the signed release policy does not judge, so two lines of
@@ -225,6 +230,45 @@ spec:
               RUNS = 'https://kubernetes.default.svc/apis/tekton.dev/v1/namespaces/cicd/pipelineruns'
               SA = '/var/run/secrets/kubernetes.io/serviceaccount/'
               RESULTS = '/tekton/results/'
+
+              # refusal ids: begin. The same table as scripts/landing/admission.yaml's refusals
+              # ({match: id}); test_admission.py holds the two equal.
+              REFUSAL_IDS = (
+                  ('refused: not a ready/ branch with a full commit id', 'not-ready-branch'),
+                  ('refused: this repository is not in LANDING_REPOS', 'repo-not-landing'),
+                  ('refused: commit %s has no Change-Id trailer', 'no-change-id'),
+                  ('refused: commit %s has its Change-Id outside the last paragraph', 'change-id-not-last'),
+                  ('refused: no CI run of', 'ci-not-green'),
+                  ('refused: CI of', 'ci-red'),
+                  ('refused: CI did not judge', 'ci-not-on-main'),
+                  ('refused: CI for', 'ci-timeout'),
+                  ('refused: main kept moving', 'main-kept-moving'),
+                  ('refused: older landings took', 'queue-too-long'),
+                  ('refused: the branch is behind main and Gitea could not rebase it', 'rebase-conflict'),
+                  ('refused: the branch moved after this run started', 'branch-moved'),
+                  ('refused: the branch moved while this run read it', 'branch-moved-while-read'),
+                  ('refused: after its rebase the branch does not hold the same changes', 'rebase-changed-content'),
+                  ('refused: pull request #', 'pull-request-closed'),
+                  ('refused: more than 500 commits in one pull request', 'too-many-commits'),
+                  ('refused: %s is a trade-execution guard path', 'd10-guard-path'),
+                  ('refused: Secret cicd/gitea-merger is not installed', 'merger-secret-missing'),
+                  ('refused: a pull request for this branch exists but could not be read', 'pull-request-unreadable'),
+                  ('refused: could not', 'gitea-read-failed'),
+                  ('refused: Gitea', 'gitea-merge-error'),
+                  ('refused: merge failed', 'merge-failed'),
+                  ('refused: the run list is paged', 'run-list-paged'),
+              )
+              # refusal ids: end.
+
+              def refusal_id(problem):
+                  """The id of the longest REFUSAL_IDS match a refusal starts with (%s and %d stand for
+                  anything), or 'unknown'."""
+                  best = ('', 'unknown')
+                  for match, name in REFUSAL_IDS:
+                      pattern = '.*?'.join(re.escape(part) for part in re.split(r'%[sd]', match))
+                      if re.match(pattern, problem or '') and len(match) > len(best[0]):
+                          best = (match, name)
+                  return best[1]
 
               def row(table, repo):
                   """The repository's row, or None: only a listed repository lands."""
@@ -1058,7 +1102,8 @@ spec:
                                    tidy=lambda api: close_abandoned(secret, api, os.environ['REPO']))
                   if problem:
                       ids = pushed_change_ids(secret, os.environ['REPO'], os.environ['COMMIT'])
-                      for name, value in (('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids)):
+                      for name, value in (('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),
+                                          ('refusal-id', refusal_id(problem))):
                           with open(RESULTS + name, 'w') as handle:
                               handle.write(value)
                       sys.exit(problem)
@@ -1078,13 +1123,17 @@ spec:
           value: $(tasks.land.results.refusal)
         - name: change-ids
           value: $(tasks.land.results.change-ids)
+        - name: refusal-id
+          value: $(tasks.land.results.refusal-id)
       taskSpec:
         params:
           - name: refusal
           - name: change-ids
+          - name: refusal-id
         results:
           - name: refusal
           - name: change-ids
+          - name: refusal-id
         steps:
           - name: copy
             image: alpine:3.20
@@ -1093,7 +1142,10 @@ spec:
                 value: $(params.refusal)
               - name: CHANGE_IDS
                 value: $(params.change-ids)
+              - name: REFUSAL_ID
+                value: $(params.refusal-id)
             script: |
               #!/bin/sh
               printf '%s' "${REFUSAL}" | head -c 2000 > "$(results.refusal.path)"
               printf '%s' "${CHANGE_IDS}" | head -c 2000 > "$(results.change-ids.path)"
+              printf '%s' "${REFUSAL_ID}" | head -c 100 > "$(results.refusal-id.path)"
