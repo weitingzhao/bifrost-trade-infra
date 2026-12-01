@@ -4,6 +4,8 @@
 # Series: 9 per-namespace rules x 18 namespaces + ~42 per-node pairs + 12 node series, plus 6 SSD rules x ~6 hosts and ~3 CI rules x ~40 classes: roughly 400 series (~2.7MB).
 # Disk "ask" has no source (pods do not declare it); see compute notes, not faked here.
 # Apply: plan_manifest + apply_manifest (monitoring is level C). Rollback: delete this PrometheusRule.
+# lands: LAW-12.2 kind: measure
+# lands: LAW-12.3 kind: measure
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

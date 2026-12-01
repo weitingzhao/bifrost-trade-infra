@@ -40,6 +40,7 @@
 # CronJob goes by apply and a record). Its ServiceAccount, Role and RoleBinding stay in
 # pipelinerun-ttl.yaml, which the applier may not write; install-stack-tekton.sh and
 # install-cicd-stack.sh apply both.
+# lands: LAW-12.1 kind: do
 apiVersion: batch/v1
 kind: CronJob
 metadata:

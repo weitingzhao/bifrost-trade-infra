@@ -1,3 +1,4 @@
+# lands: LAW-12.2 kind: do
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
