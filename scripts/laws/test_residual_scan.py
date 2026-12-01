@@ -195,5 +195,6 @@ def test_registry_gap_names_repositories_not_checked_out(tmp_path):
     (reg / "repositories.yaml").write_text(
         "  - {name: bifrost-trade-infra, tier: foundation, domain: foundation}\n"
         "  - {name: bifrost-engine, tier: shared, domain: foundation}\n"
-        "  - {name: bifrost-trade-api, tier: payload, domain: payload}\n")
+        "  - {name: bifrost-trade-api, tier: payload, domain: payload}\n"
+        "  - {name: bifrost-trade-core, tier: shared, domain: payload}\n")
     assert scan.registry_gap(tmp_path) == ["bifrost-engine"]

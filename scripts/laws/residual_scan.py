@@ -313,8 +313,9 @@ def registry_gap(root=None, tiers=("foundation", "shared")):
         return []
     out = []
     for line in reg.read_text().splitlines():
-        m = re.search(r"name:\s*([A-Za-z0-9._-]+).*?tier:\s*([a-z]+)", line)
-        if m and m.group(2) in tiers and not (root / m.group(1) / ".git").exists():
+        m = re.search(r"name:\s*([A-Za-z0-9._-]+).*?tier:\s*([a-z]+).*?domain:\s*([a-z-]+)", line)
+        # payload is outside the laws' working area (decision 2026-11-30 #809)
+        if m and m.group(2) in tiers and m.group(3) != "payload" and not (root / m.group(1) / ".git").exists():
             out.append(m.group(1))
     return out
 

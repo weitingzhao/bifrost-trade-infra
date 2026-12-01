@@ -117,6 +117,17 @@ def tree(repo):
     return set(p.stdout.splitlines())
 
 
+def written_on(repo, path, line):
+    """The day the line was last written on the ref (git blame), YYYY-MM-DD."""
+    p = subprocess.run(["git", "-C", str(repo), "blame", "--porcelain", "-L", f"{line},{line}", REF, "--", path],
+                       capture_output=True, text=True).stdout
+    for l in p.splitlines():
+        if l.startswith("committer-time "):
+            import datetime
+            return datetime.datetime.fromtimestamp(int(l.split()[1]), datetime.timezone.utc).strftime("%Y-%m-%d")
+    return ""
+
+
 def scan_repo(repo, trees, read=None):
     files = trees[repo.name]
     everywhere = set().union(*trees.values())
@@ -161,6 +172,7 @@ def main(argv=None):
     ap.add_argument("--json")
     ap.add_argument("--ref", default="origin/main", help="the commit to read (HEAD for clones at the map's commit)")
     ap.add_argument("--checkup", help="write this scan's coverage per repository here (the map's catalog/checkup)")
+    ap.add_argument("--since", help="split hits into written on/after this day (new: the rule leaked at the entry) and before (old, newly seen)")
     ap.add_argument("--sample", type=int, default=0, help="also list n random hits per category, for the precision check (s1)")
     a = ap.parse_args(argv)
     global REF
@@ -184,12 +196,20 @@ def main(argv=None):
         by.setdefault(h["repo"], {}).setdefault(key, {}).setdefault(h["category"], 0)
         by[h["repo"]][key][h["category"]] += 1
     totals = {c: sum(1 for h in hits if h["category"] == c) for c in ("history", "process", "owner", "seat", "dangling")}
-    out = {"rule": RULE, "repos": [r.name for r in repos], "excluded": a.exclude, "totals": totals, "by_repo": by, "hits": hits}
+    split = None
+    if a.since:
+        for h in hits:
+            h["written"] = written_on(root / h["repo"], h["path"], h["line"])
+        split = {"since": a.since, "new": sum(1 for h in hits if h["written"] >= a.since),
+                 "old": sum(1 for h in hits if h["written"] and h["written"] < a.since)}
+    out = {"split": split, "rule": RULE, "repos": [r.name for r in repos], "excluded": a.exclude, "totals": totals, "by_repo": by, "hits": hits}
     if a.sample:
         rnd = random.Random(RULE)
         out["sample"] = {c: rnd.sample([h for h in hits if h["category"] == c], min(a.sample, totals[c])) for c in totals}
     out["not_scanned"] = registry_gap(root)
     print(f"comment scan rule {RULE}: {totals} in {len(repos)} repositories")
+    if split:
+        print(f"  written since {split['since']}: {split['new']} (the rule leaked at the entry); before: {split['old']} (old, newly seen)")
     if out["not_scanned"]:
         print(f"  not scanned: {out['not_scanned']} (in the registry, not checked out under the root)")
     for repo, dirs in by.items():
