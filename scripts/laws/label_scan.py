@@ -123,13 +123,27 @@ def triggered(trigger, files):
         rethresholded = {k for k in added_keys & removed_keys if numbers(old_rows[k]) != numbers(new_rows[k])}
         for p in trigger.get("new_rows") or []:
             # rows only rewritten (a key's words changed, as many gone as came) are not new
-            if path == p and len(added_keys - removed_keys) > len(removed_keys - added_keys):
+            heads = lambda ls: {norm(l) for l in ls if re.match(r"^\s*###\s", l)}
+            if path == p and (len(added_keys - removed_keys) > len(removed_keys - added_keys)
+                              or len(heads(f["added"]) - heads(f["removed"])) > len(heads(f["removed"]) - heads(f["added"]))):
                 return True
         for p in trigger.get("changed_rows") or []:
             if path == p and rethresholded:
                 return True
-        for spec in trigger.get("changed_lines") or []:
-            if path == spec["path"] and any(re.search(spec["line"], l) for l in f["added"] + f["removed"]):
+        for spec in trigger.get("changed_values") or []:
+            if path == spec["path"]:
+                vals = lambda ls: sorted(m for l in ls for m in re.findall(spec["line"], l))
+                if vals(f["added"]) != vals(f["removed"]):
+                    return True
+        for spec in trigger.get("rule_lines") or []:
+            if path == spec["path"]:
+                plus = sum(1 for l in f["added"] if re.search(spec["line"], l))
+                minus = sum(1 for l in f["removed"] if re.search(spec["line"], l))
+                # a whole list written down at once, none removed, records rules; it changes none
+                if minus > 0 or plus == 1:
+                    return True
+        for g in trigger.get("changed_existing_files") or []:
+            if not f["new"] and fnmatch.fnmatch(path, g):
                 return True
         for g in trigger.get("changed_files") or []:
             if fnmatch.fnmatch(path, g):

@@ -16,9 +16,13 @@
 # is one record per trigger. origin_scan-style raw records only (LAW-8 三); not a gate.
 # A file whose changed lines are all comments or blank does not trigger (it changes no behaviour).
 # Renames are followed (git log -M): a file moved is not a new file.
+# Rule 3 (audit's second rerun 2026-12-01): a new ### section of RATCHETS is a new step; a tier
+# counts only when its value changed; only the CI and delivery pipelines landing and release read,
+# and only when an existing one changes; a walls rule counts when one is added or an existing one
+# edited, not when the list is first written down whole.
 # Rule 2 (audit rerun 2026-12-01): comment-only changes, edits of existing RATCHETS rows as new rows,
 # and moves no longer count; the referee's scope is complete per LAW-17 s3 and LAW-9 s2.
-version: 2
+version: 3
 triggers:
   - id: new-step               # LAW-2 一 (四样) and 二 (三问): a new check, gate, review or approval step
     clauses: [LAW-2.1, LAW-2.2]
@@ -47,13 +51,15 @@ triggers:
       - 'k8s/cicd/release-policy/*'               # infra
       - 'agent-config/scripts/agent-guard/*'      # infra: preflight
       - 'agent-config/scripts/code-health/*'      # infra: code-health baselines
-      - 'k8s/cicd/tekton/pipeline-ci-*'           # infra: the CI pipelines
-      - 'k8s/cicd/tekton/pipeline-land*'          # infra: the landing pipeline
       - 'api/internal/releasepolicy/*'            # platform: the release judge
       - 'config/actuation-policy.yaml'            # platform: the actuation tiers
-    changed_lines:                                # only these lines of a busy file are the referee
+    changed_existing_files:                       # an existing pipeline that landing or release reads
+      - 'k8s/cicd/tekton/pipeline-ci-*'           # infra: the CI pipelines (ci-<repo>)
+      - 'k8s/cicd/tekton/pipeline-deliver-*'      # infra: the delivery pipelines
+    changed_values:                               # these lines' values changed (as a multiset)
       - path: api/internal/actions/catalog.go     # platform: an action's tier
         line: '\bTier[BCDX]\b'
+    rule_lines:                                   # one rule added, or an existing one edited
       - path: api/internal/catalog/walls.go       # platform: the walls reading's rule numbers
         line: '^\s*"[0-9]+ \('
     except_files:                                 # a judge's tests and fixtures are not the judge

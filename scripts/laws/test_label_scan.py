@@ -93,3 +93,28 @@ def test_moved_package_is_not_new():
     own = patch("config/domain-ownership.json", [], ['    "api/internal/agentrt/lawapi": {'])
     files = label_scan.parse_patch(moved + own)
     assert label_scan.check_commit(RULE, "2" * 40, "c\n", files) == []
+
+
+# Audit's second rerun 2026-12-01 (3b78395b): a new ### section of RATCHETS is a new step.
+def test_new_ratchet_section_is_a_new_step():
+    files = label_scan.parse_patch(patch("agent-config/RATCHETS.md", [], ["### Nodes mount NFS only after a test (TD-517)", "- guards x"]))
+    assert [r["trigger"] for r in label_scan.check_commit(RULE, "3" * 40, "c\n", files)] == ["new-step"]
+
+
+# Audit's second rerun 2026-12-01 (2f70e569, 3436f034, a0df666b): a field added beside an unchanged
+# tier, the walls rules written down whole, and a new one-off pipeline are not referee changes.
+def test_unchanged_tier_rule_list_and_new_pipeline_are_not_referee():
+    tier = patch("api/internal/actions/catalog.go", ['\t\tID: "a", Tier: TierB,'], ['\t\tID: "a", Tier: TierB, Domain: "delivery",'])
+    rules = patch("api/internal/catalog/walls.go", [], ['\t"1 (x, 11-26): a",', '\t"2 (y, 11-26): b",'])
+    pipe = ("diff --git a/k8s/cicd/tekton/pipeline-ci-cache-ab.yaml b/k8s/cicd/tekton/pipeline-ci-cache-ab.yaml\nnew file mode 100644\n"
+            "--- /dev/null\n+++ b/k8s/cicd/tekton/pipeline-ci-cache-ab.yaml\n@@ -0,0 +1 @@\n+kind: Pipeline\n")
+    for p in (tier, rules, pipe):
+        assert label_scan.check_commit(RULE, "4" * 40, "c\n", label_scan.parse_patch(p)) == []
+
+
+# Control for the case above: a tier that moved and one new walls rule are referee changes.
+def test_moved_tier_and_new_rule_are_referee():
+    tier = patch("api/internal/actions/catalog.go", ['\t\tID: "a", Tier: TierB,'], ['\t\tID: "a", Tier: TierC,'])
+    rule = patch("api/internal/catalog/walls.go", [], ['\t"14 (z, 12-01): c",'])
+    for p in (tier, rule):
+        assert [r["trigger"] for r in label_scan.check_commit(RULE, "5" * 40, "c\n", label_scan.parse_patch(p))] == ["referee-change"]
