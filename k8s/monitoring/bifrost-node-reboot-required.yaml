@@ -55,11 +55,9 @@ spec:
               case "$node" in
                 *[!A-Za-z0-9._-]*) echo "node name is not a prometheus label" >&2; exit 1 ;;
               esac
-              # 2026-11-30: served by busybox httpd and a CGI script instead of a one-connection
-              # `nc -l` loop. On ubt-k3s-05 the loop missed scrapes that landed between two
-              # connections: up flipped 686 times in 3 days and was 92.4% up over a day (the same
-              # DaemonSet elsewhere was 100%), so TargetDown restarted 145 times. The script
-              # stats the file on each scrape; the node name is checked above and written in.
+              # busybox httpd answers concurrent scrapes (a one-connection `nc -l` loop drops
+              # scrapes that arrive between connections). The CGI script stats the file on
+              # each scrape; the node name is checked above and written in.
               mkdir -p /tmp/www/cgi-bin
               {
                 echo '#!/bin/sh'
@@ -90,7 +88,9 @@ spec:
               cpu: 10m
               memory: 16Mi
             limits:
-              cpu: 50m
+              # Each scrape forks httpd's CGI shell; at 50m the container was throttled
+              # 8-30% of CFS periods (CPUThrottlingHigh).
+              cpu: 200m
               memory: 32Mi
       volumes:
         - name: var-run
