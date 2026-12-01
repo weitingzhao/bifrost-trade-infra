@@ -45,6 +45,12 @@ COPY --from=builder /kubectl /usr/local/bin/kubectl
 COPY --from=builder /helm /usr/local/bin/helm
 COPY --from=builder /charts /opt/charts
 
+# The platform's own copy of the shared config files the platform-config component
+# no longer has to carry (决定 2026-12-01：platform 配置只留一份). It sits beside, not in,
+# /app/config: the ConfigMap mount covers that whole directory. A mounted file still wins
+# (bifrost-platform api/internal/config/bundled.go).
+COPY bifrost-platform/config/topology.yaml bifrost-platform/config/agent-tasks.yaml bifrost-platform/config/sessions-catalog.yaml /app/bundled-config/
+ENV PLATFORM_BUNDLED_CONFIG_DIR=/app/bundled-config
 ENV PLATFORM_CONFIG=/app/config/environments.yaml
 WORKDIR /app
 
