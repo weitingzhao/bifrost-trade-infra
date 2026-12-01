@@ -170,8 +170,8 @@ fi
 install -m 644 "$here/bifrost-codex.apparmor" /etc/apparmor.d/bifrost-codex
 apparmor_parser -r /etc/apparmor.d/bifrost-codex
 grep -q '^bifrost-codex ' /sys/kernel/security/apparmor/profiles || die "the AppArmor profile bifrost-codex did not load"
-# The agent users used to have their own codex; theirs would bypass the rule
-# (and fail in the sandbox), so it goes.
+# A codex in an agent user's own prefix would bypass the rule (and fail in the
+# sandbox), so any such install is removed.
 for u in "$prod" "$stg"; do
   as "$u" '[ ! -e .local/lib/node_modules/@openai/codex ] || npm uninstall -g --prefix "$HOME/.local" --no-audit --no-fund @openai/codex'
   as "$u" '[ ! -e .local/bin/codex ]' || die "$u still has its own codex in ~/.local/bin"

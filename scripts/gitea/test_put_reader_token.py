@@ -188,7 +188,7 @@ class PutReaderToken(unittest.TestCase):
             ("administrator of another repository", lambda: self.perms.update({"repo-template": (True, True, True)}), None,
              "is administrator or writer of an unexpected repository"),
             ("a primary the search does not show", lambda: self.hidden.add("bifrost-ui"), None, "the search does not show: bifrost/bifrost-ui"),
-            # review 542 A6: page 21 used to be past the last page read, and the run passed
+            # review 542 A6: a writable repository past the last page read let the run pass
             ("a writable repository on page 21",
              lambda: self.more_pages.extend([[(f"bifrost/r{p}-{i}", False, False) for i in range(50)] for p in range(2, 21)]
                                             + [[("bifrost/late", False, True)]]), None, "is administrator or writer of an unexpected repository"),

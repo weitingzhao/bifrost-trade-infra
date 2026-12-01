@@ -333,10 +333,9 @@ def test_platform_existing_protection_requests_unchanged(fake, tmp_path, with_ag
     state.write_text(json.dumps(initial))
     result = run("--apply", repo="bifrost-platform")
     assert result.returncode == 0, result.stderr
-    # What the reviewed scripts (9e079f2) did with this input, written out here. The test
-    # used to run that commit's files from `git show`; the commit is on no branch, so a fresh
-    # clone and the CI checkout could not read it and the test could only pass on a machine
-    # that happened to keep the object.
+    # What the reviewed scripts (9e079f2) did with this input, written out here rather than
+    # read from `git show`: that commit is on no branch, so a fresh clone and the CI checkout
+    # cannot read it.
     rules = "/repos/bifrost/bifrost-platform/branch_protections"
     reads = ["GET /user ", "GET " + rules + " "]
     if with_agent:

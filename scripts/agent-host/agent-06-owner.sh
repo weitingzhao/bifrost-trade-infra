@@ -659,7 +659,7 @@ step_stg_vendors() {
 # question set go over one connection; bench-on-06.sh installs the build as
 # agentd-bench and starts the run. Nothing is stopped first: the PROD agentd
 # is not touched, and the unit stops the STG agentd only once the run starts
-# (review 287 B8). Only codex for now: cursor runs outside any sandbox and
+# (review 287 B8). Only codex runs here: cursor runs outside any sandbox and
 # could rewrite the run's results (TD-371); claude's executor has read-only
 # tools and cannot make a change.
 step_bench() {
