@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # lands: LAW-8.1 kind: measure
-"""Deliveries and where to see them on Ops (LAW-8 one, standard s3).
+# lands: LAW-7.3 kind: measure
+# lands: LAW-9.6 kind: measure
+"""Deliveries: where to see them on Ops, and which fixed headings they carry.
+
+LAW-8 one s3: the "在 Ops 上怎么看" section and its links. LAW-7 s3: the six
+fixed headings of a delivery. LAW-9 s6: the retrospective headings
+"执行者反馈" and "花费".
 
 Reads the platform mailbox (agentrt.message and its body artifacts) as the
 read-only role and lists every typed delivery (type=deliver) sent in a closed
@@ -8,7 +14,10 @@ window of whole days in America/Chicago. For each delivery it records whether
 the body has the "在 Ops 上怎么看" section and which links it gives. A
 delivery with no link counts 1 by the standard; a delivery with links is left
 with verdict null for the audit seat to open and judge (it opens, and it shows
-what the delivery says).
+what the delivery says). It also records which fixed headings the body
+carries; a heading counts when it starts a line (after optional markdown
+marks) and is followed by a colon or a line end, so the word inside a
+sentence does not count.
 
 Prints JSON only; never prints a message body. Writes nothing.
 
@@ -30,14 +39,32 @@ import sys
 from zoneinfo import ZoneInfo
 
 DEFINITION = {
-    "version": 1,
+    "version": 2,
     "rule": "typed messages with type deliver created in the window; "
     "has_section: the body names 在 Ops 上怎么看 (or 如何看); "
     "links: http(s) URLs in the body and in refs; "
-    "no_link counts 1 each (LAW-8.1 s3); the rest wait for the audit verdict",
+    "no_link counts 1 each (LAW-8.1 s3); the rest wait for the audit verdict; "
+    "headings: a fixed heading at a line start, followed by a colon or line end; "
+    "all_six: the six of LAW-7 s3; feedback_and_cost: both of LAW-9 s6",
 }
 CHICAGO = ZoneInfo("America/Chicago")
 SECTION_RE = re.compile(r"在\s*Ops\s*上(?:怎么|如何)看")
+SIX = {
+    "done": r"做成了什么",
+    "evidence": r"证据",
+    "ops": r"在\s*Ops\s*上(?:怎么|如何)看",
+    "not_checked": r"没验(?:什么|的)?",
+    "cost": r"花费",
+    "after": r"做完之后(?:的话)?",
+}
+RETRO = {"feedback": r"执行者反馈", "cost": r"花费"}
+
+
+def _heading(word: str) -> re.Pattern[str]:
+    return re.compile(r"(?:^|\n)[ \t]*(?:[#>*\-\d.、【\[]+[ \t]*)*" + "(?:" + word + r")[ \t]*(?:\*\*|】|\])?[ \t]*(?:[:：]|\n|$)")
+
+
+HEADINGS = {k: _heading(v) for k, v in {**SIX, **{"feedback": RETRO["feedback"]}}.items()}
 URL_RE = re.compile(r"https?://[^\s<>()\"'`，。；、）]+")
 
 
@@ -68,12 +95,16 @@ def read_delivery(raw: bytes) -> dict | None:
         link = link.rstrip(".,;:")
         if link not in seen:
             seen.append(link)
-    return {"has_section": bool(SECTION_RE.search(text)), "links": seen}
+    full = "\n".join(str(body.get(k) or "") for k in ("summary", "body", "text"))
+    headings = sorted(k for k, pat in HEADINGS.items() if pat.search(full))
+    return {"has_section": bool(SECTION_RE.search(text)), "links": seen, "headings": headings,
+            "all_six": all(k in headings for k in SIX),
+            "feedback_and_cost": all(k in headings for k in RETRO)}
 
 
-def query(start: dt.datetime, stop: dt.datetime) -> list[tuple[str, str, str, bytes]]:
+def query(start: dt.datetime, stop: dt.datetime) -> list[tuple[str, str, str, str, bytes]]:
     sql = (
-        "SELECT m.message_id, m.from_actor_id, to_char(m.created_at AT TIME ZONE 'UTC', "
+        "SELECT m.message_id, m.from_actor_id, m.to_actor_id, to_char(m.created_at AT TIME ZONE 'UTC', "
         "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), encode(b.body, 'hex') "
         "FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id "
         f"WHERE m.created_at >= '{start.isoformat()}' AND m.created_at < '{stop.isoformat()}' "
@@ -91,18 +122,18 @@ def query(start: dt.datetime, stop: dt.datetime) -> list[tuple[str, str, str, by
     rows = []
     for line in out.splitlines():
         parts = line.split("\t")
-        if len(parts) == 4:
-            rows.append((parts[0], parts[1], parts[2], bytes.fromhex(parts[3])))
+        if len(parts) == 5:
+            rows.append((parts[0], parts[1], parts[2], parts[3], bytes.fromhex(parts[4])))
     return rows
 
 
-def measure(rows: list[tuple[str, str, str, bytes]]) -> dict:
+def measure(rows: list[tuple[str, str, str, str, bytes]]) -> dict:
     deliveries = []
-    for message_id, sender, created_at, raw in rows:
+    for message_id, sender, recipient, created_at, raw in rows:
         rec = read_delivery(raw)
         if rec is None:
             continue
-        rec.update({"message_id": message_id, "from": sender, "created_at": created_at,
+        rec.update({"message_id": message_id, "from": sender, "to": recipient, "created_at": created_at,
                     "verdict": "no_link" if not rec["links"] else None})
         deliveries.append(rec)
     return {
@@ -110,8 +141,24 @@ def measure(rows: list[tuple[str, str, str, bytes]]) -> dict:
         "with_section": sum(d["has_section"] for d in deliveries),
         "with_link": sum(bool(d["links"]) for d in deliveries),
         "no_link": sum(not d["links"] for d in deliveries),
+        "all_six": sum(d["all_six"] for d in deliveries),
+        "missing_six": sum(not d["all_six"] for d in deliveries),
+        "feedback_and_cost": sum(d["feedback_and_cost"] for d in deliveries),
+        "by_recipient": by_recipient(deliveries),
         "deliveries": deliveries,
     }
+
+
+def by_recipient(deliveries: list[dict]) -> dict:
+    """Per recipient: deliveries, with all six headings, with feedback and cost (LAW-7 s3 reads the
+    coordinator's and the Owner's rows; LAW-9 s6 reads them all)."""
+    out: dict[str, dict] = {}
+    for d in deliveries:
+        r = out.setdefault(d["to"], {"deliver": 0, "all_six": 0, "feedback_and_cost": 0})
+        r["deliver"] += 1
+        r["all_six"] += d["all_six"]
+        r["feedback_and_cost"] += d["feedback_and_cost"]
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["deliver"]))
 
 
 def main(argv: list[str] | None = None) -> int:

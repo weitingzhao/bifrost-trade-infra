@@ -34,12 +34,36 @@ class ReadDelivery(unittest.TestCase):
 
     # Origin: LAW-8.1 s3: a delivery with no link counts 1 without opening anything.
     def test_no_link_counts(self):
-        rows = [("m1", "thread:a", "2026-11-30T00:00:00Z", body(type="deliver", text="没有链接")),
-                ("m2", "thread:b", "2026-11-30T01:00:00Z", body(type="deliver", text="https://ops.bifrost.lan/#ci")),
-                ("m3", "thread:c", "2026-11-30T02:00:00Z", body(type="note", text="https://x"))]
+        rows = [("m1", "thread:a", "thread:z", "2026-11-30T00:00:00Z", body(type="deliver", text="没有链接")),
+                ("m2", "thread:b", "thread:z", "2026-11-30T01:00:00Z", body(type="deliver", text="https://ops.bifrost.lan/#ci")),
+                ("m3", "thread:c", "thread:z", "2026-11-30T02:00:00Z", body(type="note", text="https://x"))]
         got = dv.measure(rows)
         self.assertEqual((got["deliver"], got["with_link"], got["no_link"]), (2, 1, 1))
         self.assertEqual([d["verdict"] for d in got["deliveries"]], ["no_link", None])
+
+
+class Headings(unittest.TestCase):
+    # Origin: LAW-7 s3 (audit, 2026-12-01): the six fixed headings count only
+    # as headings; 250 of 250 deliveries in 11-25..12-01 had none of them as
+    # a set, and the word inside a sentence ("误伤证据：没量" is a heading of
+    # its own line, "单元证据跟着 main" is not) must not inflate the count.
+    def test_six_as_headings(self):
+        six = "\n".join(["**做成了什么**：x", "证据：y", "在 Ops 上怎么看：z", "没验什么：w", "花费：v", "做完之后：u"])
+        rec = dv.read_delivery(body(type="deliver", body=six))
+        self.assertTrue(rec["all_six"])
+        self.assertFalse(rec["feedback_and_cost"])
+        rec = dv.read_delivery(body(type="deliver", body="单元证据跟着 main 自动补，花费很少，没验什么大问题"))
+        self.assertEqual(rec["headings"], [])
+
+    # Origin: LAW-9 s6 (audit, 2026-12-01): a retrospective needs both
+    # 执行者反馈 and 花费; positive control for test_six_as_headings' negative case.
+    def test_feedback_and_cost(self):
+        rec = dv.read_delivery(body(type="deliver", body="## 执行者反馈\n顺\n- 花费: 2h"))
+        self.assertTrue(rec["feedback_and_cost"])
+        rows = [("m1", "thread:a", "thread:coord", "2026-11-30T00:00:00Z", body(type="deliver", body="执行者反馈：a\n花费：b")),
+                ("m2", "thread:b", "thread:coord", "2026-11-30T01:00:00Z", body(type="deliver", body="x"))]
+        got = dv.measure(rows)
+        self.assertEqual(got["by_recipient"], {"thread:coord": {"deliver": 2, "all_six": 0, "feedback_and_cost": 1}})
 
 
 class Window(unittest.TestCase):
