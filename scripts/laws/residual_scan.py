@@ -357,11 +357,66 @@ def residual_skip(f):
     return None
 
 
+MAX_EXCLUDED = 50  # the readings' limit per record (evalreadings/checkup MaxExcluded)
+
+
+def glob_re(glob):
+    """The readings' glob syntax as an anchored regex: "**/" is zero or more directories,
+    "**" anything, "*" anything but "/", "?" one character but "/"."""
+    out, i = [], 0
+    while i < len(glob):
+        if glob.startswith("**/", i):
+            out.append("(?:.*/)?"); i += 3
+        elif glob.startswith("**", i):
+            out.append(".*"); i += 2
+        elif glob[i] == "*":
+            out.append("[^/]*"); i += 1
+        elif glob[i] == "?":
+            out.append("[^/]"); i += 1
+        else:
+            out.append(re.escape(glob[i])); i += 1
+    return re.compile("^" + "".join(out) + "$")
+
+
+def merge_globs(out, read):
+    """Fold literal paths into fewer globs that still match no file read: a path that
+    shares a directory and reason with others (dir/*, dir/prefix*, dir/*suffix), then a
+    name wherever it is (**/Dockerfile). Used only past the readings' limit, so short lists stay literal."""
+    def clean(g):
+        r = glob_re(g)
+        return not any(r.match(f) for f in read)
+    groups = {}
+    for g, w in list(out.items()):
+        if not any(c in g for c in "*?"):
+            groups.setdefault((g.rsplit("/", 1)[0] if "/" in g else "", w), []).append(g)
+    for (d, w), paths in groups.items():
+        if len(paths) < 2:
+            continue
+        names = [g.rsplit("/", 1)[-1] for g in paths]
+        pre = os.path.commonprefix(names)
+        suf = os.path.commonprefix([n[::-1] for n in names])[::-1]
+        base = d + "/" if d else ""
+        for cand in [base + "*"] + ([base + pre + "*"] if len(pre) >= 3 else []) + ([base + "*" + suf] if len(suf) >= 3 else []):
+            if clean(cand):
+                for g in paths:
+                    del out[g]
+                out[cand] = w
+                break
+    lit = [(g, w) for g, w in out.items() if not any(c in g for c in "*?")]
+    for g, w in lit:
+        name = g.rsplit("/", 1)[-1]
+        if "/" in g and clean("**/" + name):
+            del out[g]
+            out.setdefault("**/" + name, w)
+    return out
+
+
 def exclusion_globs(every, read, why_of):
     """Globs (relative to the repository root, ** for any depth) that cover exactly the files
     enumerated but not read, so tree minus globs equals what was read: a directory the
     scan skips, an extension it does not read, or else the path itself. why_of(path) gives
-    (glob, reason) for a skipped path, or None."""
+    (glob, reason) for a skipped path, or None. Past the readings' limit of 50, literal
+    paths fold into wider globs that still match no file read."""
     read = set(read)
     out = {}
     for f in sorted(set(every) - read):
@@ -371,6 +426,8 @@ def exclusion_globs(every, read, why_of):
             g = (f"**/*.{ext}", "a file kind the scan does not read") if ext and not any(
                 r.endswith("." + ext) for r in read) else (f, "not read")
         out.setdefault(g[0], g[1])
+    if len(out) > MAX_EXCLUDED:
+        out = merge_globs(out, read)
     return [{"glob": k, "why": v} for k, v in out.items()]
 
 
@@ -387,7 +444,12 @@ def checkup(rule="residual"):
     return out
 
 
+NAMED = []  # --repos: the map's universe names repositories that are not bifrost-*
+
+
 def repos():
+    if NAMED:
+        return [ROOT / n for n in NAMED if (ROOT / n / ".git").exists()]
     return sorted(p for p in ROOT.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists() and not p.name.endswith("-archived"))
 
 
@@ -447,9 +509,11 @@ def main():
     ap.add_argument("--root", help="the workspace holding the bifrost-* repositories (default: two levels above this repository)")
     ap.add_argument("--ref", default="origin/main", help="the commit to read in each repository (HEAD for clones at the map's commit)")
     ap.add_argument("--checkup", help="write this scan's coverage per repository here (the map's catalog/checkup)")
+    ap.add_argument("--repos", nargs="*", help="repository names under --root (default: every bifrost-* repository); the checkup passes the map's universe")
     a = ap.parse_args()
     global ROOT, REF
     REF = a.ref
+    NAMED[:] = a.repos or []
     if a.root:
         ROOT = pathlib.Path(a.root).resolve()
     all_laws = read_laws(a.laws)

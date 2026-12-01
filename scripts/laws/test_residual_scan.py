@@ -198,3 +198,30 @@ def test_registry_gap_names_repositories_not_checked_out(tmp_path):
         "  - {name: bifrost-trade-api, tier: payload, domain: payload}\n"
         "  - {name: bifrost-trade-core, tier: shared, domain: payload}\n")
     assert scan.registry_gap(tmp_path) == ["bifrost-engine"]
+
+
+# 2026-12-01: the first checkup record for infra's comment scan was refused with
+# "excluded has at most 50 globs" (53 literal paths and kinds); past the limit the
+# literal paths fold into wider globs, and tree minus globs must still equal read.
+def test_exclusion_globs_fold_past_the_readings_limit():
+    read = [f"src/m{i}.py" for i in range(5)] + ["scripts/laws/render_owner_law.py"]
+    skipped = ([f"docker/a{i}/Dockerfile" for i in range(3)] + [f"hooks/h{i}" for i in range(3)]
+               + [f"scripts/bdev-{n}" for n in ("a", "b", "c")]
+               + ["scripts/laws/comment_scan.py", "scripts/laws/test_comment_scan.py"]
+               + [f"k{i}.kind{i}" for i in range(45)])
+    globs = scan.exclusion_globs(read + skipped, read, lambda f: None)
+    assert len(globs) <= scan.MAX_EXCLUDED
+    res = [scan.glob_re(g["glob"]) for g in globs]
+    assert {f for f in read + skipped if not any(r.match(f) for r in res)} == set(read)
+    assert {"glob": "**/Dockerfile", "why": "not read"} in globs
+
+
+# Control for the test above: under the limit the paths stay literal.
+def test_exclusion_globs_stay_literal_under_the_limit():
+    globs = scan.exclusion_globs(["a.py", "docker/x/Dockerfile"], ["a.py"], lambda f: None)
+    assert globs == [{"glob": "docker/x/Dockerfile", "why": "not read"}]
+
+
+def test_glob_re_matches_the_readings_syntax():
+    assert scan.glob_re("**/*.md").match("README.md") and scan.glob_re("**/*.md").match("a/b/c.md")
+    assert not scan.glob_re("scripts/*").match("scripts/laws/x.py")

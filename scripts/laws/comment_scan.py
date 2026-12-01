@@ -188,7 +188,7 @@ def main(argv=None):
     root = pathlib.Path(a.root)
     repos = [root / r for r in a.repos] if a.repos else sorted(p for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists())
     repos = [r for r in repos if r.name not in set(a.exclude)]
-    trees = {p.name: tree(p) for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists()}
+    trees = {p.name: tree(p) for p in {*repos, *(p for p in root.iterdir() if p.name.startswith("bifrost-") and (p / ".git").exists())}}
     hits, cover = [], []
     for r in repos:
         read = []
