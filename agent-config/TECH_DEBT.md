@@ -341,8 +341,20 @@
 | [TD-593](#td-593) | P3 | platform | 平台的动作表里有 8 个载荷业务动作（IB 网关 4 个、行情插件 2 个、Trade 库克隆 2 个），平台本不该认识这些业务 | 不用批 |
 | [TD-594](#td-594) | P3 | delivery | platform `config/d10.yaml` 的头注释还写着「ops-context 也有 D10、两处取严」，读法已改成只读 d10.yaml；文件在 no_d10_paths 里，等下一次真改 D10 一起改 | 不用批 |
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
+| [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
 
 ## 条目
+
+### TD-597
+
+**P3 · delivery · 交付流水线把前端和后端绑在一起发（LAW-11 四）**
+
+- **状态**：开（CI 线，2026-12-01）。
+- **证据**：集群 cicd 里的 `bifrost-deliver-platform` 每次都跑 `build-platform-api` 和 `build-platform-console`，两步都没有 `when` 条件；`bifrost-deliver-stg` 每次都跑 `build-all-apis`、`build-frontend`、`build-worker`，也都没有条件（`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml -n cicd get pipeline <名字> -o json`，12-01 读；源文件在 `k8s/cicd/tekton/`）。自动发布的 `platform-stg` 一行把 platform、ui、infra 三个仓库的 head 当成一套一起发（bifrost-platform `api/internal/headrelease/deliverables.yaml`）。
+- **已经成立的部分**：每个产品有自己的交付流水线；平台有自己的发布间隔（`min_gap_minutes: 20`）和 PROD 批量发布时段（`PROD_RELEASE_HOURS`）。
+- **影响**：只改 console 也会重新构建、重新上线 api，反过来也一样；镜像构建占节点磁盘写入的大头（deliverables.yaml 11-19 的读数），多余的那一半是白写的；一层出错会拖住另一层的发布。
+- **修法**：交付流水线按这次和上次发布之间的改动，只构建、只发改了的那一层：没改的一层沿用上次的镜像，`promote-images` 只给改了的镜像打新标签。或者把前端和后端拆成两条交付线，各有自己的发布间隔。做完在交付清单旁登记 `lands: LAW-11.4 kind: do`。
+- **防线**：交付记录里写明每一层这次是新构建的还是沿用的；CI 线的读数统计「只改一层却两层都重发」的次数，应当是 0。
 
 ### TD-596
 
