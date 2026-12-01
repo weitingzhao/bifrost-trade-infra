@@ -765,6 +765,13 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): coordinator tooling"
     },
+    "scripts/audit": {
+      "domains": [
+        "audit"
+      ],
+      "status": "assigned",
+      "basis": "audit domain's read-only measures of delivered work (LAW-10 one; LAW-8.1 reassigned to audit by the legislation line)"
+    },
     "scripts/bdev": {
       "domains": [
         "compute"
