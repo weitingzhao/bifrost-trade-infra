@@ -1166,6 +1166,11 @@ def test_abandoned_landing_pull_requests_are_closed_and_running_ones_kept():
     assert [c[1] for c in calls if c[0] == "PATCH"] == ["http://g/api/pulls/1"]
 
 
+def branch_of(url):
+    """The `sha=` of a commits read, as sent (still URL-encoded)."""
+    return url.split("sha=", 1)[1].split("&", 1)[0]
+
+
 # 2026-11-30, the workshop: ready/station-crew-merge stayed after its change landed as another
 # commit with the same Change-Id, and an agent may not delete a branch by hand. A ready/ branch
 # whose every commit off main carries a Change-Id main has is removed; one with a change main
@@ -1183,10 +1188,10 @@ def test_ready_branches_whose_changes_are_on_main_are_removed():
             return 200, [commit("Ilanded"), commit("Iother")]
         if "/branches?" in url:
             return 200, [{"name": n} for n in ("ready/landed", "ready/stale", "ready/live", "ready/empty", "feature")]
-        if "/compare/" in url:
+        if "/commits?sha=ready" in url and "&not=main&" in url:
             held = {"ready%2Flanded": [commit("Ilanded")], "ready%2Fstale": [commit("Ilanded"), commit("Inew")],
                     "ready%2Fempty": []}
-            return 200, {"commits": held.get(url.rsplit("...", 1)[1], [commit("Ilive")])}
+            return 200, held.get(branch_of(url), [commit("Ilive")])
         return 404, None
 
     scope["call"] = call
@@ -1221,10 +1226,10 @@ def test_a_change_that_landed_long_ago_is_found_further_back():
             return 200, rows
         if "/branches?" in url:
             return 200, [{"name": n} for n in ("ready/old", "ready/new")]
-        if "/compare/" in url:
+        if "/commits?sha=ready" in url and "&not=main&" in url:
             held = {"ready%2Fold": [commit("Iold", sha="b1", parent="m7_0")],
                     "ready%2Fnew": [commit("Inew", sha="b2", parent="m9_0")]}
-            return 200, {"commits": held[url.rsplit("...", 1)[1]]}
+            return 200, held[branch_of(url)]
         return 404, None
 
     scope["call"] = call
@@ -1232,6 +1237,48 @@ def test_a_change_that_landed_long_ago_is_found_further_back():
     assert gone == ["ready/old"]
     pages = [int(u.split("page=")[1].split("&")[0]) for m, u in calls if "/commits?sha=main" in u]
     assert max(pages) == 12 and len(pages) == len(set(pages))
+
+# 事故 2026-12-01：Gitea 1.21 没有 compare 接口，删分支从未生效. Every read of
+# /compare/main...<branch> was a 404 and the branch was skipped; a branch's own commits are now
+# read with commits?sha=<branch>&not=main, page by page. A Gitea that answers 404 to compare
+# still has a landed branch removed; a branch with more than `ahead_pages` pages of its own commits is
+# not touched, and a failed delete is said, not swallowed.
+def test_ready_branches_are_pruned_without_the_compare_endpoint_gitea_1_21_lacks(capsys):
+    scope = module()
+    calls = []
+    commit = lambda cid, sha="x": {"sha": sha, "commit": {"message": "x\n\nChange-Id: %s\n" % cid}, "parents": []}
+
+    def call(_token, method, url, body=None):
+        calls.append((method, url))
+        if "/compare/" in url:
+            return 404, {"message": "not found"}
+        if method == "DELETE":
+            return (204, None) if "ready%2Flanded" in url else (403, {"message": "protected"})
+        if "/commits?sha=main" in url:
+            return 200, [commit("Ilanded"), commit("Iother")]
+        if "/branches?" in url:
+            return 200, [{"name": n} for n in ("ready/landed", "ready/long", "ready/locked")]
+        if "/commits?sha=ready" in url and "&not=main&" in url:
+            if branch_of(url) == "ready%2Flong":  # every page full: more than `ahead_pages` pages off main
+                return 200, [commit("Ilanded", sha="l%d" % i) for i in range(50)]
+            return 200, [commit("Ilanded")]
+        return 404, None
+
+    scope["call"] = call
+    gone = scope["prune_superseded"]("tok", "http://g/api", set())
+    assert gone == ["ready/landed"]
+    assert not any("/compare/" in u for _, u in calls)
+    long_reads = [u for _, u in calls if "sha=ready%2Flong&" in u]
+    assert len(long_reads) == 4 and all("&not=main&" in u for u in long_reads)
+    assert [u for m, u in calls if m == "DELETE"] == ["http://g/api/branches/ready%2Flanded",
+                                                     "http://g/api/branches/ready%2Flocked"]
+    assert "NOTICE: ready/ branch ready/locked was not removed (403)" in capsys.readouterr().out
+
+
+def test_the_land_pipeline_does_not_call_the_compare_endpoint():
+    """事故 2026-12-01：Gitea 1.21 没有 compare 接口，删分支从未生效."""
+    assert "/compare/" not in script()
+
 
 # 2026-12-01, metrics line (wall_blocks): a refusal reached the ledger only as its sentence.
 # The land run names the admission.yaml entry it matched: the longest match wins (a closed
