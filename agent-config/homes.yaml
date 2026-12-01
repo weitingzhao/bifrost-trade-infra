@@ -4,7 +4,7 @@
 # lands: LAW-18.5 kind: answer   (the map reads this list as the homes it shows)
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
-version: 3
+version: 4
 
 homes:
   - kind: owner_words          # what the Owner said, verbatim
@@ -19,9 +19,12 @@ homes:
   - kind: decisions            # one-off decisions of the Owner
     home: "platform decision cards (owner_decision)"
     write_event: "approval.card.created"
-  - kind: plans_and_progress
-    home: "platform plan tree"
-    write_event: "plan_node_created"
+  - kind: plans                # what is to be done: each clause of a law in force is an item to land
+    home: "platform law register; by domain through the law citers index"
+    write_event: "law_recorded; law_citers_indexed"
+  - kind: progress             # how far it is done: a clause's landing points on main
+    home: "the map's landing reading (catalog laws_landing, from lands: and wall: declarations), per commit"
+    write_event: "none yet (the scan's reading; an event is the map line's to add)"
   - kind: debts
     home: "agent-config/TECH_DEBT.md"
     write_event: "git commit touching the file"
@@ -40,6 +43,10 @@ homes:
   - kind: process_documents    # evidence, handovers, drafts, reports
     home: "platform artifact store, cleared per LAW-12 一"
     write_event: "artifact upload"
+retired_homes:                 # kept read-only, written no more
+  - kind: plans_and_progress
+    home: "platform plan tree (plan_node_*), retired 2026-12-01 by its owner, 5-approvals"
+    note: "the audit's verdicts stay on post_plan_note and plan_step_judged until the audit has a home of its own"
 caches_not_homes:              # writing only here is not "noted" (LAW-18 一)
   - a machine's local agent memory (Claude, Codex)
   - session shared notes
