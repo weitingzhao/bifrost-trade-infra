@@ -4,15 +4,12 @@
 # that lands leaves this list; the dispatch it follows is the 2026-12-01 round.
 version: 1
 assign:
-  - {clause: LAW-1.6, to: plan, by: plan, at: 2026-12-01}
   - {clause: LAW-3.3, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: LAW-5.8, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: LAW-6.7, to: approvals, by: plan, at: 2026-12-01}
-  - {clause: LAW-7.3, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: LAW-7.5, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: LAW-8.4, to: ui, by: plan, at: 2026-12-01}
   - {clause: LAW-9.2, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
-  - {clause: LAW-9.6, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: LAW-10.7, to: foundation, by: plan, at: 2026-12-01}
   - {clause: LAW-11.4, to: foundation, by: plan, at: 2026-12-01}
   - {clause: LAW-13.0, to: coordination, by: plan, at: 2026-12-01}
@@ -28,11 +25,9 @@ assign:
   - {clause: ZONE-2.0, to: ui, by: plan, at: 2026-12-01}
   - {clause: LAW-15.3, to: approvals, by: plan, at: 2026-12-01}
   - {clause: LAW-16.5, to: verification, by: plan, at: 2026-12-01}
-  - {clause: LAW-17.4, to: audit, by: plan, at: 2026-12-01, note: "cross-line: every line prompts it, the audit measures it"}
   - {clause: ZONE-3.1, to: payload, by: plan, at: 2026-12-01}
   - {clause: ZONE-3.2, to: payload, by: plan, at: 2026-12-01}
   - {clause: ZONE-3.3, to: payload, by: plan, at: 2026-12-01}
   - {clause: ZONE-3.4, to: payload, by: plan, at: 2026-12-01}
   - {clause: LAW-19.1, to: plan, by: plan, at: 2026-12-01}
   - {clause: LAW-19.3, to: plan, by: plan, at: 2026-12-01}
-  - {clause: LAW-20.2, to: plan, by: plan, at: 2026-12-01}
