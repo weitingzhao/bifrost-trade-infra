@@ -342,19 +342,8 @@
 | [TD-594](#td-594) | P3 | delivery | platform `config/d10.yaml` 的头注释还写着「ops-context 也有 D10、两处取严」，读法已改成只读 d10.yaml；文件在 no_d10_paths 里，等下一次真改 D10 一起改 | 不用批 |
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
-| [TD-598](#td-598) | P3 | verification | ui 分支的检验跑红了，「判定变红」的信却发给 platform main 那个提交的作者，他什么都没改 | 不用批 |
 
 ## 条目
-
-### TD-598
-
-**P3 · verification · ui 分支检验的红，被当成 platform main 提交的红发给了它的作者**
-
-- **状态**：开（CI 线，2026-12-01）。
-- **证据**：ui 分支 `agent/ui-world-confirmed-ref` 推上 7feb10a4（ui 0.75.0，破坏性改动）后，触发器 `platform-ci-ui`（`k8s/cicd/tekton/trigger-trade-ci.yaml:601`）起了 `ci-platform-nlqxx`：platform 用 main（当时是 36029cf1），ui 用 7feb10a4。test-console 的 tsc 编译不过（console 的 city 内容缺新类型要的 `ref` 字段）。证据账把这条红记在 platform 36029cf1 的树 2aa9bffe 下，键里带着那个 ui 分支提交。`announceVerdict`（bifrost-platform `api/internal/agentrt/evidence/verdict_event.go`）因此发出 `ci.verdict.changed` 红（ev-243969，14:28Z）。订阅 `verdict-red-to-committer`（`api/internal/bus/registry/subscriptions/rocket.yaml:28`，`to: commit.session`）把它发给了 36029cf1 的会话。36029cf1 按 main 头配的判定一直是绿（ci-full-36029cf128e5-20261201，175 个单元全绿）。
-- **影响**：一个破坏性的 ui 分支每推一次，platform main 头的作者就收到一封「你的提交变红了」，可他什么都没改，只能自己去查。真该知道的是推 ui 的会话，它本来就有自己的检验信（R0E）。
-- **修法**：`platform-ci-ui` 起的 run 在证据行上标明「这是检验另一个仓库的提交」。`announceVerdict` 对这类行不再按 platform 提交的作者发，或者把事件里的路由提交换成那个 ui 提交。改之前先量一下：近 7 天 `ci.verdict.changed` 红里，有几条来自 `platform-ci-ui` 的 run。
-- **防线**：evidence 包加一条测试：检验别的仓库提交的 run 写出的红，不按被借用的 platform 提交路由。
 
 ### TD-597
 
