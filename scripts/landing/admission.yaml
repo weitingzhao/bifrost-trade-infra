@@ -59,8 +59,8 @@ bring:
     refused_with: {says: "refused: the branch is behind main and Gitea could not rebase it"}
     precheck: checked
   - id: agent-config-auto-mode
-    what: Agent 推 agent-config/ 下的治理文件，会被 auto mode 分类器拦下（11-15、11-21 都是，不给理由）。这条拦在推之前，不是合入拒的。
-    get_from: 治理文件的改动和别的改动分开提交，别的照常推；治理那份写成手续交主统筹，由 Owner 推。
+    what: Agent 推 agent-config/ 下的治理文件，auto mode 分类器有时会拦（11-15、11-21 拦过，不给理由）；11-30 到 12-01 至少 7 次走 ready/ 没拦（infra 3c5be6d4、2bf20ca6、b6bf8b2b、f6418b7a、6d7a4422、ee2ef253，指标线 c396ad38）。拦在推之前，不是合入拒的。
+    get_from: 照常推 ready/。被拦就停下，把提交号和拦下的原话报给主统筹；不绕、不请别的会话代推。
     refused_with: {file: none, says: harness 的 auto mode 分类器，不在仓库里}
     precheck: warned
 

@@ -77,7 +77,7 @@ def check(checkout, commit='HEAD', fetch=True):
     if commits and git(checkout, 'merge-tree', '--write-tree', 'origin/main', sha, check=False).returncode:
         out.append(('refuse', 'no-overlap', '和最新 origin/main 有冲突，合入时 Gitea rebase 不过去：在最新 main 上重做'))
     if repo == 'bifrost-trade-infra' and any(n.startswith('agent-config/') for n in names):
-        out.append(('warn', 'agent-config-auto-mode', 'Agent 推 agent-config/ 会被 auto mode 拦下：治理文件分开提交，交成手续由 Owner 推'))
+        out.append(('warn', 'agent-config-auto-mode', '推 agent-config/ 时 auto mode 有时会拦：照常推 ready/，被拦就停下报给主统筹，不绕'))
     return sha, out
 
 
