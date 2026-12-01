@@ -10,18 +10,27 @@ repository's commits in the window (default yesterday, a whole Chicago day); cla
 the register (--laws, GET /api/v1/agentrt/laws's laws) and files a citation in the law texts
 and standards under bifrost-platform, where the register lives, and a wall's under its own
 repository. Without --laws, clause_refs is left out (its readings say unmeasured).
+
+With --laws it also indexes who cites each law in force on the same checkouts (law_citers.index)
+and, when PLATFORM_PROD_REPORTER_TOKEN is set, posts the index to POST /api/v1/agentrt/laws/citers
+(PLATFORM_API, default the in-cluster platform-api), where the letters to the citing domains are
+sent from when a law is recorded (LAW-20 三). --citers-json keeps the index as a file.
 """
 import argparse
 import datetime as dt
 import json
+import os
 import pathlib
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import clause_refs  # noqa: E402
 import debt_scan  # noqa: E402
 import label_scan  # noqa: E402
+import law_citers  # noqa: E402
 import origin_scan  # noqa: E402
 import residual_scan as rs  # noqa: E402
 import window  # noqa: E402
@@ -85,6 +94,31 @@ def build(names, laws, days, end, now):
     return out
 
 
+def citers_index(names, laws, now):
+    """The body of POST /api/v1/agentrt/laws/citers: every law in force's citers on the checkouts."""
+    rs.NAMED[:] = names
+    codes = sorted({law["code"] for law in laws if law.get("code") and law.get("status") != "废止"})
+    return {"commit_set": {r.name: head(r) for r in rs.repos()}, "checked_at": now, "citers": law_citers.index(codes)}
+
+
+def post_citers(body):
+    """Posts the index when a reporter token is in the environment; says why when it is not kept."""
+    token = os.environ.get("PLATFORM_PROD_REPORTER_TOKEN")
+    if not token:
+        return "no reporter token: index not posted"
+    api = os.environ.get("PLATFORM_API", "http://platform-api:8780")
+    req = urllib.request.Request(api + "/api/v1/agentrt/laws/citers", method="POST", data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            got = json.load(r)
+        return f"citers index {'recorded' if got.get('recorded') else 'unchanged'}: {got.get('clauses')} clauses, {got.get('refs')} places"
+    except urllib.error.HTTPError as e:
+        if e.code == 404:  # the platform does not serve the route yet
+            return "citers route not served yet; skipped"
+        return f"citers index refused: {e.code} {e.read()[:300]!r}"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
@@ -94,6 +128,7 @@ def main(argv=None):
     window.add_args(ap)
     ap.set_defaults(days=1)
     ap.add_argument("--json", required=True)
+    ap.add_argument("--citers-json")
     a = ap.parse_args(argv)
     rs.ROOT = pathlib.Path(a.root).resolve()
     rs.REF = a.ref
@@ -103,6 +138,15 @@ def main(argv=None):
     pathlib.Path(a.json).write_text(json.dumps(recs, ensure_ascii=False))
     for r in recs:
         print(r["scan"], r["repo"], r["count"])
+    if laws is not None:
+        # The scans' records are written above; an index that fails must not take them with it.
+        try:
+            body = citers_index(a.repos, laws, now)
+            if a.citers_json:
+                pathlib.Path(a.citers_json).write_text(json.dumps(body, ensure_ascii=False))
+            print(post_citers(body), file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print("citers index not built:", e, file=sys.stderr)
 
 
 if __name__ == "__main__":
