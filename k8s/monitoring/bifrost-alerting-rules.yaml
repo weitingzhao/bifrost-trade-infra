@@ -1030,6 +1030,11 @@ spec:
     # nothing fired: the pod stayed 1/1 Running because it retried in a loop, so
     # every generic Kubernetes rule stayed quiet, and the gateway's own health
     # never reached Prometheus. Series come from platform-api /metrics.
+    # Labels the Console reads instead of a table of alert names:
+    # owner_hands="true": only the Owner can clear it with his own hands (a login
+    # he alone holds, hardware); owner_notice="true": shown to him, nothing waits
+    # on him; owner_title / owner_detail (annotations): one line each for him;
+    # same_event: alerts with the same value are one event, told once.
     - name: bifrost-platform-plugins
       rules:
         - alert: BifrostIBGatewayDisconnected
@@ -1044,7 +1049,11 @@ spec:
           for: 15m
           labels:
             severity: critical
+            owner_hands: "true"
+            same_event: ib-gateway-session
           annotations:
+            owner_title: "Log in to TWS for the IB {{ $labels.slot }} slot"
+            owner_detail: "Outside the system: on the Windows machine that runs TWS for this slot, log in to TWS. Positions, account values and live streams stop behind it until then; only you hold the login."
             summary: "IB gateway slot {{ $labels.slot }} has no TWS session"
             description: "The {{ $labels.slot }} slot has held no live TWS session for 15m. Positions, account values and live streams all stop behind this. Check the ib-gateway pod logs in the data namespace for repeated 'API connection failed' against the Windows TWS host, then Ops Console → IB Gateway."
 
@@ -1058,7 +1067,11 @@ spec:
           for: 1h
           labels:
             severity: warning
+            owner_notice: "true"
+            same_event: ib-gateway-session
           annotations:
+            owner_title: "IB secondary slot has no TWS session"
+            owner_detail: "Positions, account values and live streams stop behind this slot until TWS is logged in; only you hold the TWS login, when you want it."
             summary: "IB gateway secondary slot has no TWS session (left down on purpose)"
             description: "The secondary slot holds no TWS session. The Owner shelved this on 2026-11-12 (the login drops daily; fixing it comes last), so this is a notice at warning level and does not page. The host slot has its own critical alert."
 
@@ -1104,6 +1117,9 @@ spec:
           for: 2h
           labels:
             severity: warning
+            # The ib-gateway plugin degrades when a slot has no TWS session: the
+            # same event as the slot alerts above. An empty value leaves the label off.
+            same_event: '{{ if eq $labels.plugin "ib-gateway" }}ib-gateway-session{{ end }}'
           annotations:
             summary: "Platform plugin {{ $labels.plugin }} degraded for 2h"
             description: "{{ $labels.plugin }} answers but reports degraded — for market-data this is usually stale freshness on part of the universe. Long window on purpose: degraded is common and self-clearing, and a short one would join the alerts that have been firing since August."

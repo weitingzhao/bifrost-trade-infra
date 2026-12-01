@@ -1,0 +1,64 @@
+# Origin: 2026-12-01, the Console kept a table of the alerts only the Owner
+# can clear (ownerModel.ts) that went stale silently when a rule was renamed;
+# it now reads owner_hands, owner_notice, same_event and owner_title from the
+# rules. These tests hold those labels on the IB slot and plugin alerts.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'bifrost_ib_gateway_slot_connected{slot="primary"}'
+        values: '0x150'
+      - series: 'bifrost_ib_gateway_slot_connected{slot="secondary"}'
+        values: '0x150'
+      - series: 'bifrost_plugin_reachability{plugin="ib-gateway",state="degraded"}'
+        values: '1x150'
+      - series: 'bifrost_plugin_reachability{plugin="market-data",state="degraded"}'
+        values: '1x150'
+    alert_rule_test:
+      - eval_time: 130m
+        alertname: BifrostIBGatewayDisconnected
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slot: primary
+              owner_hands: "true"
+              same_event: ib-gateway-session
+            exp_annotations:
+              owner_title: "Log in to TWS for the IB primary slot"
+              owner_detail: "Outside the system: on the Windows machine that runs TWS for this slot, log in to TWS. Positions, account values and live streams stop behind it until then; only you hold the login."
+              summary: "IB gateway slot primary has no TWS session"
+              description: "The primary slot has held no live TWS session for 15m. Positions, account values and live streams all stop behind this. Check the ib-gateway pod logs in the data namespace for repeated 'API connection failed' against the Windows TWS host, then Ops Console → IB Gateway."
+      - eval_time: 130m
+        alertname: BifrostIBGatewaySecondaryDisconnected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slot: secondary
+              owner_notice: "true"
+              same_event: ib-gateway-session
+            exp_annotations:
+              owner_title: "IB secondary slot has no TWS session"
+              owner_detail: "Positions, account values and live streams stop behind this slot until TWS is logged in; only you hold the TWS login, when you want it."
+              summary: "IB gateway secondary slot has no TWS session (left down on purpose)"
+              description: "The secondary slot holds no TWS session. The Owner shelved this on 2026-11-12 (the login drops daily; fixing it comes last), so this is a notice at warning level and does not page. The host slot has its own critical alert."
+      # Positive control for same_event: only the ib-gateway plugin carries it.
+      - eval_time: 130m
+        alertname: BifrostPluginDegraded
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              plugin: ib-gateway
+              same_event: ib-gateway-session
+            exp_annotations:
+              summary: "Platform plugin ib-gateway degraded for 2h"
+              description: "ib-gateway answers but reports degraded — for market-data this is usually stale freshness on part of the universe. Long window on purpose: degraded is common and self-clearing, and a short one would join the alerts that have been firing since August."
+          - exp_labels:
+              severity: warning
+              plugin: market-data
+            exp_annotations:
+              summary: "Platform plugin market-data degraded for 2h"
+              description: "market-data answers but reports degraded — for market-data this is usually stale freshness on part of the universe. Long window on purpose: degraded is common and self-clearing, and a short one would join the alerts that have been firing since August."
