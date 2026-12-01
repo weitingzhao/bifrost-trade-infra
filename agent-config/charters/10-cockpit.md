@@ -117,7 +117,7 @@ Ops 游戏化的表现层：看图台、城市页面、部件库、布局文档�
 
 **街区就是系统的领域，Console 菜单是另一维（按功能的底部菜单），两者分开看（LAW-8，决定 2026-11-20）。** 街区名单从地图线 `GET /api/v1/catalog/status` 读，不手抄；硬件站在 compute 街区。细则在 platform `console/src/domains/owner/city/gen2/RULES.md`「街区就是领域；菜单是另一维」。
 
-仓库：`bifrost-ui`（`@bifrost/ui`：共用组件、样式、City 引擎）、`bifrost-engine`（界面的后端层：读平台、按引擎模型回答）。业务领域自己的页面归各业务领域。领域归属表上还没有 UI 领域，两个仓现在记在 Foundation 代管（LAW-10 一）。
+仓库：`bifrost-ui`（`@bifrost/ui`：共用组件、样式、City 引擎）、`bifrost-engine`（界面的后端层：读平台、按引擎模型回答）。业务领域自己的页面归各业务领域。领域归属表上记作 `ui` 领域，本席位坐席（决定 2026-12-01）；console 里只管呈现的部分归 `ui`，页面归它讲的那件事的领域，清单以 platform `console/domain-ownership.json` 为准。
 
 ## 9. 对外的口子
 
