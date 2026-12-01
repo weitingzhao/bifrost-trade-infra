@@ -342,8 +342,20 @@
 | [TD-594](#td-594) | P3 | delivery | platform `config/d10.yaml` 的头注释还写着「ops-context 也有 D10、两处取严」，读法已改成只读 d10.yaml；文件在 no_d10_paths 里，等下一次真改 D10 一起改 | 不用批 |
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
+| [TD-599](#td-599) | P3 | delivery | 准入策略 `bifrost-platform-pipelinerun` 里还留着已删的 S5 检查器的例外放行（`variables.s5`），没人用、也放不进东西；集群级对象执行口写不了，等下次改这份策略一起删 | 不用批 |
 
 ## 条目
+
+### TD-599
+
+**P3 · delivery · 准入策略里留着已删的 S5 检查器的例外放行**
+
+- **状态**：开（CI 线，2026-12-01）。
+- **证据**：`k8s/platform-rbac/40-admission.yaml` 的 `bifrost-platform-pipelinerun` 有变量 `s5`（第 42 行起），两条校验用 `variables.s5 || (...)` 给名为 `bifrost-ci-s5`、ServiceAccount 为 `bifrost-s5` 的 PipelineRun 开例外（第 89、135 行）。S5 的流水线、Task、ServiceAccount 已随 infra 1784b508 删掉，集群里也没有（`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml -n cicd get sa bifrost-s5` 回 NotFound，12-01 读）。
+- **影响**：没有实害：例外要求的 ServiceAccount 不存在，按它的模板起不来 run。只是一段死规则，读策略的人要多想一步。
+- **为什么现在不删**：ValidatingAdmissionPolicy 是集群级对象，执行口只许写 PriorityClass 和 Node（`bifrost-owner-exec-no-trade`），删它得 Owner 在电脑上 apply；为一段无害的死规则占他一次不值。只改仓库不改集群会让两边不一致，下一个整份 apply 的人会不知不觉带上，所以仓库也先不动。
+- **修法**：下一次因为别的原因改 `40-admission.yaml` 并 apply 时，同一次删掉 `s5` 变量和两处 `variables.s5 ||`，apply 后核 `kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get validatingadmissionpolicy bifrost-platform-pipelinerun -o yaml` 里不再有 s5。
+- **防线**：无可行的：这是一次性的残留，删掉就没了。
 
 ### TD-597
 
