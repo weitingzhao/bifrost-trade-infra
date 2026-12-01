@@ -1,4 +1,5 @@
 # Bifrost Trade stack alerting rules — routed to bifrost-ops-agent webhook receiver.
+# lands: LAW-8.5 kind: do
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
