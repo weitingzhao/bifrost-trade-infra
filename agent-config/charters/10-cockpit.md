@@ -117,12 +117,17 @@ Ops 游戏化的表现层：看图台、城市页面、部件库、布局文档�
 
 **街区就是系统的领域，Console 菜单是另一维（按功能的底部菜单），两者分开看（LAW-8，决定 2026-11-20）。** 街区名单从地图线 `GET /api/v1/catalog/status` 读，不手抄；硬件站在 compute 街区。细则在 platform `console/src/domains/owner/city/gen2/RULES.md`「街区就是领域；菜单是另一维」。
 
+仓库：`bifrost-ui`（`@bifrost/ui`：共用组件、样式、City 引擎）、`bifrost-engine`（界面的后端层：读平台、按引擎模型回答）。业务领域自己的页面归各业务领域。领域归属表上还没有 UI 领域，两个仓现在记在 Foundation 代管（LAW-10 一）。
+
 ## 9. 对外的口子
 
-- 接口：`GET/PUT /api/v1/home/layout`（布局，读给能看 Console 的人，写只给 Owner）。
-- 事件：`home_layout_saved`，账本流 `home:layout`。
-- 存储：布局 JSON 存 artifact，账本记指针，seq 是版本。
-- 用别的领域的数据，只走它们的对外读口。
+| 口子 | 用它的人 | 承诺 | 以谁为准 |
+|---|---|---|---|
+| `GET/PUT /api/v1/home/layout`，事件 `home_layout_saved`，账本流 `home:layout`；布局 JSON 存 artifact，账本记指针，seq 是版本 | Console | 读给能看 Console 的人，写只给 Owner | platform `api/internal/homelayout` |
+| `@bifrost/ui` 的导出入口：`.`、`./styles*`、`./layout`、`./city`、`./city/*`、`./communication` | platform Console、Trade 前端、bifrost-engine（按钉子抄合约类型） | 改公开导出同一提交抬版本号；破坏性变更列出受影响的下游。只有本席位推 ui 的 main | bifrost-ui `package.json` `exports` |
+| 引擎读口 `/engine/v1/*`（`ops.bifrost.lan/engine/`） | 各个界面 | 只读，GET 以外拒绝；自己没有凭据，只带看的人自己的令牌；每个回答是 v1 信封，读失败写明原因、不给空数据；v1 只增字段，破坏性变更出 v2 并和 v1 并存一个版本 | bifrost-engine `README.md` |
+
+用别的领域的数据，只走它们的对外读口。引擎读的是平台的公开读路由，清单在引擎代码里逐条声明，不做任意路径转发。
 
 ## 10. 权限
 
