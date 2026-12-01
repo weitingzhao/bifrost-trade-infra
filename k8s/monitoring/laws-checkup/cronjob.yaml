@@ -5,9 +5,13 @@
 # only reports what it read and what it left out, with the reason.
 #
 # Writes nothing in the cluster. Reads the map (GET /api/v1/catalog/universe),
-# clones the public repositories anonymously from Gitea, posts one record per
-# pair. The reporter token is platform-api's own Secret in this namespace
-# (bifrost-platform-reporter-token); nothing new is created.
+# clones each repository from Gitea with the platform's read-only account, posts
+# one record per pair. Gitea answers no anonymous read. Both credentials are
+# platform-api's own Secrets in this namespace, mounted read-only:
+# bifrost-platform-reporter-token (posts the records) and bifrost-gitea-reader
+# (TD-432's read-only Gitea account, the files username and password); nothing
+# new is created. The reader goes to git as an environment header, never in a
+# URL or an argument, so no log line carries it.
 #
 # Not under Argo: apply with plan_manifest / apply_manifest. Remove with the
 # same, or delete the CronJob; nothing else depends on it.
@@ -35,17 +39,37 @@ data:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
 
+    READER = pathlib.Path(os.environ.get("GITEA_READER_DIR", "/etc/bifrost/gitea-reader"))
+    env = dict(os.environ)
+    try:
+        import base64
+        pair = (READER / "username").read_text().strip() + ":" + (READER / "password").read_text().strip()
+        env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
+                    "GIT_CONFIG_VALUE_0": "Authorization: Basic " + base64.b64encode(pair.encode()).decode()})
+    except OSError:
+        print("no Gitea reader mounted: clones will be refused", file=sys.stderr)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+
     def git(*a):
-        subprocess.run(["git", *a], check=True, capture_output=True, text=True)
+        r = subprocess.run(["git", *a], capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise RuntimeError(f"git {a[0] if a[0] != '-C' else a[2]}: exit {r.returncode}: {r.stderr.strip()[-400:]}")
 
     universe = call("GET", "/api/v1/catalog/universe")["repos"]
     root = WORK / "root"
+    names, missed = [], []
     for u in universe:
         d = root / u["repo"]
-        git("init", "-q", str(d))
-        git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{u['repo']}.git", u["commit"])
-        git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
-    names = [u["repo"] for u in universe]
+        try:
+            git("init", "-q", str(d))
+            git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{u['repo']}.git", u["commit"])
+            git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
+            names.append(u["repo"])
+        except RuntimeError as e:  # one repository that cannot be read must not hide the others
+            missed.append(u["repo"])
+            print(u["repo"], "not read:", e, file=sys.stderr)
+    if not names:
+        sys.exit("no repository of the universe could be read")
     # The scans run from infra main (the rule version they report), the repositories
     # they read stay at the universe's commits.
     tools = WORK / "tools"
@@ -72,7 +96,7 @@ data:
             except Exception as e:  # one refused pair must not hide the others
                 failed += 1
                 print(rec["item"], rec["repo"], "refused:", e)
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failed or missed else 0)
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -102,6 +126,7 @@ spec:
             runAsNonRoot: true
             runAsUser: 65532
             runAsGroup: 65532
+            fsGroup: 65532
             seccompProfile:
               type: RuntimeDefault
           containers:
@@ -116,6 +141,8 @@ spec:
                   value: /work
                 - name: BIFROST_SESSION
                   value: cronjob:laws-checkup
+                - name: GITEA_READER_DIR
+                  value: /etc/bifrost/gitea-reader
                 - name: PLATFORM_PROD_REPORTER_TOKEN
                   valueFrom:
                     secretKeyRef:
@@ -131,12 +158,17 @@ spec:
                 limits: {cpu: "1", memory: 1Gi}
               volumeMounts:
                 - {name: script, mountPath: /etc/laws-checkup, readOnly: true}
+                - {name: gitea-reader, mountPath: /etc/bifrost/gitea-reader, readOnly: true}
                 - {name: work, mountPath: /work}
                 - {name: tmp, mountPath: /tmp}
           volumes:
             - name: script
               configMap:
                 name: laws-checkup
+            - name: gitea-reader
+              secret:
+                secretName: bifrost-gitea-reader
+                defaultMode: 288   # 0440: group-readable, the group being fsGroup below
             - name: work
               emptyDir:
                 sizeLimit: 2Gi
