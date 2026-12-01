@@ -1,6 +1,7 @@
 # The homes of records (RULE, executing LAW-18 一, 二, 五; kept by the
 # legislation line). Each kind of record has one home in the system; a
 # kind not listed here gets its home before anyone writes it.
+# lands: LAW-18.5 kind: answer   (the map reads this list as the homes it shows)
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
 version: 2
