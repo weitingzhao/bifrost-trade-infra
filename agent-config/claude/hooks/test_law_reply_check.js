@@ -40,6 +40,12 @@ test('waiting with nothing in the background gets LAW-5.2', () => {
 test('waiting with a background task started this turn is quiet', () => { // control for the test above
   assert.strictEqual(check('推到 ready/ 了，等它进 main。', { backgroundStarted: true }), null)
 })
+// 2026-12-01 station measurement over 3149 turns: about a quarter of the waiting hits already said what wakes them or what comes next.
+test('waiting that names what wakes it or the next work is quiet', () => {
+  assert.strictEqual(check('等 CI 进 main，门铃挂着。'), null)
+  assert.strictEqual(check('等它合入；同时先做 LAW-19 那几处注释。'), null)
+  assert.strictEqual(check('现在等它自动发到 STG，发布完成的通知会叫醒我。'), null)
+})
 test('startedBackground reads this turn only', () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lrc-')), 't.jsonl')
   const bg = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', input: { run_in_background: true } }] } })
