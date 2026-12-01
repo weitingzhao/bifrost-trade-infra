@@ -343,6 +343,16 @@
 
 ## 条目
 
+### TD-595
+
+**P2 · monitoring · 监控栈的 helm values 自 10-10 起没有上线，helm upgrade 也没有手机上的路**
+
+- **状态**：开（指标线，2026-12-01）。
+- **证据**：Alertmanager 上次成功重载配置是 1791612277（约 10-10，`alertmanager_config_last_reload_success_timestamp_seconds`，临时读数），即最后一次 helm upgrade（revision 17，TD-289 验收）。之后 `scripts/k3s/values-kube-prometheus.yaml` 有 6 处改动没上线：8a360dae（Grafana serviceMonitor 路径）、94e05ae4（资源上限）、d124ab57（待机抑制覆盖 promtail、node-reboot-required）、787bd577（CPU）、9cd7e5e2（关 etcdDatabaseHighFragmentationRatio）、a7dbedb6（关 NodeDiskIOSaturation）。执行口只有 bash、kubectl、git、curl、python3、ssh，网络只通 API 服务器、PROD platform-api、DNS（OWNER_EXEC.md「命令在哪里跑」），没有 helm，也拿不到 chart。
+- **影响**：gpu-server 待机期间 promtail 的 TargetDown 不被抑制，TargetDown@monitoring 每 12 小时进一次 alert.rule.fired，送到判告警的席位（ev-239286 等，11-24 起每天两次）；chart 的 etcd 碎片和 NAS 磁盘 IO 两条误报继续响；仓库里的 values 和线上不一致，读仓库的人会信错。
+- **修法**：给执行口一条跑 helm 的路，三选一由执行口的主人定：执行口镜像带 helm 和 chart（chart 进集群里的 registry 作 OCI）；或在 apply 流水线加一个 helm 渲染步，渲染成清单后走 plan_manifest / apply_manifest；或把 Alertmanager 配置和规则开关从 helm 挪到仓库里的清单。路通了之后先渲染出和线上的整份差异，逐段看完再上（不加 `--wait`，AGENT_FACTS 有写）。
+- **防线**：一条只读检查：Alertmanager 重载时间早于 values 文件最近一次提交超过 N 天就报（指标线可以做成告警，N 由指标线定）。
+
 ### TD-594
 
 **P3 · delivery · `config/d10.yaml` 的头注释过时，文件在 no_d10_paths 里，只能跟下一次真改 D10 一起改**
