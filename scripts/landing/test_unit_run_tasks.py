@@ -7,6 +7,7 @@ step scripts are also run here against a local repository.
 """
 import os
 import re
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -285,7 +286,10 @@ def test_the_sidecar_stops_its_server_and_exits_0_once_the_steps_are_over(path, 
         assert (tmp_path / 'pgdata/stopped-by-pg_ctl').exists()
     finally:
         proc.kill()
-        subprocess.run(['kill', str(pid)], capture_output=True)
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
 
 
 # Control: a server that dies on its own while the steps still run is a failure of the sidecar.
@@ -293,7 +297,8 @@ def test_the_sidecar_stops_its_server_and_exits_0_once_the_steps_are_over(path, 
 def test_a_server_that_dies_by_itself_still_fails_the_sidecar(path, tmp_path):
     proc = start_sidecar(path, tmp_path)
     try:
-        subprocess.run(['kill', str(server_pid(tmp_path))], check=True)
+        # The CI tools image has no kill binary; signal the process directly.
+        os.kill(server_pid(tmp_path), signal.SIGTERM)
         assert proc.wait(timeout=15) == 1
         assert not (tmp_path / 'sidecar-stop/sidecar-stopped').exists()
     finally:
