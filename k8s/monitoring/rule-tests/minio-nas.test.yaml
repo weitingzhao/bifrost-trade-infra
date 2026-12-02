@@ -1,0 +1,82 @@
+# promtool tests for the backup MinIO on the NAS. Origin: the metrics line's inventory 2026-12-02 (TD-610): the
+# three alerts guarding where WAL and base backups go had no test; two of them page. Each: fires, and its control.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: MinIO down or its target gone pages after 5m; answering stays quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="scrapeConfig/monitoring/bifrost-minio-nas",instance="192.168.10.20:9000"}'
+        values: '1x2 0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BifrostMinIONasDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: BifrostMinIONasDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: scrapeConfig/monitoring/bifrost-minio-nas, instance: "192.168.10.20:9000"}
+            exp_annotations:
+              summary: "Backup MinIO on the NAS is unreachable"
+              description: "Prometheus cannot scrape MinIO at 192.168.10.20:9000. WAL archiving and base backups go there; while it is down WAL piles up on the Postgres volumes. On the NAS: sudo docker compose -f /volume1/docker/minio-backup/compose.yaml ps."
+  - name: the scrape target missing entirely also pages
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: BifrostMinIONasDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: scrapeConfig/monitoring/bifrost-minio-nas}
+            exp_annotations:
+              summary: "Backup MinIO on the NAS is unreachable"
+              description: "Prometheus cannot scrape MinIO at 192.168.10.20:9000. WAL archiving and base backups go there; while it is down WAL piles up on the Postgres volumes. On the NAS: sudo docker compose -f /volume1/docker/minio-backup/compose.yaml ps."
+
+  - name: a drive offline pages; healthy with no offline drive stays quiet
+    interval: 1m
+    input_series:
+      - series: 'minio_cluster_drive_offline_total{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '0x2 1x10'
+      - series: 'minio_cluster_health_status{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '1x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BifrostMinIONasDriveOffline
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: BifrostMinIONasDriveOffline
+        exp_alerts:
+          - exp_labels: {severity: critical, job: scrapeConfig/monitoring/bifrost-minio-nas}
+            exp_annotations:
+              summary: "Backup MinIO on the NAS has its drive offline"
+              description: "MinIO answers but reports its drive offline, so every write fails. A restart re-attaches it: sudo docker compose -f /volume1/docker/minio-backup/compose.yaml restart minio."
+
+  - name: under 10% free for 30m warns; 11% stays quiet
+    interval: 1m
+    input_series:
+      - series: 'minio_cluster_capacity_usable_free_bytes{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '9x40'
+      - series: 'minio_cluster_capacity_usable_total_bytes{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '100x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: BifrostMinIONasSpaceLow
+        exp_alerts:
+          - exp_labels: {severity: warning, job: scrapeConfig/monitoring/bifrost-minio-nas}
+            exp_annotations:
+              summary: "NAS volume holding the backups is below 10% free"
+              description: "9% of /volume1 is free. MinIO shares the volume with the other NAS shares, so the backups are not necessarily what is filling it."
+  - name: 11% free stays quiet
+    interval: 1m
+    input_series:
+      - series: 'minio_cluster_capacity_usable_free_bytes{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '11x40'
+      - series: 'minio_cluster_capacity_usable_total_bytes{job="scrapeConfig/monitoring/bifrost-minio-nas"}'
+        values: '100x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: BifrostMinIONasSpaceLow
+        exp_alerts: []
