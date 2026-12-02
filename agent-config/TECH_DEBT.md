@@ -322,11 +322,8 @@
 | [TD-558](#td-558) | P3 | dev | 没有受认可的办法在本机起一套一次性的平台做页面走查 | 不用批 |
 | [TD-563](#td-563) | P2 | security | Owner 级执行口起的后台子进程在卡结束或超时后可能还在跑 | 安全/凭据（要你批） |
 | [TD-564](#td-564) | P2 | observability | PROD 执行口版本落后于平台时没有提示 | — |
-| [TD-570](#td-570) | P3 | cicd | 单元任务并发派发各算容量，可超过 MaxRunning | 不用批 |
-| [TD-571](#td-571) | P2 | cicd | 单元任务超过 20 分钟窗口后不再自动续派 | 不用批 |
+| [TD-570](#td-570) | P3 | cicd | 单元任务派发的容量只在一个进程里是原子的，跨进程仍可能超过 MaxRunning | 不用批 |
 | [TD-572](#td-572) | P2 | cicd | 单元任务回收与重派不读已落库的 unit_run | 不用批 |
-| [TD-573](#td-573) | P2 | cicd | 运行名只取计划号前 8 位，碰撞后任务派不出去 | 不用批 |
-| [TD-574](#td-574) | P2 | cicd | 仓库根 Go 模块无法构建模块级计划 | 不用批 |
 | [TD-575](#td-575) | P3 | cicd | 单元任务续派每轮仍重算年轻提交的计划 | 不用批 |
 | [TD-578](#td-578) | P2 | owner-exec | 还有几件事 Owner 只能在电脑上办：Mac 执行口读不到钥匙串、解冻的签名、一次性库步骤、装进集群的自举清单、auto mode 规则的 CLI 补核 | 不用批 |
 | [TD-579](#td-579) | P1 | governance | Owner 定的法还有 8 条没落进规则文件（`OWNER_LAW.md` 标「未落」的行） | 其中 5 条要你重签发布规则 |
@@ -482,7 +479,7 @@
 
 - **状态**：开（CI 线，2026-12-01）。
 - **证据**：集群 cicd 里的 `bifrost-deliver-platform` 每次都跑 `build-platform-api` 和 `build-platform-console`，两步都没有 `when` 条件；`bifrost-deliver-stg` 每次都跑 `build-all-apis`、`build-frontend`、`build-worker`，也都没有条件（`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml -n cicd get pipeline <名字> -o json`，12-01 读；源文件在 `k8s/cicd/tekton/`）。自动发布的 `platform-stg` 一行把 platform、ui、infra 三个仓库的 head 当成一套一起发（bifrost-platform `api/internal/headrelease/deliverables.yaml`）。
-- **已经成立的部分**：每个产品有自己的交付流水线；平台有自己的发布间隔（`min_gap_minutes: 20`）和 PROD 批量发布时段（`PROD_RELEASE_HOURS`）。
+- **已经成立的部分**：每个产品有自己的交付流水线；平台有自己的发布间隔（`min_gap_minutes: 20`）。
 - **影响**：只改 console 也会重新构建、重新上线 api，反过来也一样；镜像构建占节点磁盘写入的大头（deliverables.yaml 11-19 的读数），多余的那一半是白写的；一层出错会拖住另一层的发布。
 - **修法**：交付流水线按这次和上次发布之间的改动，只构建、只发改了的那一层：没改的一层沿用上次的镜像，`promote-images` 只给改了的镜像打新标签。或者把前端和后端拆成两条交付线，各有自己的发布间隔。做完在交付清单旁登记 `lands: LAW-11.4 kind: do`。
 - **防线**：交付记录里写明每一层这次是新构建的还是沿用的；CI 线的读数统计「只改一层却两层都重发」的次数，应当是 0。
@@ -702,27 +699,13 @@
 
 ### TD-570
 
-**P3 · cicd · 单元任务并发派发各算容量，可超过 MaxRunning**
+**P3 · cicd · 单元任务派发的容量只在一个进程里是原子的，跨进程仍可能超过 MaxRunning**
 
-- **状态**：未开始；独立复核 2026-11-13 发现，CI 线核实成立，统筹定这一轮不修。
-- **Claim**：MaxRunning 只是单次 List 快照的预算；不同提交并发推进没有跨调用、跨进程的容量预约。
-- **证据**：platform `api/internal/server/units_dispatch.go:131-144,189-201` 先计数再创建；`:228-229` 的锁只保护同一 receiver 的回收，不保护 HTTP 派发，也不跨 api/workers 进程。
-- **影响**：两个提交同时在派时会超过 12 个。CI 线裁定时当天没同时派过。
-- **修法方向**：未定。
-- **防线 / 验收**：线程安全 fake 用 barrier 让两个不同提交在 MaxRunning=1 时先各自 List 到空，再 Create；断言实际 running 不超过 1（当前会到 2）。
-- **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 2 项；`codex/reports/review-unit-dispatch.md` 第 2 项（两份均相对本次共享笔记根目录）。repos: bifrost-platform。
-
-### TD-571
-
-**P2 · cicd · 单元任务超过 20 分钟窗口后不再自动续派**
-
-- **状态**：未开始；独立复核 2026-11-13 发现，CI 线核实成立，统筹定这一轮不修。
-- **Claim**：续派只看最新 TaskRun 的创建时间；正常长任务完成或 30 分钟超时后，待派任务与重试都可能永久停留，须再次请求推进。
-- **证据**：platform `api/internal/server/units_dispatch.go:45-50,256-258,373-380`；`api/internal/unitexec/dispatch.go:31,139` 的任务超时为 30 分钟。
-- **影响**：CI 线裁定时当天最长的任务 128 秒，离 20 分钟很远；所有运行都超过 20 分钟未结束时，后排任务不再起，30 分钟超时也不会自动重派。
-- **修法方向**：续派条件改为「这个提交还有没结束的任务，或最近一次建任务不到 N 分钟」。
-- **防线 / 验收**：MaxRunning=1、计划含两个任务，t=0 起第一项，t=21 分钟完成，断言第二项自动创建；再覆盖 t=30 分钟超时后自动创建 attempt 2。
-- **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 3 项；`codex/reports/review-unit-dispatch.md` 第 3 项（两份均相对本次共享笔记根目录）。repos: bifrost-platform。
+- **状态**：一半已修（platform `306af400`，2026-12-02）：`unitexec.Advance` 先查账本，再用包级锁把「列出在跑的、计数、逐个创建」做成一步，同一进程里并发的 Advance 不再各算各的空位（`advance_test.go` `TestConcurrentAdvancesHoldMaxRunning`，`-race` 也绿）。剩下跨进程那一半。
+- **Claim**：锁只在一个 platform-api 进程里；证据路由和接收 pass 若在不同 Pod、或多副本同时派，仍各自读到同样的空位。
+- **影响**：最坏超出的量约等于同时派发的进程数减一；现在 PROD 只有一个 platform-api 副本，碰不上。
+- **修法方向**：只让一个角色负责派发，或用 k8s Lease / ResourceQuota 做跨进程预约。副本数加到 2 以上之前做。
+- **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 2 项。repos: bifrost-platform。
 
 ### TD-572
 
@@ -735,30 +718,6 @@
 - **修法方向**：结算时把库里同钥匙的 unit_run 也读进来，并让重派判断使用持久化历史。
 - **防线 / 验收**：两片任务中片 0 完成落库后清理其 TaskRun，再完成片 1 并重启 receiver，应能结算且不重跑片 0；attempt 1、2 均 infra 落库后清理对象，再 advance 不得重置重试预算。
 - **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 4 项；`codex/reports/review-unit-dispatch.md` 第 4 项（两份均相对本次共享笔记根目录）。repos: bifrost-platform。
-
-### TD-573
-
-**P2 · cicd · 运行名只取计划号前 8 位，碰撞后任务派不出去**
-
-- **状态**：未开始；独立复核 2026-11-13 发现，CI 线核实成立，统筹定这一轮不修。
-- **Claim**：List 按完整 PlanID 区分计划，Create 的名字却仅取前 8 位；另一个计划的 AlreadyExists 被误计为 Present。
-- **证据**：platform `api/internal/unitexec/dispatch.go:55-74`；`api/internal/server/units_dispatch.go:138-140,193-199`；`api/internal/delivery/unit_taskruns.go:41-44`。
-- **影响**：碰撞后后一个计划永远派不出去。CI 线裁定记录：8 位十六进制，约 6.5 万个计划时生日碰撞概率达一半量级，当天共 4 个计划。
-- **修法方向**：名字使用 16 位，或撞名时比对标签里的整个计划号。
-- **防线 / 验收**：Plan.Repo=r，唯一任务 Unit=api/a、Task=test、Key 为 64 个 a；Commit 分别为 `00000000000000000000000000000000000055a9` 和 `0000000000000000000000000000000000017cd9`，PlanID 为 `e097de7a146eae7e`、`e097de7a119a019f`，Seq=0/Attempt=1 当前都得 `unit-e097de7a-0`；测试须断言不冲突，或不同完整 plan label 的 AlreadyExists 不得算 Present。
-- **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 5 项；`codex/reports/review-unit-dispatch.md` 第 5 项（两份均相对本次共享笔记根目录）。repos: bifrost-platform。
-
-### TD-574
-
-**P2 · cicd · 仓库根 Go 模块无法构建模块级计划**
-
-- **状态**：未开始；独立复核 2026-11-13 发现，CI 线核实成立，统筹定这一轮不修。
-- **Claim**：合法的 Go root=. 被转为空串，模块级任务直接拿它当 unit，无法通过 unitName 校验，整个计划构建失败。
-- **证据**：platform `api/internal/unitplan/plan.go:147-150,160-168,188-204`；`api/internal/unitplan/manifest.go:82-94` 不拒绝 Go root=.。
-- **影响**：platform 的 Go 模块在 api/ 下，碰不上；别的仓库接进来、Go 模块在根上时会碰上，计划中的任务无法派发。
-- **修法方向**：未定。
-- **防线 / 验收**：树含根目录 go.mod（module example.com/m）、a.go；合法 YAML manifest 为 version=1，模块 name=api/kind=go/root='.'，vet.per=module；ParseManifest 通过后 Build 应成功产出模块级任务，当前报空串不是合法单元名。
-- **出处**：共享笔记 `ci-w1/review-unit-dispatch-verdicts.md` 第 6 项；`codex/reports/review-unit-dispatch.md` 第 6 项（两份均相对本次共享笔记根目录）。repos: bifrost-platform。
 
 ### TD-575
 
