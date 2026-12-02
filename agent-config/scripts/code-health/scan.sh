@@ -329,6 +329,25 @@ add_metric code.ops-hardcoded-facts.rocket "hard-coded facts in Ops source" rock
   "date $(ops_kind date), state $(ops_kind state), count $(ops_kind count)" "$ops_facts"
 fi
 
+# ---------------------------------------------------------------- metric 6
+# Raw colours in Console source: a hex colour, an rgb()/hsl() literal or a Tailwind palette class
+# used where a colour token belongs. A CSS custom property definition is the token itself and is not
+# counted; comments and test code are not. A new raw colour is paid for by moving one to a token.
+# Rules: ops-raw-colours.awk.
+if want bifrost-platform; then
+# Every exclude carries the console/src/ prefix: with all includes under one directory, git ignores an
+# exclude written without it and lists nothing.
+colour_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'console/src/*.css' \
+  ':(exclude)console/src/*.test.ts' ':(exclude)console/src/*.test.tsx' ':(exclude)console/src/*.spec.ts' \
+  ':(exclude)console/src/*.spec.tsx' ':(exclude)console/src/*/__fixtures__/*' ':(exclude)console/src/*/__tests__/*' \
+  ':(exclude)console/src/test/*' ':(exclude,icase)console/src/*fixture*')"
+raw_colours="$(cd "$ROOT/bifrost-platform" && xargs -0 awk -f "$SCRIPT_DIR/ops-raw-colours.awk" < "$colour_files")"
+raw_colours_n=$(printf '%s' "$raw_colours" | grep -c . || true)
+add_metric code.ops-raw-colours.rocket "raw colours in Console source" rocket bifrost-platform \
+  "$raw_colours_n" OPS_RAW_COLOURS_PLATFORM_BASELINE \
+  "$(printf '%s\n' "$raw_colours" | cut -d: -f1 | sort -u | grep -c . || true) files" "$raw_colours"
+fi
+
 # ---------------------------------------------------------------- report
 # HEAD of the governance repo is the freshness anchor: a stored reading whose
 # commit is behind the current HEAD is stale, and the UI must say so rather
