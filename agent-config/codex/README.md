@@ -74,6 +74,25 @@ trusted_hash = "sha256:54ead03e5d5092a3d63f264a99879a710eb716396910dee4542061b0b
 
 `~/.codex/AGENTS.md`：一段带条件的指针。在 `/stocks` 或 `~/agent-work` 下工作时先读 `/stocks/AGENTS.md`，别的项目不受影响。需要它的原因：Codex 从 git 根往下找 `AGENTS.md`，而 `/stocks` 不是 git 仓库。实测在子仓库（如 `bifrost-trade-frontend`）和 `~/agent-work` 的 worktree 里，Codex 都读不到根目录那份。
 
+## 工坊的开工和收工钩子（TD-601，2026-12-02 实测 codex-cli 0.171.0-alpha.13）
+
+`~/.codex/hooks.json` 里再加两条（同样要 trust，见安装第 4 步）：
+
+```json
+"SessionStart": [
+  {"hooks": [{"type": "command", "command": "/usr/bin/env -u CLAUDE_CODE_HOST_SESSION_ID /usr/bin/python3 \"${BIFROST_WORKSPACE:-$HOME/Desktop/stocks}/.claude/hooks/seat-card.py\"", "timeout": 10}]}
+],
+"Stop": [ …心跳那条…,
+  {"hooks": [{"type": "command", "command": "/opt/homebrew/bin/node \"${BIFROST_WORKSPACE:-$HOME/Desktop/stocks}/bifrost-trade-infra/agent-config/codex/codex-stop.js\"", "timeout": 10}]}
+]
+```
+
+- 开工：`seat-card.py` 输出 `hookSpecificOutput.additionalContext`，Codex 把它作为一条 developer 消息放进上下文（实测：钩子输出里的口令，Codex 原样复述出来）。内容是进门路和 `law_prompts.STARTUP`；`env -u` 去掉从 Claude 会话继承来的会话号，免得认成那个 Claude 的席位。派活起的 Codex 另有进门卡，两份都在不冲突。
+- 收工：载荷里有 `last_assistant_message`、`transcript_path`（rollout jsonl）、`turn_id`、`stop_hook_active`。`codex-stop.js` 用 `law-reply-check.js` 的同一套检查；输出 `{"decision":"block","reason":…}` 时 Codex 把理由作为 hook prompt 再跑一轮，那一轮的 Stop 带 `stop_hook_active: true`，不再查。
+- 没接的：Owner 原话和「记下了」计数（TD-608）。
+- 检查器 `check-codex-guard.py` 对这两条报警告（没装、没 trust、开工钩子不出跨线条款）。
+- `codex exec` 不带终端时要 `</dev/null`，否则一直等 stdin。
+
 ## 取值和理由
 
 | 设置 | 取值 | 理由 / 影响 |

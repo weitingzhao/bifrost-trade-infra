@@ -179,6 +179,31 @@ def heartbeat_warnings(resp: dict) -> list[str]:
     return warns
 
 
+# Station hooks (TD-601, 2026-12-02): the entry card with the cross-line clauses at session start, and the reply
+# check at stop. Warnings, like the heartbeat: an untrusted one is skipped silently, tool calls are not affected.
+STATION_HOOKS = (("sessionStart", "seat-card.py"), ("stop", "codex-stop.js"))
+STARTUP_HEAD = "跨线的做法"
+
+
+def station_warnings(resp: dict) -> list[str]:
+    warns: list[str] = []
+    for entry in resp.get("result", {}).get("data", []):
+        where = entry["cwd"]
+        for ev, script in STATION_HOOKS:
+            hooks = [h for h in entry["hooks"] if h["eventName"] == ev and script in h["command"]]
+            if not hooks:
+                warns.append(f"{where}: no {ev} hook runs {script} (README, hooks.json)")
+            for h in hooks:
+                if not h["enabled"] or h["trustStatus"] != "trusted":
+                    warns.append(f"{where}: {h['key']} is {h['trustStatus']}; re-trust it (README, install step 4)")
+                elif ev == "sessionStart":
+                    payload = json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "-"})
+                    r = subprocess.run(["sh", "-c", h["command"]], input=payload, capture_output=True, text=True, timeout=30)
+                    if STARTUP_HEAD not in r.stdout:
+                        warns.append(f"{where}: {h['key']} printed no cross-line clauses ({r.stderr.strip()[:200]})")
+    return warns
+
+
 def probe() -> list[str]:
     fails: list[str] = []
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="codex-guard-probe-"))
@@ -243,7 +268,7 @@ def main() -> int:
                 fails.append(f"{where}: matcher {h['matcher']!r} does not cover every tool")
             fails += [f"{where}: {f}" for f in smoke_hook(h["command"])]
 
-    warns = heartbeat_warnings(resp)
+    warns = heartbeat_warnings(resp) + station_warnings(resp)
 
     if "--probe" in sys.argv[1:]:
         fails += probe()

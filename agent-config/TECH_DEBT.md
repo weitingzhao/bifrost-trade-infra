@@ -410,15 +410,14 @@
 - **验收**：`kubectl -n bifrost-platform-prod get cm -o json | jq` 统计最大的 `platform-state-*` < 200KB；审计读口能读到 500 条以前的记录。
 - **审批**：审批、问题的存储归审批线；搬审计和定方案 Foundation 自己定。
 
-### TD-601
+### TD-608
 
-**P3 · station · 直接起的 Codex 开工时没人把跨线条款放到它面前**
+**P3 · station · Codex 会话不上报 Owner 原话和「记下了」计数**
 
 - **状态**：开（工坊，2026-12-02）。
-- **证据**：审计结论 9296b7f1 判「部分」。Claude 由 `agent-config/claude/hooks/seat-card.py` 在 SessionStart 和压缩后加载 `law_prompts.STARTUP`；派活起的 Codex 由 `scripts/agent-host/codex-card.py` 写进进门卡（d25246ff）；终端里直接起的 Codex 只有 `agent-config/AGENTS.md` 的指针（fb62f0e8），读不读靠它自己。
-- **修法**：给 `~/.codex/hooks.json` 加 SessionStart 钩子，输出 `law_prompts.STARTUP`、`ASK`（可复用 seat-card.py）。先实测 Codex SessionStart 的载荷和 additionalContext 是否生效（`agent-config/codex/README.md` 记着 Codex 的会话类钩子字段没核实）；改 hooks.json 要重新 trust。
-- **防线**：`scripts/agent-host/test_codex_card.py` 已断言进门卡带 LAW-2.6、9.1、5.3；钩子落地后在 `check-codex-guard.py` 里加一条：SessionStart 输出含 `STARTUP` 首行。
-- **为什么现在不做**：直接起的 Codex 少（席位和临时活都走 dispatch.sh），要先花一轮实测和 trust；成本只定先后。
+- **证据**：`agent-config/codex/codex-stop.js` 只做回复检查。`report-owner-said.js` 只认 Claude 记录（`type:user`、`origin.kind:human`、UUID 文件名、`local_` 会话号）；`report-noted.js` 只收 `local_` 会话号、harness 写死 `claude`。Codex 会话号是 UUID（载荷 `session_id`），派活的是 `codex-` 开头。
+- **修法**：先问平台 `owner-said`、`noted-counts` 两个端点收不收非 `local_` 的会话号（不收是平台合约，归平台）；收就按 rollout 格式（`response_item` 的 user / assistant message、function_call）写 Codex 分支，挂进 codex-stop.js。
+- **防线**：`agent-config/codex/test_codex_stop.js` 加 Codex 载荷的上报用例。
 
 ### TD-600
 

@@ -503,3 +503,12 @@
 - `scripts/k3s/test_nfs_client_on_join.py`：断言 node-join.sh 里装客户端和只读挂载在装 k3s 之前；断言节点表脚本里没有手写的 IP。
 - 覆盖不到的：老的 `join-bifrost-agent.sh` 没改（新节点走 node-join.sh）；已在集群里的节点有没有装，靠这次 06 补装和 07 的 11-04 手装，没有逐台核；cicd 命名空间里卡在挂卷的 Pod 没有告警，CI 线已转给指标线。
 
+### Codex 开工也看到跨线条款，收工也查回复（TD-601，2026-12-02 关）
+
+出处：2026-12-02 审计结论 9296b7f1 判「部分」：直接起的 Codex 开工时只有 AGENTS.md 里的指针，Claude 和派活的 Codex 都由钩子或进门卡放到面前。
+
+- `~/.codex/hooks.json` 的 SessionStart 跑 `seat-card.py`，Stop 跑 `agent-config/codex/codex-stop.js`（README「工坊的开工和收工钩子」）；2026-12-02 实测钩子输出进上下文、block 能续一轮。
+- `agent-config/codex/check-codex-guard.py`：两条没装、没 trust、开工钩子不出「跨线的做法」时报警告（治理检查在装了 codex 的机器上跑它）。
+- `agent-config/codex/test_codex_stop.js`：UTC 时刻要续一轮、续的那一轮不再查、干净回复不续。
+- 覆盖不到的：别的机器上的 `~/.codex` 要各自装；Owner 原话和「记下了」计数没接（TD-608）。
+
