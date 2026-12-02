@@ -118,6 +118,11 @@
       "taskspec_sha256": "4ff7402666713512f7ac2e71b621e32417a784dcff3ad24d659db70a0135bbae"
     },
     {
+      "pipeline": "bifrost-ci-platform",
+      "task": "resolve-infra",
+      "taskspec_sha256": "a79b6b89b16a1d83c0f0ed523fc0f245b74564ba87dd92ec09aaa379348ba5ae"
+    },
+    {
       "pipeline": "bifrost-ci-frontend",
       "task": "resolve-ui",
       "taskspec_sha256": "4ff7402666713512f7ac2e71b621e32417a784dcff3ad24d659db70a0135bbae"

@@ -57,12 +57,13 @@ spec:
       type: string
       default: main
       description: The bifrost-platform commit or branch under test — a push webhook sends a SHA.
-    # Infra is cloned at its own default branch. It was cloned at `revision`
-    # too, which is the platform SHA and does not exist in infra, so every
-    # webhook run failed at clone-infra.
+    # "pinned" clones the infra commit the tested platform commit pins in
+    # bifrost.units.yaml (resolve-infra; no pin readable, infra main), so an
+    # infra change reaches platform CI with the platform commit that moves the
+    # pin, not as a red on whoever lands next. A branch or SHA clones that.
     - name: infraRevision
       type: string
-      default: main
+      default: pinned
     # Same for bifrost-ui. Without it the Console type-check could not resolve
     # @bifrost/ui, and all 10 runs that reached test-console failed there.
     # R0E (2026-11-25): "stable" clones bifrost-ui's stable pin, the newest ui commit the
@@ -148,6 +149,49 @@ spec:
               print("uiRevision %s -> %s" % (requested, out))
               with open("$(results.revision.path)", "w") as handle:
                   handle.write(out)
+    - name: resolve-infra
+      runAfter: [clone]
+      params:
+        - name: requested
+          value: $(params.infraRevision)
+      taskSpec:
+        params:
+          - name: requested
+            type: string
+        workspaces:
+          - name: source
+        results:
+          - name: revision
+        steps:
+          - name: resolve
+            image: python:3.11-slim-bookworm
+            env:
+              - name: REQUESTED
+                value: $(params.requested)
+            script: |
+              #!/usr/bin/env python3
+              import os, re
+              requested = os.environ["REQUESTED"].strip() or "main"
+              out = requested
+              if requested == "pinned":
+                  out = "main"
+                  path = "$(workspaces.source.path)/bifrost-platform/bifrost.units.yaml"
+                  try:
+                      text = open(path, encoding="utf-8").read()
+                      pin = re.search(r"^\s*bifrost-trade-infra:\s*\{\s*commit:\s*([0-9a-f]{40})\b", text, re.M)
+                      if pin:
+                          out = pin.group(1)
+                          print("infra pin of the platform commit: %s" % out)
+                      else:
+                          print("bifrost.units.yaml pins no infra commit; cloning infra main")
+                  except OSError as exc:
+                      print("bifrost.units.yaml unreadable (%s); cloning infra main" % exc)
+              print("infraRevision %s -> %s" % (requested, out))
+              with open("$(results.revision.path)", "w") as handle:
+                  handle.write(out)
+      workspaces:
+        - name: source
+          workspace: source
     - name: clone-ui
       taskRef:
         name: bifrost-git-clone-gitea
@@ -168,7 +212,7 @@ spec:
         - name: url
           value: $(params.giteaBase)/bifrost-trade-infra.git
         - name: revision
-          value: $(params.infraRevision)
+          value: $(tasks.resolve-infra.results.revision)
         - name: subdir
           value: bifrost-trade-infra
       workspaces:
