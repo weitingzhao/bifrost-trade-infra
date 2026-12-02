@@ -346,6 +346,42 @@
 
 ## 条目
 
+### TD-611
+
+**P3 · metrics · 几条告警的形状会误报或漏报，还留着死文件**
+
+- **状态**：开（指标线盘点，2026-12-02）。
+- **证据**：`k8s/monitoring/bifrost-alerting-rules.yaml:1233` `BifrostTraefikNoBackend503` 是 critical、会推手机，没有 `for:`，按原始计数器加 `offset 5m` 算（10 天里 14 次评估处于 firing，真故障还是抖动没核）；`:1195` RouteMiss404 同形。`:1088` IB 期权缓存、`:1127` PlatformAuthNotLoaded 不分 STG/PROD 命名空间。`bifrost-maintainer-rules.yaml:235` 用 `absent_over_time[14d]`，长过保存期 10 天。`td-d2-postgres-rules.yaml` 没进 kustomization、写死 Pod 名；`drills/bus-alert-delivery-drill-2026-11-20.yaml` 过期，且与正式规则重名。
+- **修法**：先查 503 那 14 次对应的 Traefik 日志，再定 `for:` 或改成 `increase()`；两条混环境的规则按 namespace 分开；窗口改到保存期内；删两份死文件。
+- **防线**：每条改动带 promtool 用例（`rule-tests/`）。
+
+### TD-610
+
+**P2 · metrics · 告警测试覆盖 30%，备份类告警在数据消失时静默**
+
+- **状态**：在做（指标线，2026-12-02）。
+- **证据**：128 条告警里 39 条有 `alert_rule_test`（`k8s/monitoring/rule-tests/`）；`check_alert_routing.py:77` 当作会推手机的那批（PostgresBackupFailed/Missing、MinIONas*、LogicalBackup*、ClusterNodeDown、AlertmanagerWebhookFailing）都没测。ClusterStateBackupStale、LogicalBackupMissing/DrillStale（`bifrost-alerting-rules.yaml:354`、`:368`）、PostgresBackupMissing（`:288`）、PostgresInstanceMissing（`:689`）、RedisDown（`:141`）、DbPrivilegeDrift、ResearchCronJobStale（`:1015`）没有 `absent()` 兜底，数据消失时不响。`BifrostAlertRuleFileNotLoaded`（`bifrost-compute-module-readout.yaml:133`）只看两个文件，另外六个丢了 release 标签不报（11-14 丢过 71 条规则）。
+- **修法**：先给会推手机的那批补用例和 `absent()`；规则加载告警改成按 PrometheusRule 清单逐个看。
+- **防线**：补齐后，在 `check_alert_rules.py` 里让会推手机的告警必须有用例。这是加检查（往严），做成提议交 Owner 定（LAW-9）。
+
+### TD-609
+
+**P2 · metrics · 评估读口有几处会报出错的数，而不是「没量」**
+
+- **状态**：在做（指标线，2026-12-02）。
+- **证据**（platform `api/internal/evalreadings/`）：保存期检查只看 `w.Days > 10`（`evalreadings.go:244`、`alerts.go:28`、`bus.go:41`），不看窗口多旧，超出 10 天保存期的窗口把 `alert_activations` 报成 0（`alerts.go:46-48`）；成功率不设最少样本数（`ledger.go:233`、`:247`，`lines.go:144`，`actions.go:107`），1 次运行就报 0 或 1、状态 ok；`owner_actions` 和 `owner_wait_p50_seconds` 把过期、规则自动批的卡也算进去（`ledger.go:262-267`），`line_owner_wait` 只算本人批的（`lines.go:223`），两边对不上；`main_to_prod_p50_seconds` 取窗口里的第一次部署，旧提交重发会算成很长的前置时间（`ledger.go:423`）。
+- **修法**：按 `To` 离现在多远判保存期；成功率给 MinSamples；owner_* 按 `decided_by == owner` 过滤；前置时间取提交第一次到 PROD。改口径的升 definition_version。
+- **防线**：每条一个用例（窗口超出保存期 → unmeasured；1 个样本 → too_few；非本人批的卡不计）。
+
+### TD-608
+
+**P2 · metrics · 同一个已结束窗口，读两次可能得到不同的数；每日简报的数和读口不一样**
+
+- **状态**：在做（指标线，2026-12-02）。
+- **证据**：5 秒内没读到会话尾注的提交，记成 seat `unknown` 或 Work `unrecorded`，读数状态仍是 ok，只在备注里说（platform `evalreadings/wallblocks.go:330-365`、`lines.go:126-145`、`progress.go:214-263`）；`lane_last_commit_age_days` 会因此把还在干活的线算成「已停」。读不到的提交不进缓存，每次请求都重读（`wallblocks.go:144-148`）。每日简报调读口时没传 `DomainOf`、`MapStatus`（`server/bus_wire.go:282`），简报里 line_* 全是 unknown、law_landing_* 永远没量，读口同一版本却有数。
+- **修法**：有未读提交时，依赖尾注的读数状态标成部分（或 too_few），不标 ok；简报改用和读口同一份 Lookups。结果缓存（platform 3ec90277）已让未读的窗口只缓存一分钟，下一次读会补上。
+- **防线**：用例：未读 > 0 时 lane_* 不报「已停」；简报与读口同窗同值。
+
 ### TD-607
 
 **P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
