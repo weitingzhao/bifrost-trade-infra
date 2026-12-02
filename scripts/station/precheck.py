@@ -62,7 +62,10 @@ def check(checkout, commit='HEAD', fetch=True):
     sha = git(checkout, 'rev-parse', commit).stdout.strip()
     repo = repo_name(checkout)
     if repo not in landing_repos():
-        out.append(('refuse', 'landing-repo', f'{repo} 不在 LANDING_REPOS（{", ".join(landing_repos())}）：用 scripts/release/push-main.sh'))
+        # Not a refusal: this check is only about landing through ready/. Origin: 2026-12-02, a dispatched Codex
+        # read "会被拒 landing-repo" on a bifrost-ui agent branch as a block and stopped without committing.
+        return sha, [('na', 'landing-repo', f'{repo} 不走 ready/ 合入（LANDING_REPOS 是 {", ".join(landing_repos())}），这份检查不适用：'
+                      '推 main 用 scripts/release/push-main.sh；推别的分支照任务书推，不用这份检查')]
     commits = git(checkout, 'rev-list', '--reverse', f'origin/main..{sha}').stdout.split()
     if not commits:
         out.append(('refuse', 'ready-branch', f'{sha[:12]} 相对 origin/main 没有新提交'))
@@ -87,7 +90,9 @@ def main(argv):
     checkout = pathlib.Path(argv[0]).resolve()
     sha, found = check(checkout, argv[1] if len(argv) > 1 else 'HEAD')
     for level, rid, text in found:
-        print(f'[{"会被拒" if level == "refuse" else "提醒"}] {rid}: {text}')
+        print(f'[{ {"refuse": "会被拒", "na": "不适用"}.get(level, "提醒") }] {rid}: {text}')
+    if any(level == 'na' for level, _, _ in found):
+        return 0
     print('[没查] ci-green-on-current-main: 集群里的 CI 这里跑不了，推之前本地跑改动目录的测试（howto.py land 的 ci_red）')
     refused = any(level == 'refuse' for level, _, _ in found)
     if not refused:

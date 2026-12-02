@@ -58,9 +58,12 @@ profile=()
 if [[ -f "$HOME/.codex/bifrost-seat.config.toml" && " $* " != *" -p "* && " $* " != *" --profile "* ]]; then
   profile=(-p bifrost-seat)
 fi
+# codex exec reads stdin when it is not a terminal: started in the background without </dev/null it waits
+# there forever (2026-12-02, a World dispatch hung 2 h 45 min). Resuming a run: codex -p bifrost-seat … exec resume
+# (exec resume does not take -p after it).
 BIFROST_DISPATCH_TOKEN="$(cat "$HOME/.config/bifrost/lineage-reporter.token")" \
 python3 "$wrapper" \
   --url http://192.168.10.100:30876 --session local_accccb4e-dispatch --run-key "$run_key" \
   --root "${node%%:*}" --node "$node" --description "$dir/desc.json" --report "$dir/REPORT.md" \
   --state-dir "$dir/.dispatch-$run_key" --repo "$dir" \
-  -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true -m gpt-6-astra -c model_reasoning_effort="high" ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says."
+  -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true -m gpt-6-astra -c model_reasoning_effort="high" ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says." </dev/null
