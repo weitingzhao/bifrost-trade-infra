@@ -78,7 +78,7 @@ usage() {
 }
 die() {
   echo "push-main: $*" >&2
-  # wall: script.push_main.refuse law: LAW-17 二 guards: a commit reaching main that CI did not judge green, that does not fast-forward, that fails the fast tests or the code-health scan, or while its repositories' release window is held (every such refusal exits here) revoke: when every repository lands through ready/ and its admission reviewed: 2026-12-02
+  # not-a-wall: the one exit the push's walls share; each check names its own wall where it refuses
   exit 1
 }
 NO_LINEAGE=""
@@ -231,6 +231,7 @@ window() {
         echo "push-main: the release window is held for $what, not $repo; pushing"
         return 0
       fi
+      # wall: script.push_main.window law: LAW-5 九 guards: a push to main while a release window is held for the repository revoke: when releases no longer share one window reviewed: 2026-12-02
       die "the release window is open${what:+ for $what}; nothing pushed. This script pushes only while no window is held for $repo: push first and hold the window after, for the sync or the release that follows. A lane's commit goes in through ready/<name> (docs/RELEASE.md), which does not read the window" ;;
     *) die "cannot read the release window (exit $rc); nothing pushed" ;;
   esac
@@ -321,6 +322,7 @@ window
 
 git -C "$top" fetch --quiet origin main
 git -C "$top" merge-base --is-ancestor origin/main "$commit" ||
+  # wall: script.push_main.fast_forward law: LAW-7 二 guards: main moving to a commit that rewrites what CI tested as main (a push that does not fast-forward) revoke: when every repository lands through ready/ reviewed: 2026-12-02
   die "$commit does not fast-forward origin/main of $repo; rebase onto it first"
 if [[ "$(git -C "$top" rev-parse origin/main)" == "$commit" ]]; then
   echo "push-main: $repo main is already $commit"
@@ -575,6 +577,7 @@ ci() {
       2)
         if [[ "$SECONDS" -ge "$deadline" ]]; then
           rm -rf "$runs"
+          # wall: script.push_main.ci_green law: LAW-7 二 guards: a commit reaching main whose own CI run did not succeed, so main holds an artifact nobody judged green revoke: when every repository lands through ready/ reviewed: 2026-12-02
           die "CI of $repo $commit has not succeeded within ${CI_WAIT}s ($(tr '\n' ' ' <<<"$out")); nothing pushed. CI runs on a push of the branch to Gitea: git push origin <branch>"
         fi
         if ! $said; then
@@ -585,6 +588,7 @@ ci() {
         ;;
       *)
         rm -rf "$runs"
+        # wall: script.push_main.ci_red dup-of: script.push_main.ci_green reviewed: 2026-12-02
         die "$(tr '\n' ' ' <<<"$out"); nothing pushed. Fix it on the branch, or push with --allow-red <reason> if the Owner accepts it"
         ;;
     esac
@@ -632,6 +636,7 @@ fi
 if $gated; then
   rc=0
   bash "$SCAN" --root "$tmp" --repo "$repo" || rc=$?
+  # wall: script.push_main.code_health dup-of: githook.platform.code-health reviewed: 2026-12-02
   [[ "$rc" -eq 0 ]] || die "code-health refused $commit of $repo (exit $rc); nothing pushed"
 elif ! $CI_JUDGED; then
   echo "push-main: $repo has no code-health task in CI; not scanned (scan.sh is not CI's judgment of this repository: a run of it by hand says nothing about $commit)"
@@ -641,6 +646,7 @@ if $testing; then
   started=$SECONDS
   rc=0
   run_tests "$tmp/$repo" || rc=$?
+  # wall: script.push_main.fast_tests law: LAW-7 二 guards: a commit reaching main that fails its repository's fast tests on a clean checkout revoke: when every repository lands through ready/ reviewed: 2026-12-02
   [[ "$rc" -eq 0 ]] || die "the tests of $repo failed on $commit (exit $rc); nothing pushed"
   echo "push-main: the tests of $repo passed ($((SECONDS - started)) s)"
 elif [[ -n "$SKIP_TESTS" ]]; then
