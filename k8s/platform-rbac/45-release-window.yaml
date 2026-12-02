@@ -4,7 +4,7 @@
 # PROD only: STG observes. Found by the first real release.sh stg run
 # (2026-10-09): the DELETE answered 502 "cannot delete resource configmaps".
 apiVersion: rbac.authorization.k8s.io/v1
-# wall: rbac.platform-release-window law: LAW-11 guards: the platform touching the release window beyond deleting it revoke: never reviewed: 2026-12-02
+# wall: rbac.platform-release-window law: LAW-5 九 guards: the platform touching the release window beyond deleting it, so it has one holder at a time revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-platform-release-window
