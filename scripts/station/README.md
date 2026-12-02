@@ -14,7 +14,7 @@ preflight 只看命令原文，不跑命令、不算变量。下面几条都是�
 
 | 要做的 | 这样写 | 别这样写 | 拦下时说的（出处） |
 |---|---|---|---|
-| 推 ready/ | `git -C <检出目录的绝对路径> push origin <提交号>:refs/heads/ready/<名字>`，单独一条 | 先 `cd` 再推；`HEAD`、变量当目标 | 「看不出这次 git push 推到哪里」（11-22，CI 线跑的全新 Claude） |
+| 推 ready/ | `git -C <检出目录的绝对路径> push origin <提交号>:refs/heads/ready/<名字>`，单独一条 | 目标里用读不出的变量；停在 main 上不写 refspec | 「看不出推到哪个分支」（11-22 起；12-02 起 `cd` 后推、功能分支上只写 `HEAD` 已放行） |
 | 读集群 | `kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes`，路径原样写全、后面跟空格 | 在 Python 或脚本里拼路径、放进变量；路径后面紧跟引号或逗号 | 「这是 Owner 的凭证，写操作走平台动作或 owner_run_command」（11-22，算力线派的 Codex；同一天 Station 自己写测试时也撞上一次） |
 | 暂存 | `git add <文件> <文件>`，逐个列 | `git add -A`、`git add .`、`git commit -a` | 共享工作树那条（`CLAUDE.md` §5） |
 

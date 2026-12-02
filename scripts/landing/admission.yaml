@@ -14,10 +14,10 @@ checked_by: k8s/cicd/tekton/pipeline-land.yaml
 
 bring:
   - id: push-form
-    what: 推送写成单独一条命令，从命令本身看得出仓库和目标。不先 cd，不写 HEAD 或变量，不用 -f；重推换一个新的 ready/ 名字。
+    what: 推送写成单独一条命令，从命令本身看得出仓库和目标。目标写全 refs/heads/ready/<名字>，不用读不出的变量，不用 -f；重推换一个新的 ready/ 名字。
     command: git -C <检出目录的绝对路径> push origin <40 位提交号>:refs/heads/ready/<名字>
     get_from: precheck 最后会打印这次该用的那一条。
-    refused_with: {file: agent-config/scripts/agent-guard/preflight.js, says: 看不出这次 git push 推到哪里}
+    refused_with: {file: agent-config/scripts/agent-guard/preflight.js, says: 看不出推到哪个分支}
     precheck: printed
   - id: ready-branch
     what: 目标是 refs/heads/ready/<名字>，推完整的 40 位提交号。直接推 main 会被 preflight 拦。
