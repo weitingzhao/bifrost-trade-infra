@@ -12,6 +12,7 @@ const fs = require('node:fs')
 const { reportThreadTitle } = require('./report-thread-title.js')
 const { reportOwnerSaid } = require('./report-owner-said.js')
 const { replyCheck } = require('./law-reply-check.js')
+const { reportNoted } = require('./report-noted.js')
 
 async function main() {
   let payload = {}
@@ -33,6 +34,12 @@ async function main() {
   // Owner 的话上报（LAW-1，report-owner-said.js）：失败一律吞掉。
   try {
     await reportOwnerSaid(payload)
+  } catch {
+    // never block a session
+  }
+  // 说了「记下了」却没写进家（LAW-18 s2，report-noted.js）：只量不拦，失败一律吞掉。
+  try {
+    await reportNoted(payload)
   } catch {
     // never block a session
   }
