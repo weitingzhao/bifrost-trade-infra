@@ -1,0 +1,36 @@
+# Alert thresholds as series, so a page draws the same red line the alert fires on and reads it by name
+# (NAMING.md: pages read by name) instead of keeping its own copy. One series per threshold, labelled with
+# the alert it belongs to. Each value must equal the literal in that alert's expr; rule-tests/thresholds.test.yaml
+# checks the pair at the boundary. Change both together.
+# Not here: chip and drive temperature limits come from the hardware itself (node_hwmon_temp_max_celsius,
+# node_hwmon_temp_crit_celsius), and the chart's own node rules are not mirrored.
+# Apply: plan_manifest + apply_manifest. Rollback: delete this PrometheusRule.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bifrost-threshold-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: bifrost
+    release: kube-prometheus-stack
+    app.kubernetes.io/component: recording
+spec:
+  groups:
+    - name: bifrost-thresholds
+      interval: 1m
+      rules:
+        # BifrostAPIHighErrorRate (bifrost-alerting-rules.yaml): 5xx share of requests above this, per service.
+        - record: bifrost_threshold:http_5xx_ratio
+          expr: vector(0.05)
+          labels:
+            alert: BifrostAPIHighErrorRate
+            severity: warning
+        # BifrostHostDiskSpaceLow (bifrost-host-rules.yaml): free share below this on the hosts outside the
+        # cluster (node-exporter scope="external"). Cluster nodes have only the chart's filesystem rules.
+        - record: bifrost_threshold:disk_free_ratio
+          expr: vector(0.15)
+          labels:
+            alert: BifrostHostDiskSpaceLow
+            severity: warning
+            scope: external

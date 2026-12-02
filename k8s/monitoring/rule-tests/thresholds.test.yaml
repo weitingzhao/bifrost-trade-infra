@@ -1,0 +1,81 @@
+# promtool test for the threshold series (bifrost-threshold-rules.yaml). Origin: the City hardware rooms drew
+# red lines from their own constants (5xx at 1% while the alert fires at 5%; disk at 85% used); the series give
+# them the alert's number. Each case checks the series value and that the alert fires just past it and stays
+# quiet just inside it, so a series and its alert cannot drift apart unnoticed. Run: make check-alert-rules.
+rule_files:
+  - bifrost-threshold-rules.yaml
+  - bifrost-alerting-rules.yaml
+  - bifrost-host-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: threshold series carry the alerts' numbers
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: bifrost_threshold:http_5xx_ratio
+        eval_time: 1m
+        exp_samples:
+          - labels: 'bifrost_threshold:http_5xx_ratio{alert="BifrostAPIHighErrorRate",severity="warning"}'
+            value: 0.05
+      - expr: bifrost_threshold:disk_free_ratio
+        eval_time: 1m
+        exp_samples:
+          - labels: 'bifrost_threshold:disk_free_ratio{alert="BifrostHostDiskSpaceLow",scope="external",severity="warning"}'
+            value: 0.15
+
+  - name: 5xx just past the threshold fires, just inside stays quiet
+    interval: 1m
+    input_series:
+      # over:  6 of 100 per minute are 5xx (6%); under: 4 of 100 (4%).
+      - series: 'http_requests_total{namespace="bifrost-prod",service="over",status="5xx"}'
+        values: '0+6x20'
+      - series: 'http_requests_total{namespace="bifrost-prod",service="over",status="2xx"}'
+        values: '0+94x20'
+      - series: 'http_requests_total{namespace="bifrost-prod",service="under",status="5xx"}'
+        values: '0+4x20'
+      - series: 'http_requests_total{namespace="bifrost-prod",service="under",status="2xx"}'
+        values: '0+96x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BifrostAPIHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: bifrost-prod
+              service: over
+            exp_annotations:
+              summary: "Bifrost API high 5xx error rate"
+              description: "Service over in bifrost-prod has 5xx rate above 5%."
+
+  - name: disk free just under the threshold fires, just over stays quiet
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node-exporter",scope="external",fstype="ext4",host="h1",mountpoint="/",device="sda1"}'
+        values: '14x60'
+      - series: 'node_filesystem_size_bytes{job="node-exporter",scope="external",fstype="ext4",host="h1",mountpoint="/",device="sda1"}'
+        values: '100x60'
+      - series: 'node_filesystem_readonly{job="node-exporter",scope="external",fstype="ext4",host="h1",mountpoint="/",device="sda1"}'
+        values: '0x60'
+      - series: 'node_filesystem_avail_bytes{job="node-exporter",scope="external",fstype="ext4",host="h2",mountpoint="/",device="sda1"}'
+        values: '16x60'
+      - series: 'node_filesystem_size_bytes{job="node-exporter",scope="external",fstype="ext4",host="h2",mountpoint="/",device="sda1"}'
+        values: '100x60'
+      - series: 'node_filesystem_readonly{job="node-exporter",scope="external",fstype="ext4",host="h2",mountpoint="/",device="sda1"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostHostDiskSpaceLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              scope: external
+              fstype: ext4
+              host: h1
+              mountpoint: /
+              device: sda1
+            exp_annotations:
+              summary: "h1 / has 14.0% free"
+              description: "/ (sda1, ext4) on h1 is under 15% free. The chart's NodeFilesystemAlmostOutOfSpace pages at 3% free held for 30 minutes."
