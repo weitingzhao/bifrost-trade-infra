@@ -10,6 +10,8 @@ metadata:
   labels:
     bifrost.io/purpose: platform-deliver-prod
     bifrost.io/layer: L1
+  annotations:
+    bifrost.io/task-service-accounts: rollout=tekton-deliver,gitops-sync=tekton-deliver,check-source=tekton-deliver
 spec:
   description: >-
     L1 prod deploy for Ops Platform. Preflight checks platform-stg health,

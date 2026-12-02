@@ -23,6 +23,8 @@ metadata:
   namespace: cicd
   labels:
     bifrost.io/purpose: platform-deliver
+  annotations:
+    bifrost.io/task-service-accounts: rollout=tekton-deliver,gitops-sync=tekton-deliver,agentrt-migrate=tekton-deliver
 spec:
   description: >-
     Clone bifrost-platform, bifrost-ui and bifrost-trade-infra from Gitea →

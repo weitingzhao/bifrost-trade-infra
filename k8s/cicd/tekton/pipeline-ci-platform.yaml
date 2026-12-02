@@ -16,6 +16,8 @@ metadata:
   labels:
     bifrost.io/purpose: ci-gate
     bifrost.io/layer: L1
+  annotations:
+    bifrost.io/task-service-accounts: reuse=tekton-platform-ci-reuse
 spec:
   description: >-
     CI gate for bifrost-platform — go vet + go test + console type-check, lint, test and build.

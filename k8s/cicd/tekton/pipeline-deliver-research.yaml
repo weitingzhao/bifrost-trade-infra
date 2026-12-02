@@ -34,6 +34,8 @@ metadata:
   labels:
     bifrost.io/purpose: deliver-research
     bifrost.io/domain: research
+  annotations:
+    bifrost.io/task-service-accounts: rollout-research=tekton-deliver,verify-research=tekton-deliver,gitops-sync=tekton-deliver
 spec:
   description: >-
     Research OLAP payload delivery — Gitea mirror sync, Kaniko build of the

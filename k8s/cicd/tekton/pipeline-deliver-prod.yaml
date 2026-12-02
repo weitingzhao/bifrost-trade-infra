@@ -10,6 +10,7 @@ metadata:
     bifrost.io/purpose: prod-deliver
     bifrost.io/layer: L2
   annotations:
+    bifrost.io/task-service-accounts: prepare=tekton-deliver,rollout=tekton-deliver,gitops-sync=tekton-deliver
     bifrost.io/run-timeout: 1h0m0s
     bifrost.io/run-arch: amd64
 spec:
