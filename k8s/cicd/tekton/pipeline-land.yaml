@@ -664,6 +664,17 @@ spec:
                   except Exception:
                       return True
                   names = [m['name'] for m in sorted(waiting, key=lambda m: (m['creationTimestamp'], m['name']))]
+                  if run in names:
+                      # A queued run says where it stands each time that changes: a run that only
+                      # waits printed nothing and looked the same as one that hung.
+                      at = names.index(run)
+                      where = (at, len(names))
+                      if first_in_line.__dict__.get('last') != where:
+                          first_in_line.last = where
+                          if at == 0:
+                              print('queue: first of %d landings of %s; landing now' % (len(names), repo), flush=True)
+                          else:
+                              print('queue: %d of %d landings of %s; ahead: %s' % (at + 1, len(names), repo, ', '.join(names[:at])), flush=True)
                   return not names or run not in names or names[0] == run
 
               def close_abandoned(token, api, repo, runs=cluster_runs):

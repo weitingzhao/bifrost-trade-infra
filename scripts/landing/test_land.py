@@ -1472,3 +1472,21 @@ def test_a_commit_without_a_session_is_never_counted_as_the_same_thread():
     gitea.commits[SHA]["message"] = "fix: a thing\n\nChange-Id: I" + "1" * 40
     assert run_land(gitea, repo=INFRA) == ("landed", "")
     assert gitea.landed["rerun"] == "ran"
+
+
+# A landing that only waited printed two lines and looked hung (12-02: an Owner asked whether the
+# queue was dead with nine platform landings queued). The queue prints its place when it changes.
+def test_the_queue_prints_its_place_when_it_changes(capsys):
+    first = module()["first_in_line"]
+
+    def run(name, at):
+        return {"metadata": {"name": name, "creationTimestamp": at, "labels": {"bifrost.io/repo": PLATFORM}}, "status": {}}
+
+    queue = [run("land-a", "2026-12-02T10:00:00Z"), run("land-b", "2026-12-02T10:01:00Z"), run("land-c", "2026-12-02T10:02:00Z")]
+    first.__dict__.pop("last", None)
+    assert not first("land-c", PLATFORM, runs=lambda _: queue)
+    assert not first("land-c", PLATFORM, runs=lambda _: queue)
+    out = capsys.readouterr().out
+    assert out.count("queue: 3 of 3 landings") == 1 and "ahead: land-a, land-b" in out
+    assert first("land-c", PLATFORM, runs=lambda _: queue[2:])
+    assert "first of 1 landings" in capsys.readouterr().out
