@@ -343,6 +343,7 @@
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
 | [TD-599](#td-599) | P3 | delivery | 准入策略 `bifrost-platform-pipelinerun` 里还留着已删的 S5 检查器的例外放行（`variables.s5`），没人用、也放不进东西；集群级对象执行口写不了，等下次改这份策略一起删 | 不用批 |
+| [TD-600](#td-600) | P3 | delivery | 平台里有两份 LANDING_REPOS 解析（ciscore.LandingRepos 与 deliveryview.LandingReposOf），宽严不一，同一张合入表可能读出两个答案 | 不用批 |
 
 ## 条目
 
@@ -355,6 +356,16 @@
 - **影响**：别的线刚进 main 的改动被静默撤掉，作者收不到任何提示；这次是工坊碰巧去核文件才发现。
 - **修法**：合入时对比「这个提交相对它的父提交」改到的路径和「提交说明 / 推送者自报」的范围；或更简单：父提交最近 N 个提交新加的文件，若在这个提交里被删且提交说明没提，就拒并点名被撤的提交。具体做法由合入流水线的主人定。
 - **防线**：上面的检查本身就是防线；加它是改裁判规则（往严），要做成提议交 Owner 定。在那之前，提交方的做法是基准 sha 只取一次，推之前 `git diff --stat <基准> <提交>` 只许出现自己的文件（audit 线已照此改）。
+
+### TD-600
+
+**P3 · delivery · 合入表 LANDING_REPOS 有两份解析**
+
+- **状态**：开（CI 线，2026-12-01）。
+- **证据**：bifrost-platform `api/internal/ciscore/read.go` 的 `LandingRepos`（CI 评分、/delivery/pipelines 的 lands 经端口用它）和 `api/internal/agentrt/deliveryview/readyqueue.go` 的 `LandingReposOf`（ready/ 排队读口用它）各自解析 bifrost-land Pipeline 的 LANDING_REPOS 参数；后者更宽松（12-01 两次提交 bc54ad01、35463098 先后加入）。
+- **影响**：合入表改了形状时，CI 页和 ready/ 排队可能一个读得出、一个读不出，或读出不同的仓库列表。
+- **修法**：留一份（ciscore 那份有拒读用例），deliveryview 经已有的端口方式（delivery_ports.go）调用它，删掉另一份和它的重复测试。
+- **防线**：删掉后由 codeguard 的重复度棘轮守住；两处共用一组「合入表形状」用例。
 
 ### TD-599
 
