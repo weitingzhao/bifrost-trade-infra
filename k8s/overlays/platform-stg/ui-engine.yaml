@@ -19,16 +19,18 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: ui-engine
-          # bifrost-engine:fd46a85a2efbcd15298400086d28b0b3400fef24 (ci-engine-md7zg: follows what the platform names),
+          # bifrost-engine:cb1eab2b2dabb0bc9da937a40c0e15320bcd8a2d (ci-engine-xvpf7: topology env is configuration),
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:0d280400f44019bce1e63c9c4a5f0f10cea3df035b6c702e5f5e4310e4e8c5d4
+          image: 192.168.10.73:30500/bifrost-engine@sha256:017aae273d2ffab44036d0f20feefc5904244bfbcd8e256d4b4f777cd927e98b
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
             - {name: PLATFORM_API_URL, value: "http://platform-api:8780"}
             # The bus reader name of /engine/v1/traffic: the Console's own, so the switch replaces that reader.
             - {name: BUS_CLIENT, value: "console"}
+            # the hardware draws PROD's services on the machines, as the Console's hardware pages do
+            - {name: TOPOLOGY_ENV, value: "prod"}
           readinessProbe: {httpGet: {path: /engine/v1/live, port: http}, initialDelaySeconds: 2, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /engine/v1/live, port: http}, initialDelaySeconds: 10, periodSeconds: 20}
           resources:
