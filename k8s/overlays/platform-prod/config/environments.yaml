@@ -4,6 +4,8 @@
 
 environments:
   - id: dev
+    stoppable: true
+    daemon_workloads: [daemon, account-sync]
     label: Development
     probe_mode: pull
     nginx_base: http://192.168.10.73:30882
@@ -21,6 +23,8 @@ environments:
     database: bifrost_dev
 
   - id: stg
+    stoppable: true
+    daemon_workloads: [daemon, account-sync]
     label: Staging
     probe_mode: pull
     nginx_base: http://192.168.10.73:30880
@@ -39,6 +43,8 @@ environments:
     database: bifrost_stg
 
   - id: prod
+    stoppable: false
+    daemon_workloads: [daemon, account-sync]
     label: Production
     probe_mode: pull
     # Traefik trade-prod entryPoint — plain HTTP, no HTTPS redirect.
