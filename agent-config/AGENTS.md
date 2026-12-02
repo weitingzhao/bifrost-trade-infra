@@ -14,6 +14,7 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 - **跨线的做法**（每条线都执行）：`bifrost-trade-infra/agent-config/claude/hooks/law_prompts.py` 里的 `STARTUP` 和 `ASK`，一款一行，原文用 MCP `get_laws` 查。Claude 开工和压缩后由钩子自动加载，派活起的 Codex 写在进门卡里；其他方式起的会话自己读。
 - **规则**：`CLAUDE.md`（工作区级的 Cursor 规则副本已在 2026-11-12 删除，规则只有这一份）。
 - **事实**：`AGENT_FACTS.md`：仓库清单、端口、已退役实体、运行环境、权威源链。
+- **开工、发信和交接、发版、记东西按什么顺序调哪几个工具**：`bifrost-trade-infra/docs/AGENT_FLOWS.md`（各家读这一份）。
 - **活从哪来、交到哪**：`bifrost-trade-infra/docs/AGENT_WORK.md`。活由请你的主人席位用任务书 `BRIEF.md` 给，做完交回给它；计划树不是领活入口。
 - **要办一件事，找谁、怎么办**：能力目录 `bifrost-trade-infra/agent-config/CAPABILITIES.md`，按事查 `python3 bifrost-trade-infra/scripts/station/howto.py find <关键词>`（例：`find 叫醒 4090`、`find 发信`）。查不到的找工坊（`roster:11-station`）。
 - **办一件事要带什么**（合入 main 等）：`python3 bifrost-trade-infra/scripts/station/howto.py`；推之前跑同目录的 `precheck.py <检出目录>`。

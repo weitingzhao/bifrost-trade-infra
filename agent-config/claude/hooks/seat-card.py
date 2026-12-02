@@ -47,6 +47,7 @@ WAY_IN = (
     '本会话不在席位表里（agent-config/charters/seats.yaml 的 session 栏，侧栏号 {sid}）。\n'
     '进门：AGENTS.md → CLAUDE.md（规矩和硬边界）→ agent-config/charters/README.md（各线管什么）。\n'
     '活从哪来、交到哪：bifrost-trade-infra/docs/AGENT_WORK.md（任务书 BRIEF.md 由请你的主人席位给，交回给它）。\n'
+    '开工、发信和交接、进 main、记东西按什么顺序调哪几个工具：bifrost-trade-infra/docs/AGENT_FLOWS.md。\n'
     '你若是被某个主人席位请来的临时席位：照它给的任务书做，交回给它；边界以 CLAUDE.md §3、§5 为准。'
 )
 ASK_HEAD = '你正要停下来找人。先对一下自己的身份卡（LAW-5：权限内的事自己定，不问别人）：'
@@ -142,7 +143,7 @@ def domain_memories(seat):
 
 
 def extras(payload, seat):
-    lines = []
+    lines = ['开工、发信和交接、进 main、记东西按什么顺序调哪几个工具：bifrost-trade-infra/docs/AGENT_FLOWS.md。'] if seat else []
     for fn in (lambda: mcp_freshness(payload), lambda: domain_memories(seat) if seat else []):
         try:
             lines += fn()

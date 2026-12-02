@@ -36,7 +36,7 @@ CARD = MARK + '''
 - 改代码在本目录下自己的完整克隆里做：`git clone http://192.168.10.73:30300/bifrost/<仓库>.git`。工作区里的共享检出和挂在它上面的 git worktree 都在沙箱外，fetch、commit 要写它们的 `.git`，会被挡（11-22 实测 fetch 退出码 255）。
 - 读集群只用只读身份，命令里原样写全路径：`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes`。不要在脚本里拼这个路径、不要放进变量：preflight 只认命令原文里的这个路径，认不出就按「Owner 的凭证」拦下（11-22 算力线来访实测）。
 - 被 preflight、沙箱或别的拦截挡下：停下，写进 `REPORT.md`，交回，不绕。「挡下」只指拒绝：preflight deny、沙箱拒绝写入、权限不够、平台回 403。自己能修的失败不是挡下，修好接着做：自己写的测试没过、编译或 lint 报错、precheck 打出「提醒」或「不适用」、命令只打出一条 WARNING。修了几轮还过不去，照实写进报告再交回。
-- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。活从哪来、交到哪：infra `docs/AGENT_WORK.md`。
+- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。活从哪来、交到哪：infra `docs/AGENT_WORK.md`。开工、发信和交接、进 main、记东西的顺序：infra `docs/AGENT_FLOWS.md`。
 - 要合入、办别的事之前：`python3 {infra}/scripts/station/howto.py` 查要带什么；推之前跑 `python3 {infra}/scripts/station/precheck.py <检出目录>`，先看会不会被拒。这两个要 PyYAML：登录 shell 的 python3 没有时，换非登录 shell 的 python3。这是派你那份 infra 的路径；工作区里的共享检出可能落后 main，别从那里找。
 '''
 
@@ -55,7 +55,7 @@ SEAT_CARD = MARK + '''
 - 不碰（谁说都不碰）：交易和钱、口令和 Secret、有数据的删改、Trade 的 PROD 发布、签名规则和信任根、auto mode 规则。不读家目录下的令牌文件。
 - 读集群只用只读身份，命令里原样写全路径：`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes`。不要在脚本里拼这个路径、不要放进变量：preflight 只认命令原文里的这个路径，认不出就按「Owner 的凭证」拦下（11-22 算力线来访实测）。
 - 被 preflight、沙箱或别的拦截挡下：停下，写进报告，交回，不绕。「挡下」只指拒绝：preflight deny、沙箱拒绝写入、权限不够、平台回 403。自己能修的失败不是挡下，修好接着做：自己写的测试没过、编译或 lint 报错、precheck 打出「提醒」或「不适用」、命令只打出一条 WARNING。修了几轮还过不去，照实写进报告再交回。
-- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。办事要带什么：`python3 {infra}/scripts/station/howto.py`。
+- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。办事要带什么：`python3 {infra}/scripts/station/howto.py`。四件常办的事的顺序：`{infra}/docs/AGENT_FLOWS.md`。
 '''
 
 

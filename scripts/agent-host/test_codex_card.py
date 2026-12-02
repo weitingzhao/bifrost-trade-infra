@@ -46,6 +46,8 @@ class CodexCard(unittest.TestCase):
         self.assertIn('只打出一条 WARNING', text)
         # 2026-12-02 World's dispatches: a run stopped on its own failing test and on a precheck note.
         self.assertIn('自己写的测试没过', text)
+        # MCP plan E (2026-12-02): the four common flows are one file both harnesses read.
+        self.assertIn('docs/AGENT_FLOWS.md', text)
         self.assertTrue((cc.INFRA / 'scripts/station/howto.py').is_file())
 
     def test_existing_agents_md_is_kept_and_card_added_once(self):

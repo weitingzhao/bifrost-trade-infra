@@ -1,0 +1,44 @@
+# 四件常办的事：按什么顺序调哪几个（Station，2026-12-02）
+
+Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7）。工具怎么调看工具自己的说明；这里只写一件事按什么顺序做。
+规矩和硬边界以根 `CLAUDE.md` 为准；某个工具你的会话里没有，先看「开工」第 4 步。
+
+## 一、开工
+
+1. **身份卡**：会话开头由钩子放到面前（Claude 的 SessionStart、Codex 的 SessionStart 或派活进门卡）。没有席位的，照任务书 `BRIEF.md` 做（`docs/AGENT_WORK.md`）。
+2. **本领域的议题**：`get_owner_issues`（`to` 填领域 id）。要看原话：`get_owner_said`。
+3. **本领域的记忆**：`get_memories`（`domain` 填领域 id）。开工钩子会列出标题和条数。
+4. **工具清单旧了**：钩子提示「这个会话开的时候还没有这些工具」或「共享检出落后 origin/main」时，先快进 `bifrost-platform` 的共享检出，再在 Claude 里 `/mcp` 重连 `bifrost-platform`；Codex 重开会话。
+5. **信箱**：`wait_for_messages` 收，`read_message`（`message_id`）读全文，`ack_messages`（`message_ids`）确认。
+6. **一直开着的会话挂门铃**（Claude）：用后台任务起
+   `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440`，
+   响了读信、确认、再挂。不要用 `&`。Codex 一轮做完就交，不挂门铃。
+
+## 二、发信和交接
+
+1. **发信**：`send_message`。`to` 写 `roster:<席位 id>` 或 `thread:<local_…>`，正文字段是 `body`。
+   - `type`：`note`（告诉一声）、`ask`（要对方答）、`deliver`（交结果）。已经定下的事用 `note` 或 `deliver`，不用 `ask`，否则对方会收到超期提醒。
+   - 回某封信带 `reply_to`。引用 Owner 的话带 `owner_said` 的消息 id，不转述。
+2. **别人要知道的自己发**：不请 Owner 去另一个会话再说一遍。只有 Owner 在某个会话里亲口说才算的事，发信提醒那个会话自己去问。
+3. **交接（临时 Agent）**：报告写成工作目录里的 `REPORT.md`（做成了什么、证据、没验什么、花费），再 `send_message` 给任务书的 `reply_to`，kind `handover`。
+4. **中途卡住**：同一个地址发 `ask` 或 `help`，接着做不依赖答案的部分。
+
+## 三、发版、进 main
+
+1. **infra、platform、engine 进 main**：
+   1. 在自己的克隆里从最新 `origin/main` 牵分支，只 `git add` 自己改的文件，提交（钩子自动带尾注）。
+   2. `git rebase origin/main`，基准 sha 只取一次：`B=$(git rev-parse origin/main); git diff --stat $B HEAD` 只许出现自己的文件。
+   3. `python3 bifrost-trade-infra/scripts/station/precheck.py <检出目录>`，它最后打印该用的那条推送命令。
+   4. 单独一条推：`git -C <检出目录> push origin <40 位提交号>:refs/heads/ready/<名字>`。CI 绿了自动进 main。
+   5. 看进没进：`wait_for_pipeline_run`（pipeline `bifrost-land`，revision 填提交号），或在 `origin/main` 上按自己的 Change-Id 找。被拒会收到信，写着原因；重推换一个新的 `ready/` 名字。
+   6. 要带什么、每种被拒怎么办：`bifrost-trade-infra/scripts/landing/admission.yaml`。
+2. **别的仓库推 main**：`bifrost-trade-infra/scripts/release/push-main.sh <checkout> [<commit>]`。
+3. **发 STG、PROD**：先看发布窗口（`release.sh window`），持窗口再起 run（`start_pipeline_run` 的 `who` 等于窗口持有者）。哪些可以直接发、哪些要建卡（`request_action`），照 `CLAUDE.md` §5「放行规则」。发完自己核对 Pod 跑的提交。
+4. **集群写操作**：用平台动作（`CLAUDE.md` §3 的对照表），不用 kubectl 写。级别以 `GET /api/v1/actions` 为准：B 直接调，C、D 出卡。
+
+## 四、记东西
+
+1. **教训、判断、领域里的约定**：`write_memory`（`domain`、`layer`、`title`、`text` 必填；本机还有一份的带 `source=<harness>:<文件>`）。本机记忆文件只算缓存。
+2. **未结的债**：直接加进 `bifrost-trade-infra/agent-config/TECH_DEBT.md`（证据、修法、防线），修完删掉，防线登记进 `RATCHETS.md`。
+3. **Owner 说的话**：收集是自动的（Stop 钩子），不用手抄。觉得议题该归你或去向不对，发信给立法线。
+4. **进展**：写进自己的台账，不在对话里报过程。
