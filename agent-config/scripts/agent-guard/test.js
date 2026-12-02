@@ -394,6 +394,9 @@ const cases = [
   // 2026-12-02: a grep for the text of a push was refused as a push
   ['push', 'ALLOW', 'grep 搜 git push 这几个字', bash("grep -n \"'git push'\" test.js; node test.js")],
   ['push', 'DENY', 'sh -c 里推 main 照拦', bash('sh -c "git push origin HEAD:main"')],
+  // 2026-12-02: git push as a string in node -e program text was refused as a push
+  ['push', 'ALLOW', 'node -e 代码里写着 git push 字样', bashIn("node -e 'const c = [\"git push\", \"git push origin HEAD\"]; console.log(c)'", BRANCHES.main)],
+  ['push', 'DENY', 'ssh 远端命令里推 main 照拦', bash("ssh host 'git push origin HEAD:main'")],
   ['push', 'DENY', 'Cursor shell 推 main', { hook_event_name: 'beforeShellExecution', command: 'git push origin HEAD:refs/heads/main' }],
   // ── Gitea 做主的仓库不从这里推 GitHub（CUT-gitea-primary 0g；名单见下方用例前设的环境变量）──
   ['gitea-primary', 'DENY', '推到 github 远端', bash('git push github w31/x:refs/heads/w31/x')],

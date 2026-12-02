@@ -841,12 +841,16 @@ function resolvedGlobals(words) {
   return out
 }
 
-/** 命令词不是 git 的简单命令里包着 git push：git 是参数（xargs git push、sudo git push），或某个词本身是一段含 git push 的命令（bash -c '…'、eval "…"）。 */
+/** 命令词不是 git 的简单命令里包着 git push：git 是参数（xargs git push、sudo git push），或某个词本身是一段交给 shell 跑的含 git push 的命令（bash -c '…'、eval "…"、ssh host '…'）。 */
+// A quoted git push handed to an interpreter that is not a shell (node -e, python -c) is program text, not a
+// command. Origin: 2026-12-02, `node -e '["git push", …]'` was refused as an unclear push (walls review [17]).
+const SHELL_RUNNER = /(^|\/)(sh|bash|zsh|dash|ksh|fish|eval|ssh|su|source|\.)$/
 function wrapsGitPush(words) {
   if (QUOTES_ONLY.has(commandWord(words))) return false
   const k = words.findIndex(w => IS_GIT.test(w.text))
   if (k !== -1 && words.slice(k + 1).some(w => w.text === 'push')) return true
-  return words.some(w => /\s/.test(w.text) && /\bgit\b[\s\S]*\bpush\b/.test(w.text))
+  return words.some((w, i) => /\s/.test(w.text) && /\bgit\b[\s\S]*\bpush\b/.test(w.text) &&
+    words.slice(0, i).some(x => SHELL_RUNNER.test(x.text)))
 }
 
 // 只读、只打印参数的命令：参数里写着 git push 是文字，不会被执行
