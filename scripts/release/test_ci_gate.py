@@ -36,6 +36,32 @@ def test_label_of_another_repo_does_not_match() -> None:
     assert classify(runs, "bifrost-trade-frontend", SHA) == "missing"
 
 
+def _engine(name, ok="True", repo="bifrost-engine", pipeline="bifrost-ci-engine"):
+    run = _run(pipeline, {"revision": SHA, "ref": "refs/heads/main"}, {"bifrost.io/repo": repo}, ok)
+    run["metadata"]["name"] = name
+    return run
+
+
+def test_engine_runs_are_read_by_their_pipeline_not_their_name() -> None:
+    # 决定 2026-12-01: bifrost-engine's CI is bifrost-ci-engine; until it was in
+    # CI_PIPELINES its runs read as missing whenever the evidence ledger did not
+    # answer. The push trigger names them ci-engine-*, the platform
+    # bifrost-ci-engine-*; both carry the pipeline and repo labels.
+    for name in ("ci-engine-x7k2p", "bifrost-ci-engine-20261201-0930"):
+        assert classify([_engine(name)], "bifrost-engine", SHA) == "succeeded", name
+        assert classify([_engine(name, ok="False")], "bifrost-engine", SHA) == "failed", name
+        assert classify([_engine(name)], "bifrost-engine", SHA, require_full=True) == "succeeded", name
+    # A run named like engine CI of another pipeline, or engine CI of another
+    # repository, is not this commit's run.
+    assert classify([_engine("ci-engine-x7k2p", pipeline="bifrost-ci-other")], "bifrost-engine", SHA) == "missing"
+    assert classify([_engine("ci-engine-x7k2p", repo="bifrost-ui")], "bifrost-engine", SHA) == "missing"
+    # The run's pipelineRef answers when the label is absent.
+    run = _engine("bifrost-ci-engine-abc")
+    del run["metadata"]["labels"]["tekton.dev/pipeline"]
+    run["spec"]["pipelineRef"] = {"name": "bifrost-ci-engine"}
+    assert classify([run], "bifrost-engine", SHA) == "succeeded"
+
+
 def test_failed_run_reads_failed() -> None:
     runs = [_run("bifrost-ci-frontend", {"revision": SHA}, {"bifrost.io/repo": "bifrost-trade-frontend"}, ok="False")]
     assert classify(runs, "bifrost-trade-frontend", SHA) == "failed"

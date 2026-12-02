@@ -164,7 +164,8 @@ spec:
 
               A run matches when its repo (spec.params repo, else the bifrost.io/repo label)
               and spec.params revision equal the pair, and the
-              PipelineRun belongs to bifrost-ci-python, bifrost-ci-frontend, or bifrost-ci-platform.
+              PipelineRun belongs to bifrost-ci-python, bifrost-ci-frontend, bifrost-ci-platform or
+              bifrost-ci-engine.
 
               R5:5.7-1: a bifrost-ci-platform run whose api-scope result is console ran only
               the Go tests a console change can reach; one SHA can have such a run green and
@@ -203,7 +204,12 @@ spec:
               from typing import Iterable, Optional
 
 
-              CI_PIPELINES = frozenset({"bifrost-ci-python", "bifrost-ci-frontend", "bifrost-ci-platform"})
+              # A run belongs to one of these by its tekton.dev/pipeline label (or its
+              # pipelineRef), never by its name: bifrost-ci-engine's runs are ci-engine-*
+              # from the push trigger and bifrost-ci-engine-* when the platform starts one,
+              # both labelled tekton.dev/pipeline=bifrost-ci-engine and
+              # bifrost.io/repo=bifrost-engine.
+              CI_PIPELINES = frozenset({"bifrost-ci-python", "bifrost-ci-frontend", "bifrost-ci-platform", "bifrost-ci-engine"})
 
 
               def _params(run: dict) -> dict[str, str]:
