@@ -11,6 +11,7 @@ metadata:
   labels: {app.kubernetes.io/part-of: bifrost-platform}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.applier law: CORE-1 五 guards: an apply of kinds the signed release policy does not name revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-applier
@@ -39,6 +40,7 @@ rules:
     verbs: [get, list, create, patch, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.applier-cicd law: CORE-1 五 guards: an apply in cicd beyond Tekton definitions revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-applier-cicd
@@ -52,6 +54,7 @@ rules:
     verbs: [get, list, create, patch, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.applier-cicd-workloads law: CORE-1 五 guards: an apply of cicd workloads beyond CronJobs and Deployments revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-applier-cicd-workloads
@@ -66,6 +69,7 @@ rules:
     verbs: [get, list, create, patch, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.applier-namespaces law: CORE-1 五 guards: the applier changing namespaces: it only reads them revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-applier-namespaces
@@ -84,6 +88,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: bifrost-
 subjects: [{kind: ServiceAccount, name: bifrost-applier, namespace: cicd}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.applier-read law: CORE-1 五 guards: the applier reading Secrets or ConfigMaps beyond its reader and its two policies revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-applier-read

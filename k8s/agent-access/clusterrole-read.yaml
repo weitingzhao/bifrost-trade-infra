@@ -4,6 +4,7 @@
 # metrics are repeated here so the grant does not depend on aggregation.
 # No secrets. No write verbs.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.agent-read law: CORE-1 guards: an agent writing the cluster outside the platform's actions: its identity reads only revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-agent-read

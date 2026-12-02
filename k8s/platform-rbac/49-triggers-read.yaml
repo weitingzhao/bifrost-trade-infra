@@ -12,6 +12,7 @@
 # Manual apply with the rest of k8s/platform-rbac. Way back: delete the three
 # objects; trigger plans then wait for a card again.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-triggers-read law: LAW-10 七 guards: the platform's trigger access beyond reading revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-platform-triggers-read

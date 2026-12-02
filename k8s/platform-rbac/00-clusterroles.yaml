@@ -22,6 +22,7 @@
 # and check with  python3 scripts/check_platform_rbac.py --live
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-observer law: LAW-10 七 guards: the platform's reads widening into writes revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-observer
@@ -71,6 +72,7 @@ rules:
 ---
 # Pod logs only in Bifrost namespaces (bound per namespace in 10-stg / 20-prod).
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-logs law: LAW-10 七 guards: log reads beyond pods/log revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-logs
@@ -83,6 +85,7 @@ rules:
 # State and record ConfigMaps (TD-196 platform-state-*, release records,
 # lineage thread titles): bound in the env's own namespace and in cicd.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-state law: LAW-10 七 guards: the platform's state writes beyond its own ConfigMaps revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-state
@@ -96,6 +99,7 @@ rules:
 # The D10 daemon guard stays in platform code (TD-222): RBAC cannot exclude one
 # Deployment by name.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-workload-actuator law: LAW-6 二 guards: a platform action beyond patching, scaling and deleting pods of Deployments revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-workload-actuator
@@ -113,6 +117,7 @@ rules:
 ---
 # PROD only, cluster-wide: cordon / uncordon.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-node-actuator law: LAW-6 二 guards: a platform action on nodes beyond update and patch revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-node-actuator
@@ -126,6 +131,7 @@ rules:
 # probes), CNPG Backups, the IB gateway mode ConfigMap, the MinIO credentials
 # the manual WAL repair reads.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-data-actuator law: CORE-1 三 guards: deleting or changing data beyond backups and the clone's exec revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-data-actuator
@@ -155,6 +161,7 @@ rules:
 # TaskRun patch; the bifrost-platform-pipelinerun admission policy still
 # validates every UPDATE.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-delivery law: LAW-6 二 guards: the platform's delivery actions beyond starting and reading runs revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-delivery
@@ -180,6 +187,7 @@ rules:
 # Daemon scale-up stays tier X in platform code (refuseDaemonScaleUp, D10);
 # RBAC still cannot exclude one Deployment by name.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-node-drain law: LAW-6 二 guards: a drain beyond evicting pods revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-node-drain
@@ -196,6 +204,7 @@ rules:
 # probe. Probes are Jobs, so this role does not grant pods create. Bindings are
 # generated into 20-prod.yaml and skip the policy deny list (kube-system, cicd).
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-job-actuator law: LAW-6 二 guards: a platform job action beyond creating Jobs from CronJobs and deleting finished ones revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-platform-job-actuator

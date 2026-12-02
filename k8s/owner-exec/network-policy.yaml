@@ -4,6 +4,7 @@
 # 30 seconds after start and refuses every request if it connects
 # (OWNER_EXEC_EGRESS_PROBE in runner.yaml).
 apiVersion: networking.k8s.io/v1
+# wall: netpol.owner-exec law: LAW-6 二 guards: the execution port reached from or reaching anything but Traefik, DNS, platform-api and its run targets revoke: never reviewed: 2026-12-02
 kind: NetworkPolicy
 metadata:
   name: owner-exec

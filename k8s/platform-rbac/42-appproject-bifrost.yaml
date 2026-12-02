@@ -3,6 +3,7 @@
 # The emptied default project is k8s/cicd/appprojects/default-empty.yaml and is applied
 # only after those Applications use project bifrost.
 apiVersion: argoproj.io/v1alpha1
+# wall: argo.appproject-bifrost law: CORE-1 四 guards: Argo deploying to a namespace or from a repository the project does not list revoke: never reviewed: 2026-12-02
 kind: AppProject
 metadata:
   name: bifrost

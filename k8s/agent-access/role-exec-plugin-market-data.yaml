@@ -1,4 +1,5 @@
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.agent-exec.plugin-market-data law: CORE-1 guards: an agent exec into pods of a namespace not listed for it revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-agent-exec

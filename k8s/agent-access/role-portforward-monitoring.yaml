@@ -1,4 +1,5 @@
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.agent-portforward.monitoring law: CORE-1 guards: an agent port-forward outside monitoring revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-agent-portforward

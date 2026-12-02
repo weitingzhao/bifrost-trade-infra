@@ -9,6 +9,7 @@
 # k8s/cicd/tekton/trigger-ci-node-binding.yaml, whose value leaves runs to the
 # scheduler.
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.platform-ci-node law: LAW-10 七 guards: CI's access beyond what its runs need revoke: never reviewed: 2026-12-02
 kind: Role
 metadata:
   name: bifrost-platform-ci-node

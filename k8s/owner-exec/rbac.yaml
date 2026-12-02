@@ -15,6 +15,7 @@ metadata:
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+# wall: rbac.owner-exec law: LAW-6 二 guards: the cluster write power of an approved card held by any identity but the execution port revoke: never reviewed: 2026-12-02
 kind: ClusterRole
 metadata:
   name: bifrost-owner-exec
