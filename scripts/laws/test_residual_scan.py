@@ -225,3 +225,24 @@ def test_exclusion_globs_stay_literal_under_the_limit():
 def test_glob_re_matches_the_readings_syntax():
     assert scan.glob_re("**/*.md").match("README.md") and scan.glob_re("**/*.md").match("a/b/c.md")
     assert not scan.glob_re("scripts/*").match("scripts/laws/x.py")
+
+
+# 2026-12-02 sweep 6 (11-25 wall review items 34, 35): the D10 and OWNER_LAW checks moved from the
+# governance gate into this scan as readings; these pin that drift is still found.
+def test_d10_drift_names_a_rule_file_that_forgot_blocked(monkeypatch):
+    files = {("bifrost-platform", "config/d10.yaml"): "decisions:\n  - id: D10\n    status: BLOCKED\n",
+             ("bifrost-trade-infra", "agent-config/CLAUDE.md"): "D10 BLOCKED",
+             ("bifrost-trade-infra", "agent-config/AGENT_FACTS.md"): "nothing about it"}
+    monkeypatch.setattr(scan, "show", lambda repo, path: files.get((repo, path)))
+    assert [d["file"] for d in scan.d10_drift()] == ["agent-config/AGENT_FACTS.md"]
+
+
+def test_owner_law_drift_finds_a_lost_sentence_and_a_returned_old_one(monkeypatch):
+    law = ("| # | 哪天 | 话 | 落在哪 | 机器 | 状态 | 旧说法 |\n"
+           "| 7 | 2026-11-14 | x | `agent-config/CLAUDE.md`「新的一句」 | 只有文字 | 已落 | 「旧的一句」 |\n")
+    files = {("bifrost-trade-infra", "agent-config/OWNER_LAW.md"): law,
+             ("bifrost-trade-infra", "agent-config/CLAUDE.md"): "这里还写着旧的一句"}
+    monkeypatch.setattr(scan, "show", lambda repo, path: files.get((repo, path)))
+    monkeypatch.setattr(scan.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ""})())
+    whys = [d["why"] for d in scan.owner_law_drift()]
+    assert any("no longer has: 新的一句" in w for w in whys) and any("superseded: 旧的一句" in w for w in whys)

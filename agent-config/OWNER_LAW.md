@@ -16,9 +16,9 @@ Owner 定过的方向，一条一行。**没登记的不算定**。
 | 状态 | 「已落」；「未落：卡在哪」；「不落：为什么」 |
 | 旧说法 | 被这一条取代、规则文件里不得再出现的句子，每句用「」括起。没有就写 — |
 
-`scripts/check-governance-consistency.sh` 第 8 节读这张表（只看状态以「已落」开头的行）：「落在哪」的文件要在、那一句要逐字找得到；「旧说法」在规则文件里一处都不能有。
+`scripts/laws/residual_scan.py` 的读数 owner_law 读这张表（只看状态以「已落」开头的行）：「落在哪」的文件要在、那一句要逐字找得到；「旧说法」在规则文件里一处都不能有；目标 0，只报数、不拦。
 规则文件指：`agent-config/CLAUDE.md`、`agent-config/OWNER_EXEC.md`、`agent-config/AGENT_MODES.md`、`agent-config/claude/skills/*/` 下的 `.md`、`docs/RELEASE.md`。
-所以把一行改成「已落」之前，先把旧说法从规则文件里清掉；一行落了之后有人把旧说法写回去，检查会红。
+所以把一行改成「已落」之前，先把旧说法从规则文件里清掉；一行落了之后有人把旧说法写回去，读数会不为 0。
 
 ## 登记
 

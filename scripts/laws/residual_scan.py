@@ -26,6 +26,13 @@ JSON) and every repository's main, and reports:
            live in the platform's record of what he said and the issue
            register; code cites issues and laws by number only (ISSUE-104,
            LAW-1 四, round 3). Target 0; a reading, not a gate.
+  d10      CLAUDE.md and AGENT_FACTS.md state the D10 status that
+           bifrost-platform config/d10.yaml holds (BLOCKED or UNLOCKED);
+           a reading, moved here from the governance check's gate (CORE-1 一).
+  owner_law the hand-written rows of OWNER_LAW.md marked 已落: the file and
+           the sentence each names are on main, and no superseded sentence
+           is left in the rule files; a reading, moved here from the
+           governance check's gate (LAW-1 一).
 
   scripts/laws/residual_scan.py                  # summary
   scripts/laws/residual_scan.py --json out.json  # full list with places
@@ -444,6 +451,63 @@ def checkup(rule="residual"):
     return out
 
 
+def show(repo, path):
+    """A file of a repository at REF, or None when it is not there."""
+    p = subprocess.run(["git", "-C", str(ROOT / repo), "show", f"{REF}:{path}"], capture_output=True, text=True)
+    return p.stdout if p.returncode == 0 else None
+
+
+def d10_drift():
+    """[{file, why}]: rule files whose D10 wording disagrees with d10.yaml; [] when they agree."""
+    y = show("bifrost-platform", "config/d10.yaml")
+    at = y.find("- id: D10") if y else -1
+    m = re.search(r"^\s*status:\s*(\S+)", y[at:at + 400], re.M) if at >= 0 else None
+    if not m:
+        return [{"file": "bifrost-platform:config/d10.yaml", "why": "no decisions[id=D10].status"}]
+    status, out = m.group(1).upper(), []
+    for f in ("agent-config/CLAUDE.md", "agent-config/AGENT_FACTS.md"):
+        t = show("bifrost-trade-infra", f)
+        if t is None:
+            out.append({"file": f, "why": "missing"})
+        elif status == "BLOCKED" and "BLOCKED" not in t:
+            out.append({"file": f, "why": "does not say D10 BLOCKED; d10.yaml is BLOCKED"})
+        elif status == "UNLOCKED" and "BLOCKED" in t:
+            out.append({"file": f, "why": "still says BLOCKED; d10.yaml is UNLOCKED"})
+    return out
+
+
+RULE_FILES = ("agent-config/CLAUDE.md", "agent-config/OWNER_EXEC.md", "agent-config/AGENT_MODES.md", "docs/RELEASE.md")
+
+
+def owner_law_drift():
+    """[{row, why}] for OWNER_LAW.md rows marked 已落 whose landing sentence is gone or whose old sentence is back."""
+    law = show("bifrost-trade-infra", "agent-config/OWNER_LAW.md")
+    if law is None:
+        return [{"row": "-", "why": "OWNER_LAW.md missing"}]
+    infra = ROOT / "bifrost-trade-infra"
+    skills = subprocess.run(["git", "-C", str(infra), "ls-tree", "-r", "--name-only", REF, "agent-config/claude/skills/"],
+                            capture_output=True, text=True).stdout.split()
+    rules = {f: show("bifrost-trade-infra", f) for f in (*RULE_FILES, *[k for k in skills if k.endswith(".md")])}
+    out = []
+    for line in law.splitlines():
+        cells = [c.strip() for c in line.split("|")[1:-1]] if line.startswith("|") else []
+        if len(cells) != 7 or not cells[5].startswith("已落"):
+            continue
+        for path, quotes in re.findall(r"`([^`]+)`((?:「[^」]+」)+)", cells[3]):
+            text = rules.get(path) if path in rules else show("bifrost-trade-infra", path)
+            if text is None:
+                out.append({"row": cells[0], "why": f"the file it lands in is gone: {path}"})
+                continue
+            for q in re.findall(r"「([^」]+)」", quotes):
+                if q not in text:
+                    out.append({"row": cells[0], "why": f"{path} no longer has: {q}"})
+        for old in re.findall(r"「([^」]+)」", cells[6]):
+            for f, text in rules.items():
+                if text and old in text:
+                    out.append({"row": cells[0], "why": f"{f} still has the superseded: {old}"})
+    return out
+
+
 NAMED = []  # --repos: the map's universe names repositories that are not bifrost-*
 
 
@@ -566,7 +630,9 @@ def main():
               "owner_asks": {"total": len(asks)},
               "issues": {"total": len(irefs), "stale": sum(1 for i in irefs if i["stale"])},
               "words": {"total": len(target), "files": len({(w["repo"], w["path"]) for w in target}), "by_repo": words_by,
-                        "history": len(words) - len(target) - len(held), "deferred": len(held)}}
+                        "history": len(words) - len(target) - len(held), "deferred": len(held)},
+              "d10": {"drift": d10_drift()},
+              "owner_law": {"drift": owner_law_drift()}}
     if a.since:
         by_session = {}
         for w in words_new:
@@ -583,6 +649,8 @@ def main():
     print(f'shadow: {len(sh)} dated Owner rules in governance files outside the framework')
     print(f'owner asks: {len(asks)} undated lines asking the Owner, not tied to a law (for review; not part of LAW-1 s1)')
     print(f'issues: {len(irefs)} citations of an Owner issue; stale (dropped or no such issue): {report["issues"]["stale"]}')
+    print(f'd10: {len(report["d10"]["drift"])} rule files disagree with d10.yaml (target 0): {report["d10"]["drift"]}')
+    print(f'owner_law: {len(report["owner_law"]["drift"])} landed OWNER_LAW.md rows drifted (target 0): {report["owner_law"]["drift"][:5]}')
     if a.checkup:
         pathlib.Path(a.checkup).write_text(json.dumps(checkup(), indent=1))
     gap = registry_gap()
