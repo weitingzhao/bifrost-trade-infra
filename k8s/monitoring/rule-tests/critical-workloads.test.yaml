@@ -1,0 +1,106 @@
+# promtool tests for critical alerts that page and had no test. Origin: the metrics line's inventory 2026-12-02
+# (TD-610). Writing them found that BifrostProdWorkloadUnavailable and BifrostResearchWorkloadUnavailable said "wants
+# 0 replica(s)": $value was the available count on the left of `and`; the wanted count is now the left side.
+# Each alert: fires, and a control that must stay quiet. Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a Prod deployment wanting 2 with none available pages and says 2; a healthy one does not
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="bifrost-prod",deployment="api-market"}'
+        values: '2x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="bifrost-prod",deployment="api-market"}'
+        values: '0x10'
+      - series: 'kube_deployment_spec_replicas{namespace="bifrost-prod",deployment="frontend"}'
+        values: '1x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="bifrost-prod",deployment="frontend"}'
+        values: '1x10'
+      # Scaled to zero on purpose (the daemon under D10): not down.
+      - series: 'kube_deployment_spec_replicas{namespace="bifrost-prod",deployment="daemon"}'
+        values: '0x10'
+      - series: 'kube_deployment_status_replicas_available{namespace="bifrost-prod",deployment="daemon"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BifrostProdWorkloadUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: BifrostProdWorkloadUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: bifrost-prod, deployment: api-market}
+            exp_annotations:
+              summary: "Prod deployment api-market has no available replica"
+              description: "bifrost-prod/api-market wants 2 replica(s) and has none available — the Prod surface it serves is down."
+
+  - name: a research deployment wanting 1 with none available pages after 10m
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="research",deployment="dagster-daemon"}'
+        values: '1x15'
+      - series: 'kube_deployment_status_replicas_available{namespace="research",deployment="dagster-daemon"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: BifrostResearchWorkloadUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: research, deployment: dagster-daemon}
+            exp_annotations:
+              summary: "research/dagster-daemon has no available replica"
+              description: "research/dagster-daemon wants 1 replica(s) and has none available. dagster-daemon down means no schedule fires; research-api down means Research pages and these alerts are blind."
+
+  - name: two unschedulable Prod pods page after 5m; scheduled pods do not
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_scheduled{namespace="bifrost-prod",pod="api-a",condition="false"}'
+        values: '1x10'
+      - series: 'kube_pod_status_scheduled{namespace="bifrost-prod",pod="api-b",condition="false"}'
+        values: '1x10'
+      - series: 'kube_pod_status_scheduled{namespace="bifrost-prod",pod="api-c",condition="false"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: BifrostProdPodsUnschedulable
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: bifrost-prod}
+            exp_annotations:
+              summary: "Prod pods cannot be scheduled"
+              description: "2 pod(s) in bifrost-prod have been unschedulable for 5 minutes — usually the node they are pinned to is gone, or the cluster has no node matching their placement rules."
+
+  - name: a plugin unreachable for 15m pages; a reachable one does not
+    interval: 1m
+    input_series:
+      - series: 'bifrost_plugin_reachable{namespace="bifrost-platform-prod",plugin="flex-query"}'
+        values: '0x20'
+      - series: 'bifrost_plugin_reachable{namespace="bifrost-platform-prod",plugin="market-data"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BifrostPluginUnreachable
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: BifrostPluginUnreachable
+        exp_alerts:
+          - exp_labels: {severity: critical, plugin: flex-query}
+            exp_annotations:
+              summary: "Platform plugin flex-query is unreachable"
+              description: "platform-api could not reach flex-query for 15m. The Trade cockpit's footer panel shows the same reachability with the plugin's own summary line."
+
+  - name: platform-api without its auth file pages after 10m
+    interval: 1m
+    input_series:
+      - series: 'bifrost_platform_auth_loaded{namespace="bifrost-platform-prod",pod="platform-api-1"}'
+        values: '0x15'
+      - series: 'bifrost_platform_auth_loaded{namespace="bifrost-platform-prod",pod="platform-api-2"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: BifrostPlatformAuthNotLoaded
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: bifrost-platform-prod}
+            exp_annotations:
+              summary: "platform-api in bifrost-platform-prod runs without platform-auth.yaml"
+              description: "LoadAuth failed, so every operator, admin and reporter route answers 401 — it looks like a bad token but is not. platform-api logs 'platform auth not loaded' with the path and error at startup, and /health shows auth_loaded=false. Fix the mounted platform-auth.yaml (Secret) and restart the Deployment."
