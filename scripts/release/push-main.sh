@@ -30,8 +30,8 @@
 #    (walls review [81][82], 2026-11-25).
 # 5. For a repo whose CI runs the code-health ratchet, scan.sh runs on a
 #    fresh worktree of exactly <commit> (not the working tree, which may hold
-#    other sessions' edits), so a metric over its baseline (a file over 800
-#    lines, say) is refused here instead of turning main red.
+#    other sessions' edits), so a metric over its baseline (hard-coded facts,
+#    say) is refused here instead of turning main red.
 # 6. The repo's fast tests run on that same clean worktree (TD-413), and a
 #    failure refuses the push: infra's pytest of scripts/release,
 #    scripts/agentrt and scripts/agent-host, one process per test file (a
