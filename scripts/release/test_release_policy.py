@@ -122,6 +122,32 @@ class PolicyFileTests(unittest.TestCase):
                 self.assertTrue(glob.endswith("/mustrefuse/*_test.go"), glob)
                 self.assertIn(glob[: -len("*_test.go")] + "**", owner, glob)
 
+    def test_include_objects_name_rendered_objects_only(self) -> None:
+        # 决定 2026-12-01: include_objects opens single objects of namespaces the
+        # apply section cannot list whole (cards #835 #841). Each entry names
+        # one object a manifest of this repository renders, of a kind the
+        # applier may write, never one exclude_objects names, and the rendered
+        # policy carries the list unchanged.
+        apply = load(TEMPLATE)["apply"]
+        entries = apply["include_objects"]
+        self.assertTrue(entries)
+        # The kinds the applier may write are the actuation policy's resources.
+        actuation = (ROOT / "k8s/components/platform-config/config/actuation-policy.yaml").read_text(encoding="utf-8")
+        manifests = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "k8s").rglob("*.yaml"))
+        for e in entries:
+            self.assertEqual(set(e), {"namespace", "kind", "name"}, e)
+            self.assertTrue(all(e.values()), e)
+            self.assertIn(f'      kind: {e["kind"]}\n', actuation, e)
+            self.assertNotIn(e["namespace"], apply["namespaces"], f"{e}: its namespace is listed whole already")
+            self.assertNotIn(f'{e["kind"]}/{e["name"]}', apply["exclude_objects"], e)
+            self.assertRegex(
+                manifests,
+                rf'kind: {e["kind"]}\nmetadata:\n  name: {e["name"]}\n  namespace: {e["namespace"]}\n',
+                f"{e}: no manifest renders it",
+            )
+        doc = rp.render(load(TEMPLATE), load(PATHS), None, NOW)
+        self.assertEqual(doc["apply"]["include_objects"], entries)
+
     def test_reminders_are_14d_3d_1d(self) -> None:
         self.assertEqual(load(TEMPLATE)["reminders"]["before_expiry_hours"], [336, 72, 24])
 
