@@ -1,6 +1,9 @@
 # Seven-day STG measurements: workers CPU P95 101m (24h 114m), memory
 # scrape peak 421Mi; API memory peak 123Mi. Memory includes >=15% headroom.
 # Keep limits and update strategies; preference permits fallback outside general.
+# platform-api's memory limit is PROD's (1536Mi): at the base 512Mi STG's API was
+# OOMKilled about 38 times in 24h (2026-12-02), each time a page fanned out to the
+# heavy reads (/telemetry/targets 5.4MB, cluster/* 4-7s) at once.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +25,8 @@ spec:
           resources:
             requests:
               memory: 160Mi
+            limits:
+              memory: 1536Mi
 ---
 apiVersion: apps/v1
 kind: Deployment
