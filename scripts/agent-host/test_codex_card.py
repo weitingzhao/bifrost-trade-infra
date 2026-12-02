@@ -38,6 +38,10 @@ class CodexCard(unittest.TestCase):
         self.assertIn('kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes', text)
         # 2026-11-22 entry test: the card sent it to the shared checkout, which lacked howto.py.
         self.assertIn(str(cc.INFRA / 'scripts/station/howto.py'), text)
+        # 2026-12-02 audit: the Codex card lacked the cross-line clauses Claude gets at start (LAW-2.6, 3.1, 9.1 ...).
+        self.assertIn('LAW-2.6', text)
+        self.assertIn('LAW-9.1', text)
+        self.assertIn('LAW-5.3', text)
         self.assertTrue((cc.INFRA / 'scripts/station/howto.py').is_file())
 
     def test_existing_agents_md_is_kept_and_card_added_once(self):

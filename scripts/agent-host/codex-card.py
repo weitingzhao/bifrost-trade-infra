@@ -13,6 +13,7 @@ itself is kept; the card goes on top of it once (marked), so a second dispatch i
 Usage: codex-card.py <run dir with BRIEF.md>. Exits 1 when BRIEF.md is missing or has no reply_to: a run that
 does not know whom to hand back to should not start (docs/AGENT_WORK.md).
 """
+import importlib.util
 import pathlib
 import re
 import subprocess
@@ -58,6 +59,14 @@ SEAT_CARD = MARK + '''
 '''
 
 
+def law_lines():
+    """The cross-line clauses the Claude side loads at session start (law_prompts.STARTUP and ASK), one table."""
+    spec = importlib.util.spec_from_file_location('law_prompts', INFRA / 'agent-config/claude/hooks/law_prompts.py')
+    lp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lp)
+    return '\n```\n' + '\n'.join(lp.STARTUP) + '\n' + lp.ASK + '\n```\n'
+
+
 def seat_card(seat):
     """The seat's own identity card, rendered by Crew's render-card.py from seats.yaml and cards/<seat>.yaml."""
     r = subprocess.run([sys.executable, str(INFRA / 'agent-config/scripts/render-card.py'), seat],
@@ -89,8 +98,8 @@ def card_for(run_dir):
         raise SystemExit('codex-card: BRIEF.md has no reply_to: thread:<session> in its first lines (see BRIEF.template.md)')
     if h.get('seat'):
         card, charter = seat_card(h['seat'])
-        return SEAT_CARD.format(seat=h['seat'], card=card, charter=charter, reply_to=reply, infra=INFRA)
-    return CARD.format(invited_by=h.get('invited_by', '（任务书没写）'), reply_to=reply, infra=INFRA)
+        return SEAT_CARD.format(seat=h['seat'], card=card, charter=charter, reply_to=reply, infra=INFRA) + law_lines()
+    return CARD.format(invited_by=h.get('invited_by', '（任务书没写）'), reply_to=reply, infra=INFRA) + law_lines()
 
 
 def write(run_dir):
