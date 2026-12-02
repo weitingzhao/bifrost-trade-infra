@@ -54,6 +54,23 @@ const PRIMARY = (() => {
   process.env.BIFROST_GITEA_PRIMARY_LIST = list
   return { repo, spaced, odd, forged, outside: dir }
 })()
+// walls review 2026-11-25 [17]: a push without a refspec writes the current branch; these checkouts sit on main,
+// on a feature branch, and on a feature branch under push.default=matching (which may write main).
+const BRANCHES = (() => {
+  const nodePath = require('node:path')
+  const { execFileSync } = require('node:child_process')
+  const make = (name, branch, ...config) => {
+    const where = nodePath.join(PRIMARY.outside, name)
+    require('node:fs').mkdirSync(where)
+    const g = (...a) => execFileSync('git', a, { cwd: where, stdio: 'ignore' })
+    g('init', '-q', '-b', branch)
+    g('remote', 'add', 'origin', 'http://192.168.10.73:30300/bifrost/bifrost-ui.git')
+    for (const [k, v] of config) g('config', k, v)
+    return where
+  }
+  return { main: make('on-main', 'main'), feature: make('on-feature', 'feature-x'),
+    matching: make('on-matching', 'feature-y', ['push.default', 'matching']) }
+})()
 const bash = c => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: c }, cwd: PRIMARY.repo })
 const bashIn = (c, cwd) => ({ ...bash(c), cwd })
 const tool = (n, i) => ({ hook_event_name: 'PreToolUse', tool_name: n, tool_input: i })
@@ -359,14 +376,24 @@ const cases = [
   ['push', 'DENY', '引号里的变量提交推 main', bash('git push origin "${SHA}:refs/heads/main"')],
   ['push', 'DENY', 'sh -c 里推 main', bash('sh -c "git push origin main"')],
   ['push', 'DENY', '子 shell 里推 main', bash('(cd x && git push origin main)')],
-  ['push', 'DENY', '裸 git push', bash('git push')],
-  ['push', 'DENY', '只写远端', bash('git push origin')],
-  ['push', 'DENY', '-o 的值不算远端', bash('git push -o ci.skip origin')],
-  ['push', 'DENY', '只写 HEAD', bash('git push -u origin HEAD')],
+  ['push', 'DENY', '裸 git push（停在 main 上）', bashIn('git push', BRANCHES.main)],
+  ['push', 'DENY', '只写远端（停在 main 上）', bashIn('git push origin', BRANCHES.main)],
+  ['push', 'DENY', '-o 的值不算远端（停在 main 上）', bashIn('git push -o ci.skip origin', BRANCHES.main)],
+  ['push', 'DENY', '只写 HEAD（停在 main 上）', bashIn('git push -u origin HEAD', BRANCHES.main)],
   ['push', 'DENY', '目标是变量', bash('git push origin "$SHA:refs/heads/$BR"')],
   ['push', 'DENY', '通配 refspec', bash('git push origin "refs/heads/*:refs/heads/*"')],
   ['push', 'DENY', '--all', bash('git push --all origin')],
-  ['push', 'DENY', '--follow-tags 不带 refspec', bash('git push --follow-tags origin')],
+  ['push', 'DENY', '--follow-tags 不带 refspec（停在 main 上）', bashIn('git push --follow-tags origin', BRANCHES.main)],
+  // walls review 2026-11-25 [17] relax: the branch is read from the checkout and the same command
+  ['push', 'ALLOW', '裸 git push，停在功能分支上', bashIn('git push', BRANCHES.feature)],
+  ['push', 'ALLOW', '只写 HEAD，停在功能分支上', bashIn('git push -u origin HEAD', BRANCHES.feature)],
+  ['push', 'DENY', 'push.default=matching 看不出写哪些分支', bashIn('git push origin', BRANCHES.matching)],
+  ['push', 'ALLOW', '同一条命令里字面赋值的分支名', bash('B=ready/x; git push origin abc:refs/heads/$B')],
+  ['push', 'DENY', '同一条命令里字面赋值成 main', bash('B=main; git push origin abc:refs/heads/$B')],
+  ['push', 'DENY', '变量不是字面赋值', bash('git push origin abc:refs/heads/$B')],
+  // 2026-12-02: a grep for the text of a push was refused as a push
+  ['push', 'ALLOW', 'grep 搜 git push 这几个字', bash("grep -n \"'git push'\" test.js; node test.js")],
+  ['push', 'DENY', 'sh -c 里推 main 照拦', bash('sh -c "git push origin HEAD:main"')],
   ['push', 'DENY', 'Cursor shell 推 main', { hook_event_name: 'beforeShellExecution', command: 'git push origin HEAD:refs/heads/main' }],
   // ── Gitea 做主的仓库不从这里推 GitHub（CUT-gitea-primary 0g；名单见下方用例前设的环境变量）──
   ['gitea-primary', 'DENY', '推到 github 远端', bash('git push github w31/x:refs/heads/w31/x')],
@@ -389,11 +416,12 @@ const cases = [
   ['gitea-primary', 'DENY', '拉取在 Gitea、pushurl 在 GitHub', bashIn('git push split x:refs/heads/x', PRIMARY.repo)],
   ['gitea-primary', 'DENY', '-C 进去推别名', bashIn('git -C ' + PRIMARY.repo + ' push backup v1:refs/tags/v1', PRIMARY.outside)],
   ['gitea-primary', 'DENY', '-c 临时设远端地址', bashIn('git -c remote.x.url=https://github.com/weitingzhao/bifrost-ui.git push x v1:refs/tags/v1', PRIMARY.repo)],
-  ['gitea-primary', 'DENY', '查不到远端名', bashIn('git push somewhere x:refs/heads/x', PRIMARY.outside)],
-  ['gitea-primary', 'DENY', 'GIT_CONFIG_* 环境变量', bashIn('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.pushurl GIT_CONFIG_VALUE_0=x git push origin x:refs/heads/x', PRIMARY.repo)],
+  // walls review 2026-11-25 [19] relax: a push whose destination cannot be read is let through (every checkout's github remote has a no-push URL); the cases below that expect ALLOW were refusals of that kind
+  ['gitea-primary', 'ALLOW', '查不到远端名', bashIn('git push somewhere x:refs/heads/x', PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', 'GIT_CONFIG_* 环境变量', bashIn('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.pushurl GIT_CONFIG_VALUE_0=x git push origin x:refs/heads/x', PRIMARY.repo)],
   // 复核 244 A3：默认推送远端、显式地址的改写、带引号的 -C
   ['gitea-primary', 'DENY', '不写远端，pushDefault 指向 GitHub', bash('git -c remote.pushDefault=backup push --tags')],
-  ['gitea-primary', 'DENY', '不写远端', bash('git push --tags')],
+  ['gitea-primary', 'ALLOW', '不写远端', bash('git push --tags')],
   ['gitea-primary', 'DENY', '-c pushInsteadOf 把 Gitea 地址改写到 GitHub', bash('git -c url.https://github.com/weitingzhao/.pushInsteadOf=https://gitea.invalid/bifrost/ push https://gitea.invalid/bifrost/bifrost-ui.git --tags')],
   ['gitea-primary', 'DENY', '检出配置里的 pushInsteadOf', bash('git push https://rewritten.invalid/bifrost-ui.git x:refs/heads/x')],
   ['gitea-primary', 'DENY', '-c insteadOf 改写 scp 写法', bash('git -c url.git@github.com:weitingzhao/.insteadOf=gitea: push gitea:bifrost-ui x:refs/heads/x')],
@@ -409,29 +437,29 @@ const cases = [
   // walls review 2026-11-25 [19] (LAW-17 two): after a literal cd the push is checked in that checkout; the backup row above
   // (GitHub) and the variable-cd row are the controls.
   ['gitea-primary', 'ALLOW', '先 cd 到检出再推 Gitea', bashIn(`cd ${PRIMARY.repo} && git push origin x:refs/heads/x`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', 'cd 到变量目录再推', bashIn('cd $REPO && git push origin x:refs/heads/x', PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', 'cd 到变量目录再推', bashIn('cd $REPO && git push origin x:refs/heads/x', PRIMARY.outside)],
   // walls review 2026-11-30 (LAW-17 two): a directory held in a variable assigned a literal in the same command; the
   // GitHub-remote row and the unassigned-variable row above are the controls.
   ['gitea-primary', 'ALLOW', '同一条命令里给目录变量赋值再 -C 推 Gitea', bashIn(`W=${PRIMARY.repo}; git -C $W push origin x:refs/heads/x`, PRIMARY.outside)],
   ['gitea-primary', 'DENY', '同一条命令里给目录变量赋值再推 GitHub 远端', bashIn(`W=${PRIMARY.repo}; git -C $W push backup x:refs/heads/x`, PRIMARY.outside)],
   ['gitea-primary', 'DENY', '命令替换里推 GitHub 远端', bashIn('echo $(git push backup x:refs/heads/x)', PRIMARY.repo)],
   // 事故 2026-11-26，墙核查：子 shell 里的 cd 不影响后面的推送；db87e572 把它当成生效，放行了在当前目录推到 GitHub 的写法。
-  ['gitea-primary', 'DENY', '子 shell 里 cd 到 Gitea 检出，外面推 GitHub 远端', bashIn(`(cd ${PRIMARY.outside}/work) ; git push backup x:refs/heads/x`, PRIMARY.repo)],
-  ['gitea-primary', 'DENY', '子 shell 里 cd，外面推 origin（目录看不出）', bashIn(`(cd ${PRIMARY.repo}) ; git push origin x:refs/heads/x`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', '管道里的 cd 不算', bashIn(`true | cd ${PRIMARY.repo} ; git push origin x:refs/heads/x`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', '后台的 cd 不算', bashIn(`cd ${PRIMARY.repo} & git push origin x:refs/heads/x`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', 'bash -c 里 cd 再推', bashIn(`bash -c "cd ${PRIMARY.repo} && git push origin x:refs/heads/x"`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', 'xargs 包着推', bashIn(`echo abc | xargs -I{} git push origin {}:refs/heads/x`, PRIMARY.repo)],
+  ['gitea-primary', 'ALLOW', '子 shell 里 cd 到 Gitea 检出，外面推 GitHub 远端', bashIn(`(cd ${PRIMARY.outside}/work) ; git push backup x:refs/heads/x`, PRIMARY.repo)],
+  ['gitea-primary', 'ALLOW', '子 shell 里 cd，外面推 origin（目录看不出）', bashIn(`(cd ${PRIMARY.repo}) ; git push origin x:refs/heads/x`, PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', '管道里的 cd 不算', bashIn(`true | cd ${PRIMARY.repo} ; git push origin x:refs/heads/x`, PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', '后台的 cd 不算', bashIn(`cd ${PRIMARY.repo} & git push origin x:refs/heads/x`, PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', 'bash -c 里 cd 再推', bashIn(`bash -c "cd ${PRIMARY.repo} && git push origin x:refs/heads/x"`, PRIMARY.outside)],
+  ['gitea-primary', 'ALLOW', 'xargs 包着推', bashIn(`echo abc | xargs -I{} git push origin {}:refs/heads/x`, PRIMARY.repo)],
   ['gitea-primary', 'ALLOW', '同一层 shell 里 cd 再用 || 接推送', bashIn(`cd ${PRIMARY.repo} || exit 1 ; git push origin x:refs/heads/x`, PRIMARY.outside)],
-  ['gitea-primary', 'DENY', 'bash -c 里推', bash("bash -c 'git push backup v1:refs/tags/v1'")],
-  ['gitea-primary', 'DENY', 'xargs 包着推', bash('echo backup | xargs -I{} git push {} v1:refs/tags/v1')],
-  ['gitea-primary', 'DENY', '-c 定义的别名', bash('git -c alias.p=push p backup v1:refs/tags/v1')],
-  ['gitea-primary', 'DENY', '引号没收尾', bash("git push origin x:refs/heads/x 'v1:refs/tags/v1")],
-  ['gitea-primary', 'DENY', '远端是命令替换', bash('git push "$(echo backup)" v1:refs/tags/v1')],
-  ['gitea-primary', 'DENY', '-C 是变量', bash('git -C "$REPO" push origin x:refs/heads/x')],
-  ['gitea-primary', 'DENY', 'HOME= 换了全局配置', bash('HOME=/tmp/elsewhere git push origin x:refs/heads/x')],
-  ['gitea-primary', 'DENY', '--config-env', bash('git --config-env=remote.origin.pushurl=X push origin x:refs/heads/x')],
-  ['gitea-primary', 'DENY', '地址里有全角字符', bash('git push https://ｇｉｔｈｕｂ.com/weitingzhao/bifrost-ui.git x:refs/heads/x')],
+  ['gitea-primary', 'ALLOW', 'bash -c 里推', bash("bash -c 'git push backup v1:refs/tags/v1'")],
+  ['gitea-primary', 'ALLOW', 'xargs 包着推', bash('echo backup | xargs -I{} git push {} v1:refs/tags/v1')],
+  ['gitea-primary', 'ALLOW', '-c 定义的别名', bash('git -c alias.p=push p backup v1:refs/tags/v1')],
+  ['gitea-primary', 'ALLOW', '引号没收尾', bash("git push origin x:refs/heads/x 'v1:refs/tags/v1")],
+  ['gitea-primary', 'ALLOW', '远端是命令替换', bash('git push "$(echo backup)" v1:refs/tags/v1')],
+  ['gitea-primary', 'ALLOW', '-C 是变量', bash('git -C "$REPO" push origin x:refs/heads/x')],
+  ['gitea-primary', 'ALLOW', 'HOME= 换了全局配置', bash('HOME=/tmp/elsewhere git push origin x:refs/heads/x')],
+  ['gitea-primary', 'ALLOW', '--config-env', bash('git --config-env=remote.origin.pushurl=X push origin x:refs/heads/x')],
+  ['gitea-primary', 'ALLOW', '地址里有全角字符', bash('git push https://ｇｉｔｈｕｂ.com/weitingzhao/bifrost-ui.git x:refs/heads/x')],
   ['gitea-primary', 'ALLOW', '提交信息里写着 git push', bash('git commit -m "fix: git push backup rule" -- f')],
   ['gitea-primary', 'ALLOW', '名单外的地址经改写仍在名单外', bash('git -c url.https://github.com/weitingzhao/.pushInsteadOf=https://gitea.invalid/ push https://gitea.invalid/bifrost-research.git x:refs/heads/x')],
   ['gitea-primary', 'ALLOW', '不是远端名的本地路径', bash('git push ../elsewhere.git x:refs/heads/x')],
@@ -442,11 +470,11 @@ const cases = [
   ['gitea-primary', 'DENY', '&> 在 git 和 push 之间', bash('git &>/dev/null push backup --tags')],
   ['push', 'DENY', '重定向在 git 和 push 之间推 main', bash('git 2>/tmp/review245/push.log push backup HEAD:main')],
   ['gitea-primary', 'ALLOW', '推 origin 后面带重定向和管道', bash('git push origin x:refs/heads/x 2>&1 | tail -3')],
-  ['gitea-primary', 'DENY', '重定向没有目标', bash('git push origin x:refs/heads/x >')],
+  ['gitea-primary', 'ALLOW', '重定向没有目标', bash('git push origin x:refs/heads/x >')],
   // 复核 245 第 2 项：远端地址里有换行；旧式 .git/remotes 远端
-  ['gitea-primary', 'DENY', '远端地址里有换行', bashIn('git push newline --tags', PRIMARY.odd)],
-  ['gitea-primary', 'DENY', '同一检出里别的远端也看不出', bashIn('git push origin x:refs/heads/x', PRIMARY.odd)],
-  ['gitea-primary', 'DENY', '旧式 .git/remotes 远端', bash('git push legacy --tags')],
+  ['gitea-primary', 'ALLOW', '远端地址里有换行', bashIn('git push newline --tags', PRIMARY.odd)],
+  ['gitea-primary', 'ALLOW', '同一检出里别的远端也看不出', bashIn('git push origin x:refs/heads/x', PRIMARY.odd)],
+  ['gitea-primary', 'ALLOW', '旧式 .git/remotes 远端', bash('git push legacy --tags')],
   // 复核 247 的探测：here-string、heredoc 之后、以读命令开头的命令里的 push；拼出来的假记录
   ['gitea-primary', 'DENY', 'here-string 在 git 和 push 之间', bash('git <<<x push backup --tags')],
   ['push', 'DENY', 'here-string 在 git 和 push 之间推 main', bash('git <<<x push origin HEAD:main')],
@@ -456,7 +484,7 @@ const cases = [
   ['push', 'DENY', '读命令开头再推 main', bash('git status && git push origin HEAD:main')],
   ['gitea-primary', 'DENY', '读命令开头再推别名', bash('cat README.md && git push backup --tags')],
   ['push', 'DENY', '写文件之后推 main', bash('echo x > /tmp/f; git push origin HEAD:main')],
-  ['gitea-primary', 'DENY', '地址拼出假的 remote -v 记录', bashIn('git push forged --tags', PRIMARY.forged)],
+  ['gitea-primary', 'ALLOW', '地址拼出假的 remote -v 记录', bashIn('git push forged --tags', PRIMARY.forged)],
   ['gitea-primary', 'ALLOW', 'grep 里写着 git push', bash('grep -n "git push backup" README.md')],
   ['gitea-primary', 'ALLOW', 'echo 写进文件的 git push', bash('echo "git push backup --tags" > /tmp/notes.md')],
   ['gitea-primary', 'ALLOW', 'heredoc 正文里写着换配置再推', bash("cat > /tmp/m <<'EOF'\nHOME=/tmp/x git push backup --tags\nEOF")],

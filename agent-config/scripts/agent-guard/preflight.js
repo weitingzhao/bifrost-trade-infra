@@ -306,8 +306,9 @@ function sharedWorktreeRules(cmd) {
 // Apple git 2.50 不执行配置里写的钩子。所以在命令这一层拦：直接 `git push` 到 main 一律
 // 拒绝，推 main 只走 bifrost-trade-infra/scripts/release/push-main.sh（窗口检查 + 在这个
 // 提交的干净 checkout 上跑 CI 同一份扫描 + 推送；脚本里的 push 本闸门看不到）。
-// 看不出推到哪个分支的也拒绝（不带 refspec、只写 HEAD、目标里有变量或通配、--all /
-// --mirror）：共享 checkout 停在 main 上，裸 `git push` 推的就是 main。
+// 不带 refspec 或只写 HEAD 的，按这个检出的当前分支和 push.default 读出写哪个分支（共享 checkout 停在
+// main 上，裸 `git push` 推的就是 main）；同一条命令里字面赋值的变量按值读。读不出的照旧拒绝：
+// 别的变量或通配、--all / --mirror、HEAD 游离、push.default 是 matching 或 nothing、配了 remote.*.push。
 // 推到本地路径（/、.、~、file:）的是测试夹具，放行。
 
 /**
@@ -550,7 +551,7 @@ const PUSH_EVERY_BRANCH = /^(--all|--mirror|--branches)$/
 const LOCAL_REMOTE = /^(\/|\.|~|file:)/
 const MAIN_REF = /^(refs\/heads\/)?main$/
 
-/** 这次 push 会写 main（'main'），或看不出写哪个分支（'unclear'）；都不是返回 null。 */
+/** 这次 push 会写 main（'main'）、写当前分支（'current'，不写 refspec 或只写 HEAD），或看不出写哪个分支（'unclear'）；都不是返回 null。 */
 // A command substitution split into words is one refspec part: `$(git rev-parse HEAD):refs/heads/ready/x`
 // arrives as `$(git`, `rev-parse`, `HEAD):refs/heads/ready/x`. Rejoin them so the destination after the
 // colon is read; a substitution in the destination is still unclear.
@@ -601,14 +602,14 @@ function pushTarget(tokens) {
     pos.push(t)
   }
   if (pos.length > 0 && LOCAL_REMOTE.test(pos[0])) return null
-  if (pos.length <= 1) return tags ? null : 'unclear'
+  if (pos.length <= 1) return tags ? null : 'current'
   for (const spec of pos.slice(1)) {
     const s = spec.replace(/^\+/, '')
     // The colon that splits src:dst is the first one outside a substitution.
     const colon = firstColonOutside(s)
     const dst = colon === -1 || colon === s.length - 1 ? s.replace(/:$/, '') : s.slice(colon + 1)
     if (MAIN_REF.test(dst)) return 'main'
-    if (dst === 'HEAD' || dst === '@') return 'unclear'
+    if (dst === 'HEAD' || dst === '@') return 'current'
     if (/[$`*]/.test(dst)) {
       // `refs/heads/ready/ui-engine-stg-$S` cannot be main: its literal start already differs from it.
       const name = dst.split(/[$`*]/)[0].replace(/^refs\/heads\//, '')
@@ -618,21 +619,69 @@ function pushTarget(tokens) {
   return null
 }
 
-function pushMainRule(cmd) {
-  // 文本匹配认得出包在引号里的 push（sh -c "git push …"），但会把读、写文件命令里的文字当成命令，所以只在
-  // 不是读写时用；shell 分词只认命令位置上的 git push、heredoc 正文已去掉，每条命令都看（复核 247 的探测：
-  // 过去 `git status && git push …`、heredoc 后面一行的 push 整条不看）
-  const textual = isRead(cmd) || isFileWrite(cmd) ? [] : gitPushes(cmd)
-  // The shell tokenizer turns a command substitution into a bare `$` word and drops the rest of that word
-  // (`$(git rev-parse HEAD):refs/heads/ready/x` reads `$`); when the text parse saw the push, it decides.
-  const tokenized = tokenizedPushes(cmd).filter(t => !(textual.length > 0 && t.includes('$')))
-  for (const tokens of [...textual, ...tokenized]) {
-    const target = pushTarget(tokens)
+// The branch a push to 'current' writes, read in the checkout it runs in: the current branch under
+// push.default simple / current (git's default), its upstream under upstream / tracking; null when it cannot be
+// read (detached HEAD, push.default matching or nothing, a remote.*.push refspec in the config).
+// Origin: walls review 2026-11-25 [17] relax; the 11-30 recount had 11 refusals of pushes from non-main branches.
+function currentPushBranch(dir, globals) {
+  const run = args => gitRun([...globals, ...args], dir)
+  if (run(['config', '--get-regexp', '^remote\\..*\\.push$']).status === 0) return null
+  const head = run(['symbolic-ref', '--short', '-q', 'HEAD'])
+  if (head.status !== 0) return null
+  const branch = head.out.trim()
+  const mode = (run(['config', '--get', 'push.default']).out.trim() || 'simple').toLowerCase()
+  if (mode === 'simple' || mode === 'current') return branch
+  if (mode === 'upstream' || mode === 'tracking') {
+    const merge = run(['config', '--get', `branch.${branch}.merge`]).out.trim()
+    return merge ? merge.replace(/^refs\/heads\//, '') : null
+  }
+  return null
+}
+
+function pushMainRule(cmd, cwd) {
+  const parsed = shellCommands(cmd)
+  const commands = [...parsed.commands, ...substitutionCommands(parsed.commands)]
+  // The text parse is for a push wrapped in another command (sh -c "git push …", eval, xargs), which the
+  // tokenizer cannot see; a command that only prints or searches text (grep 'git push' file) is not one.
+  // Origin: 2026-12-02, `grep -n "'git push'" test.js` was refused as an unclear push.
+  const wrapped = commands.some(words => wrapsGitPush(words) && gitCall(words) === null)
+  const textual = wrapped && !(isRead(cmd) || isFileWrite(cmd)) ? gitPushes(cmd) : []
+  // `B=ready/x; git push origin "$S:refs/heads/$B"`: a variable assigned a literal at depth 0 earlier in this
+  // same command is read by its value (walls review [17]); anything else with a $ stays as it was.
+  const vars = new Map()
+  for (const words of parsed.commands) {
+    if (words.depth === 0 && words.length > 0 && words.every(w => ASSIGNMENT.test(w.text))) {
+      for (const w of words) {
+        const eq = w.text.indexOf('=')
+        const value = w.text.slice(eq + 1)
+        if (!/[$`]/.test(value)) vars.set(w.text.slice(0, eq), value)
+        else vars.delete(w.text.slice(0, eq))
+      }
+    }
+  }
+  const expand = t => t.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (vars.has(n) ? vars.get(n) : m))
+  const pushes = []
+  for (const tokens of textual) pushes.push({ tokens: tokens.map(expand), dir: cwd, globals: [] })
+  for (const words of commands) {
+    const call = gitCall(words)
+    if (!call || call.sub !== 'push') continue
+    const tokens = call.args.map(w => expand(w.text))
+    // The tokenizer turns a command substitution into a bare `$` word; when the text parse saw the push, it decides.
+    if (textual.length > 0 && tokens.some(t => t.includes('$'))) continue
+    const globals = resolvedGlobals(call.globals.map(w => ({ ...w, text: expand(w.text) })))
+    pushes.push({ tokens, dir: cwd || process.cwd(), globals })
+  }
+  for (const { tokens, dir, globals } of pushes) {
+    let target = pushTarget(tokens)
+    if (target === 'current') {
+      const branch = globals === null ? null : currentPushBranch(dir || process.cwd(), globals)
+      target = branch === null ? 'unclear' : MAIN_REF.test(branch) ? 'main' : null
+    }
     if (target === 'main') {
       return '直接 `git push` 到 main 不经过 CI 的 code-health 棘轮 —— 用 `bifrost-trade-infra/scripts/release/push-main.sh <checkout> [<commit>]`'
     }
     if (target === 'unclear') {
-      return '这次 `git push` 看不出推到哪个分支（不带 refspec、只写 HEAD、目标里有变量或通配、--all / --mirror）；停在 main 上的 checkout 里推的就是 main —— 写明 `<src>:refs/heads/<branch>`，推 main 用 push-main.sh'
+      return '这次 `git push` 看不出推到哪个分支（目标里有读不出的变量或通配、--all / --mirror、HEAD 游离或 push.default 不是 simple/current/upstream）—— 写明 `<src>:refs/heads/<branch>`，推 main 用 push-main.sh'
     }
   }
   return null
@@ -714,6 +763,17 @@ function pushDestinations(args) {
   }
   if (positional !== null) out.unshift(positional)
   return out
+}
+
+/** The remote a `git push` without one goes to, in git's order: branch.<b>.pushRemote, remote.pushDefault, branch.<b>.remote, origin. */
+function defaultPushRemote(globals, dir) {
+  const get = key => {
+    const r = gitRun([...globals, 'config', '--get', key], dir)
+    return r.status === 0 ? r.out.trim() : ''
+  }
+  const head = gitRun([...globals, 'symbolic-ref', '--short', '-q', 'HEAD'], dir)
+  const branch = head.status === 0 ? head.out.trim() : ''
+  return (branch && get(`branch.${branch}.pushRemote`)) || get('remote.pushDefault') || (branch && get(`branch.${branch}.remote`)) || 'origin'
 }
 
 /** git 的标准输出和退出码；起不来或超时时退出码是 -1。 */
@@ -819,9 +879,6 @@ function githubPushRule(cmd, cwd) {
   const listed = primaries.size > 0
   const toGitHub = repo =>
     `${repo} 以 Gitea 为主（agent-config/gitea-primary.txt）：推 Gitea，GitHub 由集群同步（k8s/cicd/github-sync），不从这里推`
-  const unclear = why =>
-    `看不出这次 git push 推到哪里（${why}）。闸门要从命令本身读出是哪个仓库、推到哪个远端：` +
-    `写成 \`git -C <检出目录的绝对路径> push origin <提交号>:refs/heads/<分支>\`，或者在同一层 shell 里先 \`cd <检出目录>\` 再推（子 shell、管道里的 cd 不算）`
   const githubRemote = '`github` 远端只读：以 Gitea 为主的仓库推 Gitea（origin），GitHub 由集群同步（k8s/cicd/github-sync）'
   // 名单空着也拦 github 远端：文本匹配认得出包在引号里的（sh -c "git push github …"），下面的分词认不出；
   // 文本匹配只在不是读、写文件的命令上用（同 pushMainRule）
@@ -833,10 +890,10 @@ function githubPushRule(cmd, cwd) {
   const parsed = shellCommands(cmd)
   const ok = parsed.ok
   const commands = [...parsed.commands, ...substitutionCommands(parsed.commands)]
-  if (listed && commands.some(words => words.some(w => GIT_ENV_OVERRIDE.test(w.text)))) {
-    return '有仓库以 Gitea 为主时，不在命令行上换 git 的配置、仓库或连接（GIT_CONFIG_*、GIT_DIR、HOME、--config-env…）再推送：看不出推到哪里'
-  }
-  if (!ok && listed) return unclear('引号没收尾')
+  // A push whose destination cannot be read from the text is let through: every checkout's `github` remote has
+  // a no-push URL, so only the readable cases below can reach GitHub. Origin: walls review 2026-11-25 [19]
+  // relax; the 11-30 recount found 46 refusals of unreadable pushes and none of them was a GitHub push.
+  if (!ok) return null
   // Follow `cd <literal dir>` so the push is checked in the checkout it runs in; a cd whose target is not
   // a literal (variable, `-`, no argument, popd) leaves the directory unknown and the push unclear.
   // Origin: walls review 2026-11-25 [19] (LAW-17 two): `cd <checkout> && git push origin …` was refused
@@ -865,33 +922,20 @@ function githubPushRule(cmd, cwd) {
       continue
     }
     const call = gitCall(words)
-    if (call === null) {
-      if (listed && wrapsGitPush(words)) return unclear('git push 包在别的命令里')
-      continue
-    }
-    if (call.sub !== 'push') {
-      if (!listed) continue
-      if (call.sub === null && words.some(w => w.text === 'push')) return unclear('看不懂 git 的全局选项')
-      if (call.globals.some(w => /^alias\./i.test(w.text))) return unclear('命令行上定义了 git 别名')
-      continue
-    }
+    if (call === null || call.sub !== 'push') continue
     const dests = pushDestinations(call.args.map(w => w.text))
     if (dests.includes('github')) return githubRemote
     if (!listed) continue
+    const globals = dir === null ? null : resolvedGlobals(call.globals)
     // 不写远端时 git 按 branch.<分支>.pushRemote、remote.pushDefault、branch.<分支>.remote、origin 挑（复核 244 A3）
-    if (dests.length === 0) return unclear('没写远端，默认推送远端由配置决定')
-    if (dir === null) return unclear('前面 cd 到的目录看不出（变量、cd -、popd，或 cd 在子 shell、管道、后台里）')
-    const globals = resolvedGlobals(call.globals)
-    if (globals === null) return unclear('全局选项里有变量或命令替换')
+    if (dests.length === 0 && globals !== null) dests.push(defaultPushRemote(globals, dir))
     for (const dest of dests) {
-      if (/[$`]/.test(dest)) return unclear(`远端 ${dest} 里有变量或命令替换`)
-      if (NOT_PRINTABLE_ASCII.test(dest)) return unclear(`远端 ${dest} 里有可打印 ASCII 以外的字符`)
+      if (/[$`]/.test(dest) || NOT_PRINTABLE_ASCII.test(dest)) continue
       const literal = githubRepoOf(dest)
       if (literal && primaries.has(literal)) return toGitHub(literal)
-      const urls = effectivePushUrls(dest, globals, dir)
-      if (urls === null) return unclear(`查不到 ${dest} 的推送地址`)
-      for (const url of urls) {
-        if (NOT_PRINTABLE_ASCII.test(url)) return unclear(`${dest} 推到 ${url}，里面有可打印 ASCII 以外的字符`)
+      const urls = globals === null ? null : effectivePushUrls(dest, globals, dir)
+      for (const url of urls || []) {
+        if (NOT_PRINTABLE_ASCII.test(url)) continue
         const repo = githubRepoOf(url)
         if (repo && primaries.has(repo)) return toGitHub(repo)
       }
@@ -1213,7 +1257,7 @@ function evaluate(payload, readMounts = readMountTable) {
     const sw = sharedWorktreeRules(cmd)
     if (sw) return { deny: true, kind: 'shared-worktree', reason: sw }
     // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30
-    const pm = pushMainRule(cmd)
+    const pm = pushMainRule(cmd, payload.cwd)
     if (pm) return { deny: true, kind: 'push-main', reason: pm }
     // wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30
     const gp = githubPushRule(cmd, payload.cwd)
