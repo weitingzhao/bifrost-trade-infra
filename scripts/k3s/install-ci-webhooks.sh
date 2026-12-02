@@ -22,9 +22,18 @@ EL_URL="${EL_URL:-http://el-bifrost-ci.cicd.svc.cluster.local:8080}"
 
 # Only repos an EventListener CEL filter actually routes. Adding a webhook for a
 # repo no trigger matches would produce silent no-op deliveries that look wired.
-# All eleven: CI routes the seven it builds, and every push to a repository
-# Gitea holds as its primary starts the GitHub copy (CUT-gitea-primary 0e).
-REPOS="${REPOS:-bifrost-trade-core bifrost-trade-api bifrost-trade-worker bifrost-trade-frontend bifrost-ui bifrost-platform bifrost-research bifrost-trade-infra bifrost-platform-plugin bifrost-platform-plugin-market-data bifrost-platform-plugin-flex-query}"
+# Default: the registered repositories the EventListener acts on, read from
+# k8s/cicd/repositories.yaml and the triggers (scripts/cicd/repo_lists.py
+# webhook-repos, R0C): CI routes the ones it builds, every push to a public one
+# starts the GitHub copy (CUT-gitea-primary 0e), a ready one lands through ready/.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ -z "${REPOS:-}" ]]; then
+  REPOS="$(python3 -I "${HERE}/../cicd/repo_lists.py" --root "${HERE}/../.." webhook-repos | tr '\n' ' ')" || {
+    echo "Cannot read the repositories from the registry and the triggers (scripts/cicd/repo_lists.py)" >&2
+    exit 1
+  }
+fi
+[[ -n "${REPOS// /}" ]] || { echo "No repositories to give a webhook" >&2; exit 1; }
 
 export KUBECONFIG
 
@@ -89,4 +98,4 @@ fi
 
 echo
 echo "Push webhooks point at ${EL_URL}"
-echo "Repos: Trade Python + frontend/ui + platform + research (python-ci CEL includes bifrost-research)."
+echo "Repos: ${REPOS}"

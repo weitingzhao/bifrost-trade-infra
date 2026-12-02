@@ -5,7 +5,10 @@
 # (k8s/cicd/tekton/trigger-trade-ci.yaml, trigger github-sync). Infra and the
 # three plugins never had one while they were pull mirrors without CI, so after
 # batch C a push to them reached GitHub only with the 15-minute reconcile
-# (2026-10-17 23:5x). Default: the repositories in agent-config/gitea-primary.txt.
+# (2026-10-17 23:5x). Default: the registered repositories the EventListener acts
+# on (scripts/cicd/repo_lists.py webhook-repos, R0C: k8s/cicd/repositories.yaml,
+# public or ready or named by a trigger), so a repository registered with its CI
+# trigger is in it with no change here; PRIMARY_LIST=<file> reads a list instead.
 #
 # For each repository it reads the hooks; one already pointing at EL_URL is left
 # as it is when it is a gitea hook, json, POST, with the push event and active,
@@ -17,9 +20,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=lib.sh
 source "$HERE/lib.sh"
 EL_URL="${EL_URL:-http://el-bifrost-ci.cicd.svc.cluster.local:8080}"
-LIST="${PRIMARY_LIST:-$HERE/../../agent-config/gitea-primary.txt}"
-if [[ $# -eq 0 ]]; then
+LIST="${PRIMARY_LIST:-}"
+if [[ $# -eq 0 && -n "${LIST}" ]]; then
   set -- $(sed -e 's/#.*//' -e 's/[[:space:]]//g' "${LIST}" | grep -v '^$')
+elif [[ $# -eq 0 ]]; then
+  LIST="the registry (repo_lists.py webhook-repos)"
+  names="$(python3 -I "$HERE/../cicd/repo_lists.py" --root "$HERE/../.." webhook-repos)" ||
+    gitea_die "cannot read the repositories from the registry and the triggers"
+  set -- ${names}
 fi
 [[ $# -ge 1 ]] || gitea_die "no repositories (the list ${LIST} is empty)"
 for repo in "$@"; do

@@ -270,7 +270,7 @@ Owner **2026-08-31** 签批 D-14GF.1–6（R1）；同日 GitHub Archive + 授�
 | python-ci CEL | ✅ 含 `bifrost-research`；code-health Task 对 research + trade-api/core/worker 跑棘轮 |
 | python-ci ruff（2026-09-26） | ✅ **阻断** research + trade-api/core/worker（过滤名单里的仓库全部阻断；research 的 35 条既有问题已于 76901a2 清零）。ruff 只来自各 repo `[dev]` 的 `ruff==0.16.9`，规则显式 `select = ["E4","E7","E9","F"]`（0.16 起默认规则 59→413 条）；CI 与 `make lint` 同为 `ruff check .`。**sqlfluff** 同一闸门：带 `.sqlfluff` 的 dbt 目录（research `src/bifrost_research/dbt`，postgres · jinja 模板器 · `rules = core,RF02,AM03,RF03,AL01,ST06,ST07,AM04` · `ignore_templated_areas = False`（否则 AM04 看不见 `{{ ref() }}`）（core 内含 CV03 / CV04，分别钉为 forbid / count(*)） · 行宽 100，`sqlfluff==4.3.0`）跑 `sqlfluff lint models/`，与 `make lint` 相同 |
 
-安装：`make k3s-install-ci-triggers`；推送钩子由 Owner 跑 `scripts/gitea/ensure-push-webhooks.sh`（`gitea-primary.txt` 里每个仓库一个，推 main 和标签同时触发 GitHub 同步）；校验 `make k3s-verify-ci-triggers`。
+安装：`make k3s-install-ci-triggers`；推送钩子由 Owner 跑 `scripts/gitea/ensure-push-webhooks.sh`（不带参数时取登记表 `k8s/cicd/repositories.yaml` 里 EventListener 会处理的仓库：公开的、ready 的、触发器点了名的，`scripts/cicd/repo_lists.py webhook-repos`；推 main 和标签同时触发 GitHub 同步）；校验 `make k3s-verify-ci-triggers`。
 
 **闸门只拦 OVER**；贴顶（AT CEILING）合入放行，规划灯另见 Console Code Health Posture Summary。
 

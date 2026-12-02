@@ -66,18 +66,24 @@ KINDS = {
 }
 
 # What a new repository needs beyond the three rendered pieces (engine 2026-11-23..25 and the
-# registry checks of R0B). Printed after the patch; none of it is changed by this script.
+# registry checks of R0B). Printed after the patch; none of it is changed by this script. The
+# lists that follow the registry and the triggers by themselves (scripts/cicd/repo_lists.py: the
+# webhook scripts' defaults, install-ci-triggers.sh's pipelines) are not here.
 MANUAL = [
     "k8s/cicd/repositories.yaml: the repository's row (Foundation's file; ready: true makes it land)",
-    "Gitea push webhook to el-bifrost-ci: scripts/gitea/ensure-push-webhooks.sh <repo> (Owner's admin "
-    "token); without it nothing fires",
-    "kubectl apply of pipeline-ci-<short>.yaml and trigger-trade-ci.yaml (Owner card / apply_manifest)",
+    "Gitea push webhook to el-bifrost-ci: scripts/gitea/ensure-push-webhooks.sh (Owner's admin token; with "
+    "no argument it takes every registered repository the triggers route, this one once its row and trigger "
+    "are in); without it nothing fires",
+    "kubectl apply of pipeline-ci-<short>.yaml and trigger-trade-ci.yaml (Owner card / apply_manifest; "
+    "scripts/k3s/install-ci-triggers.sh applies every registered repository's CI pipeline)",
     "scripts/landing/test_ci_branch_trigger.py: <short>-ci in CI and a (repo, [<short>-ci]) case",
     "if ready: scripts/gitea/protection_policy.py LANDING_REPOS (and KEEPS_TEAM_PUSH while push-main.sh "
     "still pushes its main); protect-repo.sh is the Owner's card",
     "if ready: scripts/landing/admission.yaml and docs/RELEASE.md name the landing repositories in prose",
     "if ready: scripts/landing/test_land.py test of the LANDING_REPOS keys",
     "scripts/release/push-main.sh CI_REPOS, if push-main.sh is to wait for the repository's ci-* run",
+    "scripts/release/ci_gate.py CI_PIPELINES (a protected path): until bifrost-ci-<short> is in it, push-main.sh "
+    "and release.sh judge its runs only through the platform's evidence ledger",
     "agent-config/AGENT_FACTS.md section 2 table (check_repo_registry.py compares it)",
     "bifrost-platform (not this repository): ciscore Repos, delivery isCIPipeline / ciRunInputs, "
     "supply_chain pipelineMirrorRepos, if the platform is to score, start or trace the new CI",

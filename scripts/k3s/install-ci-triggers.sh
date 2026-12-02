@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI gate activation — Tekton Triggers + the three CI pipelines + code-health ratchet.
+# CI gate activation — Tekton Triggers + the CI pipelines + code-health ratchet.
 #
 # Context: the CI pipelines had existed as YAML in git for months but were never
 # applied, and Tekton Triggers was never installed, so Gitea push webhooks had
@@ -34,6 +34,16 @@ if [[ ! -f "${KUBECONFIG}" ]]; then
   echo "kubeconfig not found: ${KUBECONFIG}" >&2
   exit 1
 fi
+
+# Every CI pipeline a trigger starts for a registered repository, read from
+# k8s/cicd/repositories.yaml and the triggers (scripts/cicd/repo_lists.py, R0C):
+# a repository registered with its rendered pipeline needs no change here. Read
+# before anything is applied, so an unreadable registry applies nothing.
+CI_PIPELINE_FILES="$(python3 -I "${ROOT}/scripts/cicd/repo_lists.py" --root "${ROOT}" ci-pipeline-files)" || {
+  echo "Cannot read the CI pipelines from the registry and the triggers (scripts/cicd/repo_lists.py)" >&2
+  exit 1
+}
+[[ -n "${CI_PIPELINE_FILES}" ]] || { echo "No CI pipeline to apply" >&2; exit 1; }
 
 if ! kubectl get deploy tekton-pipelines-controller -n tekton-pipelines >/dev/null 2>&1; then
   echo "Tekton Pipelines not installed — run 'make k3s-install-cicd-stack' first" >&2
@@ -77,8 +87,8 @@ kubectl apply -f "${ROOT}/k8s/cicd/tekton/task-ci-platform-changes.yaml"
 kubectl apply -f "${ROOT}/k8s/cicd/tekton/task-ci-platform-test-api.yaml"
 
 echo "==> CI pipelines"
-for p in pipeline-ci-frontend pipeline-ci-platform pipeline-ci-python; do
-  kubectl apply -f "${ROOT}/k8s/cicd/tekton/${p}.yaml"
+for f in ${CI_PIPELINE_FILES}; do
+  kubectl apply -f "${ROOT}/${f}"
 done
 
 # ── 4. EventListener + triggers ───────────────────────────────────────────────
@@ -94,6 +104,6 @@ echo
 echo "==> Installed. Remaining manual step: add the Gitea push webhook per repo"
 echo "    URL:   http://el-bifrost-ci.cicd.svc.cluster.local:8080"
 echo "    Type:  application/json   Event: Push"
-echo "    Repos: bifrost-trade-{core,api,worker,socket,frontend}, bifrost-ui, bifrost-platform, bifrost-research"
+echo "    Repos: $(python3 -I "${ROOT}/scripts/cicd/repo_lists.py" --root "${ROOT}" webhook-repos | tr '\n' ' ')"
 echo
 echo "    Then: make k3s-install-ci-webhooks"
