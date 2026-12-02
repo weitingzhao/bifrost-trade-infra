@@ -1,6 +1,7 @@
 # api-ops may GET Deployment ib-gateway in namespace data (TD-104).
 # Apply with: kubectl apply -f k8s/data/api-ops-ib-gateway-rbac.yaml
 # Not part of kustomization.yaml. One named resource, verb get only.
+# wall: rbac.data.api-ops-ib-gateway-reader law: CORE-1 一 guards: api-ops changing the IB gateway; it may only get the ib-gateway Deployment revoke: never while D10 is BLOCKED reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

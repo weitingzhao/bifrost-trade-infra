@@ -3,6 +3,7 @@
 # postgres-metrics-ingress only opens :9187 from monitoring; without these rules
 # all other ingress to CNPG pods is denied (default deny when any NP matches).
 ---
+# wall: netpol.data.postgres-trade law: CORE-1 三 guards: a namespace other than the three Trade environments, research and the two plugins reaching bifrost-postgres revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -39,6 +40,7 @@ spec:
         - protocol: TCP
           port: 5432
 ---
+# wall: netpol.data.postgres-cnpg-operator law: CORE-1 三 guards: anything but cnpg-system reaching the instances status port 8000 revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -60,6 +62,7 @@ spec:
         - protocol: TCP
           port: 8000
 ---
+# wall: netpol.data.postgres-inter-instance law: CORE-1 三 guards: a pod other than a bifrost-postgres instance using the replication opening revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -89,6 +92,7 @@ spec:
 # flannel.1 address (10.42.<podCIDR>.0/32), NOT the LAN node IP. Keep LAN
 # CIDRs for ExternalTrafficPolicy=Local / future paths. When a node joins,
 # add its `ip -4 addr show flannel.1` address below.
+# wall: netpol.data.postgres-lan law: CORE-1 三 guards: a source other than the nodes NodePort rewrite addresses and the 192.168.10 and 192.168.20 LANs reaching bifrost-postgres from outside the cluster revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -126,6 +130,7 @@ spec:
           port: 5432
 ---
 # W-31: cross-namespace platform runtime and the Owner-created migration Jobs.
+# wall: netpol.data.postgres-agentrt law: CORE-1 三 guards: a namespace other than the two platform environments using the agent runtime opening into bifrost-postgres revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

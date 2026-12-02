@@ -1,5 +1,6 @@
 # Let the role-matrix job reach PostgreSQL. Any NetworkPolicy that selects the
 # CNPG pods denies other ingress (see ../postgres-ingress-network-policy.yaml).
+# wall: netpol.data.postgres-role-matrix law: CORE-1 三 guards: anything but the role-matrix job using this opening into bifrost-postgres revoke: never while the database holds data reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

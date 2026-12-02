@@ -24,6 +24,7 @@ metadata:
   name: kube-vip
   namespace: kube-system
 ---
+# wall: rbac.system.kube-vip law: CORE-1 二 guards: the VIP identity reaching Secrets or anything beyond services, nodes, endpoints and leases revoke: never while kube-vip announces the VIP reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

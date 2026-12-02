@@ -9,6 +9,7 @@ metadata:
     app.kubernetes.io/name: cluster-state-backup
     app.kubernetes.io/part-of: bifrost
 ---
+# wall: rbac.cluster-state-backup law: CORE-1 二 guards: the backup identity writing or watching Secrets and ConfigMaps, or reading any other kind revoke: never while it backs up Secrets reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
