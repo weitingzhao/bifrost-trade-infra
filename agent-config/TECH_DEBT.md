@@ -346,6 +346,16 @@
 
 ## 条目
 
+### TD-601
+
+**P3 · station · 直接起的 Codex 开工时没人把跨线条款放到它面前**
+
+- **状态**：开（工坊，2026-12-02）。
+- **证据**：审计结论 9296b7f1 判「部分」。Claude 由 `agent-config/claude/hooks/seat-card.py` 在 SessionStart 和压缩后加载 `law_prompts.STARTUP`；派活起的 Codex 由 `scripts/agent-host/codex-card.py` 写进进门卡（d25246ff）；终端里直接起的 Codex 只有 `agent-config/AGENTS.md` 的指针（fb62f0e8），读不读靠它自己。
+- **修法**：给 `~/.codex/hooks.json` 加 SessionStart 钩子，输出 `law_prompts.STARTUP`、`ASK`（可复用 seat-card.py）。先实测 Codex SessionStart 的载荷和 additionalContext 是否生效（`agent-config/codex/README.md` 记着 Codex 的会话类钩子字段没核实）；改 hooks.json 要重新 trust。
+- **防线**：`scripts/agent-host/test_codex_card.py` 已断言进门卡带 LAW-2.6、9.1、5.3；钩子落地后在 `check-codex-guard.py` 里加一条：SessionStart 输出含 `STARTUP` 首行。
+- **为什么现在不做**：直接起的 Codex 少（席位和临时活都走 dispatch.sh），要先花一轮实测和 trust；成本只定先后。
+
 ### TD-600
 
 **P2 · landing · ready/ 合入不拦「顺带撤掉 main 上别人的提交」**
