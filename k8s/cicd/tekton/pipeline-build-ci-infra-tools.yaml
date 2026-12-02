@@ -6,6 +6,9 @@ metadata:
   namespace: cicd
   annotations:
     bifrost.io/run-arch: amd64
+  # What the pipeline is for; the platform reads it instead of the name (决定 2026-12-01：Console 不按名字猜流水线).
+  labels:
+    bifrost.io/purpose: ci-tools-build
 spec:
   params:
   - name: revision
