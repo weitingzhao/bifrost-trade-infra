@@ -1,0 +1,78 @@
+# promtool test for the absent() guards on the backup staleness alerts. Origin: the metrics line's inventory
+# 2026-12-02 (TD-604): each compared time() with the last success, so if the series vanished (CronJob deleted or
+# renamed, collector gone) the alert went quiet exactly when nothing was being backed up. Each case: series missing
+# fires after `for`; a fresh success stays quiet (the control). Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+  - bifrost-cluster-state-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: logical backup series missing fires, fresh success is quiet
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup-drill"}'
+        values: '0x90'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostLogicalBackupMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data, cronjob: logical-backup}
+            exp_annotations:
+              summary: "No successful logical backup of hand-entered data for 26 hours"
+              description: "CronJob data/logical-backup last succeeded (no record at all: the series is missing, so the job is gone or no longer reported) (it runs 04:30 UTC). A run that dumped some targets but not others still fails; read `kubectl -n data logs job/<latest logical-backup job>` and the STATUS file of the newest daily/ folder on k3s-hot."
+      - eval_time: 45m
+        alertname: BifrostLogicalBackupDrillStale
+        exp_alerts: []
+
+  - name: base backup and cluster-state series missing fire
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: BifrostPostgresBackupMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data}
+            exp_annotations:
+              summary: "No PostgreSQL base backup has run for 26 hours"
+              description: "The last base backup ended at no recorded time (the series is missing: the job is gone or no longer reported). The daily ScheduledBackup runs at 03:00 UTC; it needs the CNPG operator (cnpg-system) to be up at that time."
+      - eval_time: 10m
+        alertname: BifrostClusterStateBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: kube-system, cronjob: cluster-state-backup}
+            exp_annotations:
+              summary: "No successful cluster-state backup for 36 hours"
+              description: "CronJob kube-system/cluster-state-backup last succeeded (no record at all: the series is missing, so the job is gone or no longer reported) (it runs 05:15 UTC). It age-encrypts the newest k3s etcd snapshot onto the nfs-cold claim cluster-state-backup, and age-encrypts Secrets there. Read `kubectl -n kube-system logs job/<latest cluster-state-backup job> -c backup` and docs/runbooks/cluster-state-restore.md."
+      - eval_time: 15m
+        alertname: BifrostPostgresInstanceMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data}
+            exp_annotations:
+              summary: "Postgres cluster is short a streaming replica"
+              description: "The CloudNativePG cluster has fewer streaming replicas than expected for 10 minutes — HA is degraded and a primary loss would mean downtime."
+
+  - name: fresh successes stay quiet
+    interval: 1m
+    input_series:
+      - series: 'cnpg_collector_last_available_backup_timestamp{namespace="data",pod="p1"}'
+        values: '3000x90'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup"}'
+        values: '3000x90'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="cluster-state-backup"}'
+        values: '3000x90'
+      - series: 'cnpg_pg_replication_streaming_replicas{namespace="data",pod="p1"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: BifrostPostgresBackupMissing
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: BifrostLogicalBackupMissing
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: BifrostClusterStateBackupStale
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: BifrostPostgresInstanceMissing
+        exp_alerts: []

@@ -288,13 +288,15 @@ spec:
         - alert: BifrostPostgresBackupMissing
           expr: |
             time() - max(cnpg_collector_last_available_backup_timestamp{namespace="data"}) > 93600
+            or
+            absent(cnpg_collector_last_available_backup_timestamp{namespace="data"})
           for: 30m
           labels:
             severity: warning
           annotations:
             summary: "No PostgreSQL base backup has run for 26 hours"
             description: >-
-              The last base backup ended {{ $value | humanizeDuration }} ago. The
+              The last base backup ended {{ if lt $value 2.0 }}at no recorded time (the series is missing: the job is gone or no longer reported){{ else }}{{ $value | humanizeDuration }} ago{{ end }}. The
               daily ScheduledBackup runs at 03:00 UTC; it needs the CNPG operator
               (cnpg-system) to be up at that time.
 
@@ -354,13 +356,15 @@ spec:
         - alert: BifrostLogicalBackupMissing
           expr: |
             time() - max(kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup"}) > 93600
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup"})
           for: 30m
           labels:
             severity: warning
           annotations:
             summary: "No successful logical backup of hand-entered data for 26 hours"
             description: >-
-              CronJob data/logical-backup last succeeded {{ $value | humanizeDuration }} ago
+              CronJob data/logical-backup last succeeded {{ if lt $value 2.0 }}(no record at all: the series is missing, so the job is gone or no longer reported){{ else }}{{ $value | humanizeDuration }} ago{{ end }}
               (it runs 04:30 UTC). A run that dumped some targets but not others
               still fails; read `kubectl -n data logs job/<latest logical-backup job>`
               and the STATUS file of the newest daily/ folder on k3s-hot.
@@ -368,6 +372,8 @@ spec:
         - alert: BifrostLogicalBackupDrillStale
           expr: |
             time() - max(kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup-drill"}) > 3024000
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup-drill"})
           for: 1h
           labels:
             severity: warning
@@ -375,7 +381,7 @@ spec:
             summary: "Monthly restore drill has not passed for 35 days"
             description: >-
               The restore drill (CronJob data/logical-backup-drill, 1st of the month
-              06:00 UTC) last passed {{ $value | humanizeDuration }} ago. Its reports
+              06:00 UTC) last passed {{ if lt $value 2.0 }}(no record at all: the series is missing, so the job is gone or no longer reported){{ else }}{{ $value | humanizeDuration }} ago{{ end }}. Its reports
               are under drills/ in the logical-backup-hot folder on k3s-hot.
 
         # Nightly copy of the in-cluster Gitea (k8s/cicd/gitea-backup, W-41).
@@ -689,6 +695,8 @@ spec:
         - alert: BifrostPostgresInstanceMissing
           expr: |
             max by (namespace) (cnpg_pg_replication_streaming_replicas{namespace="data"}) < 1
+            or
+            absent(cnpg_pg_replication_streaming_replicas{namespace="data"})
           for: 10m
           labels:
             severity: warning

@@ -23,6 +23,8 @@ spec:
           # only debounces a missed scrape.
           expr: |
             time() - max(kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="cluster-state-backup"}) > 129600
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="kube-system",cronjob="cluster-state-backup"})
           for: 5m
           labels:
             severity: warning
@@ -30,7 +32,7 @@ spec:
             summary: "No successful cluster-state backup for 36 hours"
             description: >-
               CronJob kube-system/cluster-state-backup last succeeded
-              {{ $value | humanizeDuration }} ago (it runs 05:15 UTC).
+              {{ if lt $value 2.0 }}(no record at all: the series is missing, so the job is gone or no longer reported){{ else }}{{ $value | humanizeDuration }} ago{{ end }} (it runs 05:15 UTC).
               It age-encrypts the newest k3s etcd snapshot onto the nfs-cold
               claim cluster-state-backup, and age-encrypts Secrets there.
               Read `kubectl -n kube-system logs job/<latest cluster-state-backup job> -c backup`
