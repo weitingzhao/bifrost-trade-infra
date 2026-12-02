@@ -1,0 +1,86 @@
+# promtool tests for three alerts on the paging path that had none. Origin: the metrics line's inventory 2026-12-02
+# (TD-610): 89 of 128 alerts had no test, the paged ones among them; BifrostClusterNodeDown fired for ubt-k3s-08
+# that day. Each alert: the case that must fire, and the control that must not. Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  - name: a core node NotReady pages after 3m; the WOL standby and gpu-server never do
+    interval: 30s
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="ubt-k3s-08"}'
+        values: '1x2 0x20'
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="ubt-k3s-02"}'
+        values: '1x22'
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="gpu-server"}'
+        values: '0x22'
+      - series: 'kube_node_info{node="gpu-server"}'
+        values: '1x22'
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="spare-1"}'
+        values: '0x22'
+      - series: 'kube_node_labels{node="spare-1",label_bifrost_io_wol="enabled"}'
+        values: '1x22'
+    alert_rule_test:
+      # NotReady from 90s: still pending at 4m, firing from 4m30s.
+      - eval_time: 4m
+        alertname: BifrostClusterNodeDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: BifrostClusterNodeDown
+        exp_alerts:
+          - exp_labels: {severity: critical, node: ubt-k3s-08}
+            exp_annotations:
+              summary: "Cluster node ubt-k3s-08 is down"
+              description: "Node ubt-k3s-08 has been NotReady for more than 3 minutes and is not the elastic WOL standby. Workloads pinned or scheduled there cannot run until it returns."
+
+  - name: webhook delivery failures held 15m page; none stays quiet
+    interval: 1m
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{integration="webhook",instance="am-0"}'
+        values: '0+1x40'
+      - series: 'alertmanager_notifications_failed_total{integration="email",instance="am-0"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BifrostAlertmanagerWebhookFailing
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: BifrostAlertmanagerWebhookFailing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Alertmanager keeps failing to deliver to a webhook receiver"
+              description: "30 failed webhook notifications in 30 minutes. Check http://192.168.10.50:8783/api/v1/alerts/relay (the ntfy relay) and http://platform-api.bifrost-platform-prod.svc.cluster.local:8780/api/v1/ops-agent/alertmanager (PROD platform-api); Alertmanager logs name the receiver: kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager."
+
+  - name: no webhook failures, no alert
+    interval: 1m
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{integration="webhook",instance="am-0"}'
+        values: '3x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: BifrostAlertmanagerWebhookFailing
+        exp_alerts: []
+
+  - name: a failed base backup after the last good one warns; an old failure does not
+    interval: 1m
+    input_series:
+      # p1: last good 1000, failed at 5000. p2: failed at 1000, good since 5000.
+      - series: 'cnpg_collector_last_failed_backup_timestamp{namespace="data",pod="p1"}'
+        values: '5000x20'
+      - series: 'cnpg_collector_last_available_backup_timestamp{namespace="data",pod="p1"}'
+        values: '1000x20'
+      - series: 'cnpg_collector_last_failed_backup_timestamp{namespace="data",pod="p2"}'
+        values: '1000x20'
+      - series: 'cnpg_collector_last_available_backup_timestamp{namespace="data",pod="p2"}'
+        values: '5000x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BifrostPostgresBackupFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data, pod: p1}
+            exp_annotations:
+              summary: "PostgreSQL base backup failed"
+              description: "The most recent base backup reported by p1 failed. WAL archiving is separate, so point-in-time recovery still works from the previous base backup, with more WAL to replay. Check the Backup CRs in namespace data."
