@@ -1,5 +1,6 @@
 # Owner 亲手应用。对应设计第 7 节的表，步 9。没有别的东西应用这份文件。
 # 这一份是打开冻结的开关。本片只把文件放在这里，不应用。
+# wall: rbac.release-freeze.create law: LAW-14 五 guards: a freeze written by anything but platform-api's release_freeze action, which records who froze and why revoke: when the stop has another implementation reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

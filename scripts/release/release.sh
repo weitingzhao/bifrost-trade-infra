@@ -316,7 +316,9 @@ window_open() {
   fi
   WINDOW_OWNED=1
   trap window_close EXIT
+  # not-a-wall: exit on a signal after closing the window it held; it guards nothing
   trap 'window_close; exit 130' INT
+  # not-a-wall: exit on a signal after closing the window it held; it guards nothing
   trap 'window_close; exit 143' TERM
   window_renew_loop &
   WINDOW_RENEW_PID=$!
@@ -476,6 +478,7 @@ post_owner_commands() {
       resp="$(platform_send POST /api/v1/approvals "${body}" operator)" || {
         echo "could not create the approval; run this yourself:" >&2
         printf '%s\n' "${cmd}" >&2
+        # not-a-wall: the platform did not take the approval request; nothing to judge
         exit 1
       }
       echo "approval $(printf '%s' "${resp}" | json_field id): Owner approves, then bash ${INFRA_ROOT}/scripts/owner/owner-run.sh <id>"
@@ -490,6 +493,7 @@ post_owner_commands() {
     REFUSALS=$((REFUSALS + 1))
     return 0
   fi
+  # wall: release.db-steps-first.prod law: CORE-1 四 guards: Trade PROD rolling out before the Owner-approved database steps of the release have run revoke: never reviewed: 2026-12-02
   exit 3
 }
 
@@ -516,6 +520,7 @@ db_steps_gate() {
     REFUSALS=$((REFUSALS + 1))
     return 0
   fi
+  # wall: release.db-steps-first law: LAW-17 二 guards: a release rolling out code whose database steps have not run in that environment revoke: when the database steps run as a pipeline step reviewed: 2026-12-02
   exit 3
 }
 
@@ -637,6 +642,7 @@ print(run)
     esac
     if [[ "${SECONDS}" -ge "${deadline}" ]]; then
       echo "still waiting on Owner approval ${id}" >&2
+      # wall: release.approval-wait dup-of: action.start_pipeline_run.c reviewed: 2026-12-02
       exit 3
     fi
     sleep 15
@@ -977,6 +983,7 @@ case "${ENV_NAME}" in
       would make -C "${INFRA_ROOT}" dev-sync-backend-images RESTART=1
     else
       make -C "${INFRA_ROOT}" dev-sync-backend-images RESTART=1 | tee "${OUT_DIR}/dev-sync.out" || {
+        # not-a-wall: reports a step that already failed; it guards nothing
         step_end; summary; echo "dev-sync-backend-images failed (see above)" >&2; exit 1
       }
     fi
@@ -993,8 +1000,10 @@ if [[ "${ENV_NAME}" != "dev" ]]; then
     if [[ "${rc}" -ne 0 ]]; then
       step_end
       summary
+      # not-a-wall: passes up the exit of a pipeline run that stopped; it guards nothing
       [[ "${rc}" -eq 3 ]] && exit 3
       echo "the run failed: see kubectl -n ${CICD_NAMESPACE} describe pipelinerun ${RUN_NAME}" >&2
+      # not-a-wall: reports a pipeline run that failed; it guards nothing
       exit 1
     fi
   fi
@@ -1024,6 +1033,7 @@ step_end
 if [[ "${check_rc}" -ne 0 ]]; then
   summary
   echo "after-check FAILED — read ${OUT_DIR}; the Owner decides between a fix-forward and a rollback" >&2
+  # wall: release.after-check law: LAW-7 一 guards: a release reported passed when its after-checks (snapshot diff, health core_sha, probes) failed revoke: when the after-check runs as a pipeline step reviewed: 2026-12-02
   exit 1
 fi
 RESULT="passed"
@@ -1048,5 +1058,6 @@ step_end
 summary
 if [[ "${DRY_RUN}" -eq 1 && "${REFUSALS}" -gt 0 ]]; then
   echo "dry-run: ${REFUSALS} precondition(s) would stop this release"
+  # not-a-wall: a dry run reports what a release would need; it stops nothing
   exit 2
 fi
