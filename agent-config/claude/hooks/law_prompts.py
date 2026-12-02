@@ -24,6 +24,12 @@
 # lands: LAW-17.1 kind: prompt
 # lands: LAW-5.3 kind: prompt
 # lands: LAW-2.1 kind: prompt
+# lands: LAW-14.1 kind: prompt
+# lands: LAW-14.2 kind: prompt
+# lands: LAW-14.3 kind: prompt
+# lands: LAW-14.4 kind: prompt
+# lands: LAW-19.1 kind: prompt
+# lands: LAW-19.3 kind: prompt
 """Prompt texts for the cross-line clauses, in one place (read by owner-words-hint.py and seat-card.py).
 
 Each prompt names its clause ids; the clause text lives in the platform register (get_laws).
@@ -84,6 +90,9 @@ STARTUP = (
     '  LAW-2.6：给别人定的标准自己先守；有实证可以驳回任何人的请求。',
     '  LAW-3.1/3.2：删错了救不回来（缺测试、STG、回退或发后核对）的先补救命的；救得回来的大胆删。',
     '  LAW-17.1：没有天生受保护的文件；满足这次改动的门槛就能改。',
+    '  LAW-14.1/14.2：出了问题撤回止损之后，在新版里修完再发；先后只看真实依赖，没依赖的并行，现在能做的现在做。',
+    '  LAW-14.3/14.4：提问不是改计划，新想法进渠道排队；从目标往下一层层拆，先外围、先简单、先回报高的。',
+    '  LAW-19.1/19.3：注释只写是什么、为什么、怎么用、编号、测试出处；改了代码的行为，同一个提交改它的注释。',
 )
 ASK = ('LAW-5.3 / LAW-2.1：权限内的事不拿「要不要这样做」去问人；'
        '确实要找，写出四样：谁要的、回报（量到的数）、后悔药、现有的为什么不够。')

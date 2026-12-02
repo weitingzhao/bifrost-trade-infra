@@ -13,10 +13,6 @@ assign:
   - {clause: LAW-10.7, to: foundation, by: plan, at: 2026-12-01}
   - {clause: LAW-11.4, to: foundation, by: plan, at: 2026-12-01}
   - {clause: LAW-13.0, to: coordination, by: plan, at: 2026-12-01}
-  - {clause: LAW-14.1, to: plan, by: plan, at: 2026-12-01}
-  - {clause: LAW-14.2, to: plan, by: plan, at: 2026-12-01}
-  - {clause: LAW-14.3, to: plan, by: plan, at: 2026-12-01}
-  - {clause: LAW-14.4, to: plan, by: plan, at: 2026-12-01}
   - {clause: ZONE-1.5, to: ui, by: plan, at: 2026-12-01}
   - {clause: ZONE-1.6, to: ui, by: plan, at: 2026-12-01}
   - {clause: ZONE-1.7, to: ui, by: plan, at: 2026-12-01}
@@ -29,5 +25,3 @@ assign:
   - {clause: ZONE-3.2, to: payload, by: plan, at: 2026-12-01}
   - {clause: ZONE-3.3, to: payload, by: plan, at: 2026-12-01}
   - {clause: ZONE-3.4, to: payload, by: plan, at: 2026-12-01}
-  - {clause: LAW-19.1, to: plan, by: plan, at: 2026-12-01}
-  - {clause: LAW-19.3, to: plan, by: plan, at: 2026-12-01}
