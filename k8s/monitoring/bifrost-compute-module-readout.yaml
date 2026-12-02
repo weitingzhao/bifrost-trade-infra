@@ -127,20 +127,51 @@ spec:
     # Meta-alert (LANE-compute, 2026-11-19). On 2026-11-14 the live PrometheusRule bifrost-alerting-rules lost its `release: kube-prometheus-stack`
     # label (a single-file kubectl apply does that, see kustomization.yaml), Prometheus' ruleSelector stopped selecting it and all 71 of its rules
     # (BifrostClusterNodeDown, BifrostProdWorkloadUnavailable, the elastic-standby marker...) were silently not evaluated for about 4.5 days.
-    # This fires when one group of each of the two big alert files is not loaded. It lives in a different file on purpose.
+    # One clause per Bifrost PrometheusRule in kustomization.yaml: the first group of each file, so the alert names the
+    # file that is not loaded (a PrometheusRule that loses release=kube-prometheus-stack drops out of Prometheus whole).
+    # Not listed: this file (the alert cannot watch its own file) and bifrost-nas-rollup-rules (kept in the repo but not
+    # applied until the NAS backup-rollup exporter is installed). A new rule file gets its line here.
     - name: bifrost-compute-rule-load
       rules:
         - alert: BifrostAlertRuleFileNotLoaded
           expr: |
-            absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-alerting-rules.*;bifrost-infrastructure"})
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-alerting-rules-[0-9a-f-]+\\.yaml;bifrost-trade"}), "rule_file", "bifrost-alerting-rules", "", "")
             or
-            absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-host-rules.*;bifrost-hosts"})
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-host-rules-[0-9a-f-]+\\.yaml;bifrost-hosts"}), "rule_file", "bifrost-host-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-bus-rules-[0-9a-f-]+\\.yaml;bifrost-bus"}), "rule_file", "bifrost-bus-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-logs-rules-[0-9a-f-]+\\.yaml;bifrost-logs"}), "rule_file", "bifrost-logs-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-metrics-coverage-rules-[0-9a-f-]+\\.yaml;bifrost-metrics-coverage"}), "rule_file", "bifrost-metrics-coverage-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-db-role-matrix-[0-9a-f-]+\\.yaml;bifrost-db-role-matrix"}), "rule_file", "bifrost-db-role-matrix", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-postgres-recovery-drill-rules-[0-9a-f-]+\\.yaml;bifrost-postgres-recovery-drill"}), "rule_file", "bifrost-postgres-recovery-drill-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-node-reboot-rules-[0-9a-f-]+\\.yaml;bifrost-node-reboot"}), "rule_file", "bifrost-node-reboot-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-node-unexpected-reboot-rules-[0-9a-f-]+\\.yaml;bifrost-node-unexpected-reboot"}), "rule_file", "bifrost-node-unexpected-reboot-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-cluster-state-rules-[0-9a-f-]+\\.yaml;bifrost-cluster-state"}), "rule_file", "bifrost-cluster-state-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-maintainer-rules-[0-9a-f-]+\\.yaml;bifrost-maintainer-cronjobs"}), "rule_file", "bifrost-maintainer-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-node-hardware-rules-[0-9a-f-]+\\.yaml;bifrost-node-hardware"}), "rule_file", "bifrost-node-hardware-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-threshold-rules-[0-9a-f-]+\\.yaml;bifrost-thresholds"}), "rule_file", "bifrost-threshold-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-alert-count-rules-[0-9a-f-]+\\.yaml;bifrost-alert-count"}), "rule_file", "bifrost-alert-count-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-http-rules-[0-9a-f-]+\\.yaml;bifrost-http"}), "rule_file", "bifrost-http-rules", "", "")
+            or
+            label_replace(absent(prometheus_rule_group_rules{rule_group=~".*monitoring-bifrost-nas-usage-rules-[0-9a-f-]+\\.yaml;bifrost-nas-usage"}), "rule_file", "bifrost-nas-usage-rules", "", "")
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "A Bifrost alert rule file is not loaded by Prometheus"
-            description: "No rules of bifrost-alerting-rules (group bifrost-infrastructure) or bifrost-host-rules (group bifrost-hosts) are loaded. Most likely the PrometheusRule lost its label release=kube-prometheus-stack: kubectl -n monitoring get prometheusrule <name> --show-labels. Re-apply the file from k8s/monitoring with plan_manifest / apply_manifest."
+            summary: "Bifrost alert rule file {{ $labels.rule_file }} is not loaded by Prometheus"
+            description: "No rules of the PrometheusRule {{ $labels.rule_file }} are loaded. Most likely it lost its label release=kube-prometheus-stack, or it was deleted: kubectl -n monitoring get prometheusrule {{ $labels.rule_file }} --show-labels. Re-apply the file from k8s/monitoring with plan_manifest / apply_manifest."
     # Pain lines of the database homes (OWNER_LAW 43, LANE-compute). The thresholds are the ones guardwatch measured by hand since 11-18
     # (disk flush >5ms, replication flush >50ms until 11-21 then >5s held, PROD CPU throttling >2%), now as rules so a breach is an alert.rule.fired event.
     # Node pressure alone is NOT a pain line: 04 showed cpu pressure 0.22 from a Grafana burst while every database line was green.

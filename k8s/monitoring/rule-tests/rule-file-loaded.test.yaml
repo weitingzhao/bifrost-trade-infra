@@ -1,0 +1,94 @@
+# promtool test for BifrostAlertRuleFileNotLoaded. Origin: the metrics line's inventory 2026-12-02 (TD-610): the alert
+# watched two of the Bifrost rule files, so any other file losing release=kube-prometheus-stack (71 rules went that way on
+# 2026-11-14) went unnoticed. It now has one clause per file and names the missing one. Control: every file loaded.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-compute-module-readout.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: bifrost-bus-rules not loaded is named after 10m
+    interval: 1m
+    input_series:
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-alerting-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-trade"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-host-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-hosts"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-logs-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-logs"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-metrics-coverage-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-metrics-coverage"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-db-role-matrix-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-db-role-matrix"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-postgres-recovery-drill-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-postgres-recovery-drill"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-reboot-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-reboot"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-unexpected-reboot-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-unexpected-reboot"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-cluster-state-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-cluster-state"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-maintainer-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-maintainer-cronjobs"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-hardware-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-hardware"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-threshold-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-thresholds"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-alert-count-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-alert-count"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-http-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-http"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-nas-usage-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-nas-usage"}'
+        values: '3x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BifrostAlertRuleFileNotLoaded
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: BifrostAlertRuleFileNotLoaded
+        exp_alerts:
+          - exp_labels: {severity: warning, rule_file: bifrost-bus-rules}
+            exp_annotations:
+              summary: "Bifrost alert rule file bifrost-bus-rules is not loaded by Prometheus"
+              description: "No rules of the PrometheusRule bifrost-bus-rules are loaded. Most likely it lost its label release=kube-prometheus-stack, or it was deleted: kubectl -n monitoring get prometheusrule bifrost-bus-rules --show-labels. Re-apply the file from k8s/monitoring with plan_manifest / apply_manifest."
+
+  - name: every file loaded stays quiet
+    interval: 1m
+    input_series:
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-alerting-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-trade"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-host-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-hosts"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-bus-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-bus"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-logs-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-logs"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-metrics-coverage-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-metrics-coverage"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-db-role-matrix-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-db-role-matrix"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-postgres-recovery-drill-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-postgres-recovery-drill"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-reboot-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-reboot"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-unexpected-reboot-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-unexpected-reboot"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-cluster-state-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-cluster-state"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-maintainer-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-maintainer-cronjobs"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-node-hardware-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-node-hardware"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-threshold-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-thresholds"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-alert-count-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-alert-count"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-http-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-http"}'
+        values: '3x30'
+      - series: 'prometheus_rule_group_rules{rule_group="/etc/prometheus/rules/prometheus-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-bifrost-nas-usage-rules-0a1b2c3d-4e5f-6789-abcd-ef0123456789.yaml;bifrost-nas-usage"}'
+        values: '3x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BifrostAlertRuleFileNotLoaded
+        exp_alerts: []
