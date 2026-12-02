@@ -5,7 +5,7 @@
 一句话：做完之后对着完成标准量结果，再判没达到的原因和去向。结论是事实，归因是判断，分两栏写，不混在一句里。不拦人。
 
 ## 1. 管哪块
-- **归因**（原 Triage）：对每条「没达到」判原因：法、Agent、工具。去向：法错了交立法线起草、交 Owner 批；Agent 不行转 Crew；工具缺转 Station。落成同一步骤上的 `post_plan_note`：「归因 sN：类别 法|Agent|工具｜原因｜去向｜依据」。没核的写「没核」。
+- **归因**（原 Triage）：对每条「没达到」判原因：法、Agent、工具。去向：法错了交立法线起草、交 Owner 批；Agent 不行转 Crew；工具缺转 Station。写在那条审计结论的 `attribution` 里（§2）。没核的写「没核」。
 - **不写规矩**（11-24 立法线指出、主统筹定）：法的原文、名录、墙的单子、「拆」的提议归立法线（0 Legislation），量和写不在同一方。归因的去向是「法」时，把证据交立法；本席位交出墙的事实表（共享笔记 `duty/walls-facts-merged-2026-11-21.md`）和拦截次数读数（`guard_blocks`）。
 - **验收**：每块做完的活，由既没写方案也没做活的席位，对着任务书的完成标准验一次。结论只用 达到 / 部分 / 没达到 / 没核，每个数标「存档」或「临时」。
 - **记数**：每条拦过人的规则——拦了谁、几次、花了多少、真防住过什么（清单见共享笔记 `metrics/rules-catalogue-2026-11-21.md`）。
@@ -24,8 +24,37 @@
   「独立读回」已按 §23 撤了（9 号：8 块没抓到过错），不接。
 
 ## 2. 对外的口子
-- 结论和归因：台账 `domains/2-lineage/audit/ledger-plan-round1.md`，一件活一行，结论栏、归因栏分开；同时落在计划同一步骤的 `post_plan_note`。
-- 读系统产的数：`GET /api/v1/readings/evaluation`、MCP `get_evaluation_readings`、`metrics/daily-readout`（指标线，`charters/8-3-metrics.md`）；提交血缘 `get_commit_lineage`。
+
+对外合约登记在平台归属表审计那一节（`bifrost-platform/config/domain-ownership.json`）。
+
+### 给别人的：审计结论（audit.conclusion/v1，版本 1）
+
+- 存在平台的工件里：kind=`verify`，media_type=`application/json`，作者是坐审计领域的线程。工件不可变；改结论就发一条新的，`supersedes` 填旧工件的完整 id。同一个主题（kind、id）取最新一条。
+- 读：MCP `search_artifacts`（kind=verify）加 `get_artifact`。代码里的读方：`planstore.NewestConclusion`（计划步骤的 owner_signoff、台账事项的状态）、Console 的审计结论页。
+- 字段：`schema`、`at`、`by`、`subject{kind,id,refs}`、`standard`、`verdict`、`readings[{name,value,provenance,source}]`、`attribution{cause,to,note}`、`evidence`、`not_checked`、`supersedes`。
+- `verdict` 只取 达到 / 部分 / 没达到 / 没核。每个数的 `provenance` 是「系统存档」或「临时读数」。部分和没达到填 `attribution`（`cause` 是 法 / Agent / 工具，`to` 是领域 id），达到填 null。
+- `subject.id` 的写法固定，一条只判一个主题：
+
+| kind | id | 例 |
+|---|---|---|
+| `law_standard` | `LAW-<n>/<标准 id>` | `LAW-6/s16` |
+| `clause` | `LAW-<n>.<款>`，一条一款 | `LAW-7.3` |
+| `law` | `LAW-<n>` | |
+| `law_text_batch` | 文字维护的批次号 | |
+| `plan_step` | plan_node_id | `R5:5.7-1` |
+| `ledger_item` | 台账条目 id | `5-approvals/I2` |
+| `seat_report`、`work`、`commit`、`reading`、`wall` | 席位、Work 号、提交、读数名、墙 id | |
+
+- 页面上的自报内容，有主题指向它的结论才算核过；没有的标「没核：<席位> 自报」（LAW-8 二）。
+
+### 别的口子
+
+- 收信：平台信箱 `roster:12-audit`。别线问「这块做完没有、做得怎么样」「某条规则拦过谁、几次」必须答。
+- 本线的目标、标准、未结事项在系统台账（`get_ledger line=12-audit`）。
+
+### 用别人的
+
+- 系统产的数：`GET /api/v1/readings/evaluation`、MCP `get_evaluation_readings`（指标线）；提交血缘 `get_commit_lineage`。
 
 ## 3. 权限
 - 自己定：读、量、写结论文件、写本章程。
