@@ -337,7 +337,11 @@ spec:
       # A ceiling for a hung step, not a speed check. 2026-11-06 measured
       # full runs took 6.2-7.8 min on a busy cluster, and two runs of one
       # commit hit the old 8m0s (TD-313's 3 x 157s) with nothing wrong.
-      timeout: 20m0s
+      # Tekton counts the time the pod waits to be scheduled: its 6-CPU
+      # request waited 188 s at p90 on 12-02, and ci-platform-ngffg waited
+      # the whole 20m0s with 6-7 platform CIs running and refused a landing
+      # whose code was fine. 40m0s leaves room for that queue.
+      timeout: 40m0s
       runAfter: [clone, clone-ui]
       params:
         - name: reuse
