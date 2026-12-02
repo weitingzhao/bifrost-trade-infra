@@ -91,3 +91,34 @@ class SeatCard(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class McpFreshness(unittest.TestCase):
+    """Origin: MCP plan C (2026-12-02): a long-running session kept the tool list of its start and could not
+    tell it lacked get_laws, write_memory and others added later."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('seat_card_mod', HERE / 'seat-card.py')
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.m.PLATFORM = self.tmp / 'bifrost-platform'
+        (self.m.PLATFORM / 'mcp/platform/src').mkdir(parents=True)
+        self.m.STATE = self.tmp / 'state'
+        self.list = self.m.PLATFORM / self.m.TOOL_LIST
+
+    def write(self, *names):
+        self.list.write_text('export const X = [\n' + ''.join(f"  '{n}',\n" for n in names) + ']\n')
+
+    def test_added_tools_are_named_after_a_compaction(self):
+        self.write('send_message')
+        self.assertEqual(self.m.mcp_freshness({'session_id': 's1', 'source': 'startup'}), [])
+        self.write('send_message', 'get_laws')
+        out = self.m.mcp_freshness({'session_id': 's1', 'source': 'compact'})
+        self.assertTrue(out and 'get_laws' in out[0] and '/mcp' in out[0], out)
+
+    def test_unchanged_list_says_nothing(self):
+        self.write('send_message')
+        self.m.mcp_freshness({'session_id': 's2', 'source': 'startup'})
+        self.assertEqual(self.m.mcp_freshness({'session_id': 's2', 'source': 'resume'}), [])

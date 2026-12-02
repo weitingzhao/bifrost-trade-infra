@@ -17,11 +17,15 @@ Which seat: CLAUDE_CODE_HOST_SESSION_ID (the sidebar id, local_...) matched agai
 
 Fail-soft: any error prints nothing and exits 0. A broken card must not break a session.
 """
+import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import tempfile
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -33,6 +37,11 @@ AGENT_CONFIG = pathlib.Path(__file__).resolve().parents[2]
 SEATS = AGENT_CONFIG / 'charters' / 'seats.yaml'
 CARDS = AGENT_CONFIG / 'charters' / 'cards'
 RENDER = AGENT_CONFIG / 'scripts' / 'render-card.py'
+WORKSPACE = AGENT_CONFIG.parents[1]
+PLATFORM = WORKSPACE / 'bifrost-platform'
+TOOL_LIST = 'mcp/platform/src/stdioToolNames.ts'
+STATE = pathlib.Path(tempfile.gettempdir()) / 'bifrost-seat-card'
+PLATFORM_URL = os.environ.get('PLATFORM_LINEAGE_URL', 'http://192.168.10.73:30876').rstrip('/')
 
 WAY_IN = (
     '本会话不在席位表里（agent-config/charters/seats.yaml 的 session 栏，侧栏号 {sid}）。\n'
@@ -68,12 +77,88 @@ def ask_reminder(seat):
     return '\n'.join(lines + [ASK_TAIL])
 
 
+def tool_names(text):
+    return set(re.findall(r"^  '([a-z_]+)',", text or '', re.M))
+
+
+def mcp_freshness(payload):
+    """Standard 4 of the MCP plan: a session's MCP tool list is fixed when its servers start. At startup the
+    shared checkout's list is recorded; after a compaction or resume a changed list is named, with the way to
+    load it. Also names a shared checkout that is behind origin/main in the MCP code (the MCP runs from it)."""
+    out = []
+    path = PLATFORM / TOOL_LIST
+    try:
+        now = path.read_text()
+    except OSError:
+        return out
+    sid = re.sub(r'[^A-Za-z0-9_.-]', '', str(payload.get('session_id') or ''))
+    state = STATE / f'{sid}.json' if sid else None
+    if payload.get('source', 'startup') == 'startup' or not (state and state.is_file()):
+        if state:
+            STATE.mkdir(parents=True, exist_ok=True)
+            state.write_text(json.dumps({'tools': sorted(tool_names(now))}))
+    else:
+        before = set(json.loads(state.read_text()).get('tools', []))
+        added = sorted(tool_names(now) - before)
+        if added:
+            out.append('MCP：这个会话开的时候还没有这些工具：' + '、'.join(added[:12]) + ('…' if len(added) > 12 else '')
+                       + '。要用它们：/mcp 里重连 bifrost-platform，或重开会话。')
+    r = subprocess.run(['git', '-C', str(PLATFORM), 'rev-list', '--count', 'HEAD..origin/main', '--', 'mcp/platform/src'],
+                       capture_output=True, text=True, timeout=5)
+    behind = r.stdout.strip()
+    if r.returncode == 0 and behind not in ('', '0'):
+        out.append(f'MCP：共享检出 bifrost-platform 落后 origin/main {behind} 个改 MCP 的提交，新工具这里看不到；'
+                   '快进（git -C bifrost-platform merge --ff-only origin/main）后重连 /mcp。')
+    return out
+
+
+def reporter_token():
+    if os.environ.get('PLATFORM_REPORTER_TOKEN'):
+        return os.environ['PLATFORM_REPORTER_TOKEN'].strip()
+    try:
+        return (pathlib.Path.home() / '.config' / 'bifrost' / 'lineage-reporter.token').read_text().split('\n')[0].strip()
+    except OSError:
+        return ''
+
+
+def domain_memories(seat):
+    """The titles of the seat's domain entries in the memory store (index only, no text: reading the text stays
+    the agent's own recorded read through get_memories)."""
+    import yaml
+    row = next((x for x in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []) if x.get('id') == seat), {})
+    domain = row.get('domain_id')
+    tok = reporter_token()
+    if not domain or not tok:
+        return []
+    headers = {'Authorization': f'Bearer {tok}', 'X-Bifrost-Session': os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', '')}
+    req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/agentrt/memories', headers=headers)
+    with urllib.request.urlopen(req, timeout=3) as resp:
+        doc = json.loads(resp.read())
+    items = doc.get('memories', doc.get('items', doc if isinstance(doc, list) else []))
+    titles = [m.get('title', '') for m in items if isinstance(m, dict) and m.get('domain') == domain and not m.get('retired')]
+    if not titles:
+        return []
+    return [f'本领域（{domain}）记忆库 {len(titles)} 条，开工前读：get_memories domain={domain}。标题：'] + ['  - ' + t for t in titles[:10]] + (['  …'] if len(titles) > 10 else [])
+
+
+def extras(payload, seat):
+    lines = []
+    for fn in (lambda: mcp_freshness(payload), lambda: domain_memories(seat) if seat else []):
+        try:
+            lines += fn()
+        except Exception:
+            pass
+    return lines
+
+
 def context_for(payload, session_id):
     event = payload.get('hook_event_name', '')
     seat = seat_for(session_id)
     if event == 'SessionStart':
         card = full_card(seat) if seat else None
-        return (card or WAY_IN.format(sid=session_id or '无')) + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
+        more = extras(payload, seat)
+        return ((card or WAY_IN.format(sid=session_id or '无')) + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
+                + ('\n' + '\n'.join(more) if more else ''))
     if event == 'PreToolUse':
         return ask_reminder(seat) if seat else (ASK_LAW or None)
     return None
