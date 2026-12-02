@@ -4,6 +4,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: renovate
+  namespace: cicd
 spec:
   schedule: "10 9 * * *"
   timeZone: Etc/UTC

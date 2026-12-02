@@ -10,6 +10,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: gitea-backup
+  namespace: cicd
   labels:
     app.kubernetes.io/name: gitea-backup
 spec:
