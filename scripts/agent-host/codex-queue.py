@@ -10,8 +10,8 @@ The seat is the one the run hands back to (reply_to = that seat's thread). Each 
 is started with dispatch.sh, while fewer than --max Codex runs are going. An entry whose run dir exists is not
 dispatched again (delete the dir to retry). Without --go it only prints what it would start.
 
-Usage: codex-queue.py [--go] [--max N] [--node R6:6.8] [--debt <TECH_DEBT.md>] [--work <dir>]
-The plan node exists only because external-work registration requires one (no node for debts yet).
+Usage: codex-queue.py [--go] [--max N] [--debt <TECH_DEBT.md>] [--work <dir>]
+Each run registers on the platform under its debt's work id (TD-n; platform 1d96a2f5), not a plan node.
 """
 import argparse
 import pathlib
@@ -104,7 +104,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--go', action='store_true')
     ap.add_argument('--max', type=int, default=2)
-    ap.add_argument('--node', default='R6:6.8')
     ap.add_argument('--debt', default=str(INFRA / 'agent-config/TECH_DEBT.md'))
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)
@@ -124,7 +123,7 @@ def main(argv=None):
         d.mkdir(parents=True)
         (d / 'BRIEF.md').write_text(brief)
         log = open(d / 'dispatch.log', 'w')
-        subprocess.Popen(['bash', str(INFRA / 'scripts/agent-host/dispatch.sh'), str(d), a.node,
+        subprocess.Popen(['bash', str(INFRA / 'scripts/agent-host/dispatch.sh'), str(d), td,
                           f'{td}（Codex 队列，{seat} 标记）', 'bifrost-trade-infra', f'ready/codex-{td.lower()}'],
                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         free -= 1
