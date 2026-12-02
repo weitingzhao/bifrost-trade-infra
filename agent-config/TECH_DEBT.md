@@ -352,15 +352,6 @@
 - **修法**：两条混环境的规则按 namespace 分开；窗口改到保存期内；演练对象等下一次监控栈 helm 升级的执行卡顺手删（单独为它出 D 级卡不值），删了对象再删仓库里的文件。
 - **防线**：每条改动带 promtool 用例（`rule-tests/`）。
 
-### TD-610
-
-**P2 · metrics · 告警测试覆盖 30%，备份类告警在数据消失时静默**
-
-- **状态**：在做（指标线，2026-12-02）。已做：五条备份类告警加了 `absent()` 兜底（infra 3f9d9975，12-02 已应用，加载后无误报）；会推手机的 ClusterNodeDown、AlertmanagerWebhookFailing、PostgresBackupFailed、MinIONas×3 补了用例（`rule-tests/paged-core.test.yaml`、`minio-nas.test.yaml`，在合入）。剩：RedisDown、DbPrivilegeDrift、ResearchCronJobStale 的兜底，其余会推手机的用例，规则加载告警。
-- **证据**：128 条告警里 39 条有 `alert_rule_test`（`k8s/monitoring/rule-tests/`）；`check_alert_routing.py:77` 当作会推手机的那批（PostgresBackupFailed/Missing、MinIONas*、LogicalBackup*、ClusterNodeDown、AlertmanagerWebhookFailing）都没测。ClusterStateBackupStale、LogicalBackupMissing/DrillStale（`bifrost-alerting-rules.yaml:354`、`:368`）、PostgresBackupMissing（`:288`）、PostgresInstanceMissing（`:689`）、RedisDown（`:141`）、DbPrivilegeDrift、ResearchCronJobStale（`:1015`）没有 `absent()` 兜底，数据消失时不响。`BifrostAlertRuleFileNotLoaded`（`bifrost-compute-module-readout.yaml:133`）只看两个文件，另外六个丢了 release 标签不报（11-14 丢过 71 条规则）。
-- **修法**：先给会推手机的那批补用例和 `absent()`；规则加载告警改成按 PrometheusRule 清单逐个看。
-- **防线**：补齐后，在 `check_alert_rules.py` 里让会推手机的告警必须有用例。这是加检查（往严），做成提议交 Owner 定（LAW-9）。
-
 ### TD-609
 
 **P2 · metrics · 评估读口有几处会报出错的数，而不是「没量」**
