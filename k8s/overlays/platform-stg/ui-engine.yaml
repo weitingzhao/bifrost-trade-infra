@@ -19,10 +19,10 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: ui-engine
-          # bifrost-engine:a24fe78edaff36b23236d4e85a43cb71b15941a2 (evaluation names and compare; check float tolerance),
+          # bifrost-engine:9768f6e0266e21a1b0a6e67cffcdd81661063150 (the Console's remaining delivery and agents reads),
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:fee0fbb2fd982a4862a36dd4f081b5b56ab18d57fcd2ec7cc426a9047fbf820c
+          image: 192.168.10.73:30500/bifrost-engine@sha256:ddc8c4d6b5aa1b35ad50b599d085675e2ead9938908ce87925f8cec26ad12728
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
