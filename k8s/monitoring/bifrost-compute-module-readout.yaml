@@ -1,7 +1,7 @@
 # Compute line: per-module "ask / use / given / from where" readings (record rules only; no alerts, nobody is paged).
 # Module = namespace (an approximation, not a contract-level module). ask = requests of Running pods;
 # use = container usage; given = requests are the reservation; from where = requests split by node.
-# Series: 9 per-namespace rules x 18 namespaces + ~42 per-node pairs + 12 node series, plus 6 SSD rules x ~6 hosts and ~3 CI rules x ~40 classes: roughly 400 series (~2.7MB).
+# Series: 9 per-namespace rules x 18 namespaces + ~42 per-node pairs + 12 node series, 1 cluster and ~8 node CPU-busy series, plus 6 SSD rules x ~6 hosts and ~3 CI rules x ~40 classes: roughly 400 series (~2.7MB).
 # Disk "ask" has no source (pods do not declare it); see compute notes, not faked here.
 # Apply: plan_manifest + apply_manifest (monitoring is level C). Rollback: delete this PrometheusRule.
 # lands: LAW-12.2 kind: measure
@@ -49,6 +49,13 @@ spec:
           expr: sum by (node)(kube_pod_container_resource_requests{resource="cpu"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase="Running"} == 1)) / on(node) kube_node_status_allocatable{resource="cpu"}
         - record: bifrost_node:cpu_requests_share_1h
           expr: avg_over_time(bifrost_node:cpu_requests_share[1h])
+        # CPU in use, kept every 5 minutes so the compute readings' 7-day percentiles read one
+        # series instead of re-rating node_cpu_seconds_total over 7 days (one of those queries
+        # timed out at the API proxy and another took 14s when measured).
+        - record: bifrost_cluster:cpu_busy_ratio_5m
+          expr: sum(rate(node_cpu_seconds_total{mode!="idle",mode!="iowait",pod!=""}[5m])) / count(node_cpu_seconds_total{mode="idle",pod!=""})
+        - record: bifrost_node:cpu_busy_ratio_5m
+          expr: 1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle",pod!=""}[5m]))
     # SSD efficiency and wear (formal compute indicators, ISSUE-70), per node (instance label; 01=.73 02=.70 04=.75 05=.77 07=.80).
     # node_exporter has no per-IO histogram: the "p95" below is the 95th percentile of 5-minute AVERAGE latencies over 1h.
     # Remaining life needs SMART percentage_used and rated TBW; neither is exported for the k3s nodes, so it is NOT recorded here
