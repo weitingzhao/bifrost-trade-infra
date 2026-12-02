@@ -306,13 +306,7 @@ def dispatch(options, args: list[str], *, interval=30.0, poll=0.2) -> int:
             raise ValueError(
                 "description must contain exactly the external-work schema fields"
             )
-        registration = {
-            "idempotency_key": "register:" + options.run_key,
-            "root": options.root,
-            "plan_node_id": options.node,
-            "source_run_key": options.run_key,
-            "artifact_id": digest(description),
-        }
+        registration = registration_for(options.run_key, options.root, options.node, digest(description))
         if identity:
             # The server fixes a collector's run key to its identity (store.IdentityRunKey).
             registration["source_run_key"] = "codex:" + options.run_key + ":1"
@@ -451,6 +445,17 @@ def reconcile(options) -> int:
         atomic(path, state)
         print("reconcile: run ended as cancelled", file=sys.stderr)
         return 0
+
+
+def registration_for(run_key: str, root: str, node: str, artifact: str) -> dict:
+    """The external-work registration body. A work id (TD-n, W-n, LANE-...) registers without a plan node
+    (platform fa14d4c1); anything else is a plan node under root, as before."""
+    out = {"idempotency_key": "register:" + run_key, "source_run_key": run_key, "artifact_id": artifact}
+    if re.fullmatch(r"(TD|W)-\d+|LANE-[A-Za-z0-9_-]+", node):
+        out["work_id"] = node
+    else:
+        out["root"], out["plan_node_id"] = root, node
+    return out
 
 
 def main_reconcile(argv) -> int:

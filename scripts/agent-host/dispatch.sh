@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dispatch.sh — start a Codex run through the PV1 dispatch wrapper, so it is registered in the PROD runtime
 # (visible on ops.bifrost.lan) before it starts; registration failure means it does not start.
-# Usage: dispatch.sh <work dir with BRIEF.md> <plan node, e.g. R4:4.1> <task text (Chinese ok)> <repo> <branch> [extra codex exec args...]
+# Usage: dispatch.sh <work dir with BRIEF.md> <plan node, e.g. R4:4.1, or a work id TD-n / W-n / LANE-...> <task text (Chinese ok)> <repo> <branch> [extra codex exec args...]
 # The token is the coordinator's reporter token, read here and passed only through the environment.
 # Lives in infra since 2026-11-21 (Station, from ~/agent-work/dispatch.sh, which was on one machine only).
 # Run it from any infra checkout; the wrapper is still read from origin/main, so a stale checkout runs today's wrapper.
