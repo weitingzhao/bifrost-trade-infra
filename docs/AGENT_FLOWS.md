@@ -14,6 +14,16 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
    `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440`，
    响了读信、确认、再挂。不要用 `&`。Codex 一轮做完就交，不挂门铃。
 
+## 一点五、要不要找人（LAW-5.3、LAW-2 一）
+
+找 Owner 或别的线之前，按顺序问自己，前一步答「是」就停在那一步、自己办：
+1. **在我的权限里吗**：对身份卡的「我自己定、不用问」和「墙」。在里面就自己定、留记录，事后由审计评，不拿「要不要这样做」去问。
+2. **系统里有现成的读数、记录或动作吗**：`find_capability` 按事查，读口、台账（`get_ledger`）、记忆库（`get_memories`）。缺信息向系统要，不靠问人补。
+3. **是别的线权限里的事吗**：发信给那条线（`send_message`，`to` 写 `roster:<席位>`），它必须给决定，不转给 Owner。
+4. **只剩六类、改法、跨领域改合约**才找 Owner：先过 `.claude/skills/owner-decision-check/`，写清四样：谁要的、回报（量到的数）、后悔药、现有的为什么不够。要他动手的走执行卡（`request_action`），不在对话里请他「亲口放行」，auto mode 拦下的除外。
+
+被拦下不等于该问人：先看拦的规则保护什么、这次会不会造成那种坏事；不会就是误伤，走正门、记下来提修改。
+
 ## 二、发信和交接
 
 1. **发信**：`send_message`。`to` 写 `roster:<席位 id>` 或 `thread:<local_…>`，正文字段是 `body`。
