@@ -1,0 +1,147 @@
+# promtool tests for the remaining critical alerts that had none: Flex, market data, Dagster and NVMe. Origin: the
+# metrics line's inventory 2026-12-02 (TD-610): critical alerts page the Owner and these had no test. Each: fires,
+# and a quiet control. Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+  - bifrost-host-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a Flex job failed for good pages after 30m; a succeeded kind does not
+    interval: 1m
+    input_series:
+      - series: 'bifrost_flex_ingest_last_job_status{kind="cash",status="failed"}'
+        values: '1x40'
+      - series: 'bifrost_flex_ingest_last_job_status{kind="trades",status="failed"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: BifrostFlexIngestFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, kind: cash, status: failed}
+            exp_annotations:
+              summary: "Flex ingest cash failed for good"
+              description: "The newest cash job ended failed (deferred retries exhausted or a config error such as an expired token). Check Ops Console → IB Flex → Ingest, then the error category on the job."
+
+  - name: no Flex success in 96h pages after 1h; a recent success does not
+    interval: 1m
+    input_series:
+      - series: 'bifrost_flex_ingest_last_success_timestamp_seconds{kind="cash"}'
+        values: '0x6000'
+      - series: 'bifrost_flex_ingest_last_success_timestamp_seconds{kind="trades"}'
+        values: '345000x6000'
+    alert_rule_test:
+      - eval_time: 96h30m
+        alertname: BifrostFlexIngestStale
+        exp_alerts: []
+      - eval_time: 97h30m
+        alertname: BifrostFlexIngestStale
+        exp_alerts:
+          - exp_labels: {severity: critical, kind: cash}
+            exp_annotations:
+              summary: "Flex ingest cash stale for 4 days"
+              description: "No completed cash run in 96h (a Saturday run keeps Monday night under the limit). The Research husbandry gate blocks dbt on the same rule."
+
+  - name: the Flex worker with no replica pages after 10m; no token configured pages after 30m
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="plugin-flex-query",deployment="flex-query-worker"}'
+        values: '0x40'
+      - series: 'bifrost_flex_token_configured{slot="host"}'
+        values: '0x40'
+      - series: 'bifrost_flex_token_configured{slot="secondary"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: BifrostFlexWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: plugin-flex-query, deployment: flex-query-worker}
+            exp_annotations:
+              summary: "Flex worker has no available replica"
+              description: "flex-query-worker in plugin-flex-query is not running; queued Flex jobs will not be claimed."
+      - eval_time: 35m
+        alertname: BifrostFlexTokenMissing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "No IB Flex token configured"
+              description: "Secret bifrost-flex-tokens carries no FLEX_HOST_TOKEN / FLEX_SECONDARY_TOKEN; run make sync-flex-tokens in bifrost-trade-infra."
+  - name: one Flex token configured is enough
+    interval: 1m
+    input_series:
+      - series: 'bifrost_flex_token_configured{slot="host"}'
+        values: '1x40'
+      - series: 'bifrost_flex_token_configured{slot="secondary"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: BifrostFlexTokenMissing
+        exp_alerts: []
+
+  - name: a market-data finding critical for 3h pages; a warning finding does not
+    interval: 5m
+    input_series:
+      - series: 'bifrost_market_data_doctor_finding{severity="crit",id="opt-gap",title="Option chain gap",slot="primary"}'
+        values: '1x40'
+      - series: 'bifrost_market_data_doctor_finding{severity="warn",id="lag",title="Lag",slot="primary"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: BifrostMarketDataCritical
+        exp_alerts: []
+      - eval_time: 3h10m
+        alertname: BifrostMarketDataCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, id: opt-gap, title: Option chain gap, slot: primary}
+            exp_annotations:
+              summary: "Market data: Option chain gap (opt-gap)"
+              description: "The market-data doctor has held opt-gap critical for 3h, through the self-heal. Ops Console → Massive → Doctor has the detail and prescription; slot primary."
+
+  - name: a polygon worker with no replica pages after 15m; one running does not
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="plugin-market-data",deployment="polygon-worker-options"}'
+        values: '0x20'
+      - series: 'kube_deployment_status_replicas_available{namespace="plugin-market-data",deployment="polygon-worker-stocks"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: BifrostMarketDataWorkersDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: plugin-market-data, deployment: polygon-worker-options}
+            exp_annotations:
+              summary: "Market data polygon-worker-options has no available replica"
+              description: "polygon-worker-options in plugin-market-data is not running; its queued ingest jobs will not be claimed."
+
+  - name: a Dagster scheduler without a heartbeat for over 5m pages; a beating sensor does not
+    interval: 1m
+    input_series:
+      - series: 'bifrost_dagster_daemon_heartbeat_timestamp_seconds{daemon_type="SCHEDULER"}'
+        values: '0x20'
+      - series: 'bifrost_dagster_daemon_heartbeat_timestamp_seconds{daemon_type="SENSOR"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: BifrostDagsterDaemonHeartbeatStale
+        exp_alerts:
+          - exp_labels: {severity: critical, daemon_type: SCHEDULER}
+            exp_annotations:
+              summary: "Dagster SCHEDULER daemon has not heartbeated for 12m 0s"
+              description: "ops_dagster.daemon_heartbeats has no recent SCHEDULER beat. With SCHEDULER stale no schedule fires; with SENSOR stale the run-failure alert is silent too. Check the dagster-daemon pod in research (restarts, OOMKilled, 'No heartbeat' lines) before trusting any research freshness."
+
+  - name: an NVMe critical warning pages after 5m; 0 does not
+    interval: 1m
+    input_series:
+      - series: 'smartctl_device_critical_warning{job="smartctl",host="ubt-k3s-02",device="nvme0"}'
+        values: '4x10'
+      - series: 'smartctl_device_critical_warning{job="smartctl",host="ubt-k3s-04",device="nvme0"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: BifrostHostNvmeCriticalWarning
+        exp_alerts:
+          - exp_labels: {severity: critical, job: smartctl, host: ubt-k3s-02, device: nvme0}
+            exp_annotations:
+              summary: "NVMe nvme0 on ubt-k3s-02 raised a critical warning"
+              description: "The NVMe critical-warning field is 4 on nvme0 (ubt-k3s-02): spare space, temperature, reliability or read-only mode. Read `smartctl -a /dev/nvme0` as root on the host."
