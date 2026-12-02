@@ -346,7 +346,7 @@ release.sh、`start_pipeline_run`、`gitops_sync_app`，不再被 auto mode 拦�
 规则只写在 `CLAUDE.md`（本文件）和 `.claude/skills/`；Codex 与其他 Agent 从 `AGENTS.md`（三家入口，只放指针）找到这里。
 子仓库自己的 `.cursor/` 目录（例如 core 的 `versioning.mdc`）不在此列。
 
-提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`（已退役实体、D10 与 d10.yaml、preflight 与心跳钩子接线、
+提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`（已退役实体、preflight 与心跳钩子接线、
 仓库新鲜度、家目录路径棘轮）。完整检查必须覆盖待验收 checkout 的治理文件，并以脚本 exit 0 为准。独立 worktree 需有完整工作区布局；
 链接到共享 checkout 的规则不能证明当前修改通过。Codex 检查器启动失败、超时或响应缺失表示「验证未完成」，不能推断 hook 未运行，
 也不能记为 PASS。路径棘轮扫描各仓库 `origin/main`；未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`，局部通过不替代完整验收。

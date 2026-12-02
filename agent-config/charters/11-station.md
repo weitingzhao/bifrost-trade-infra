@@ -13,7 +13,7 @@
 - **账号额度**【量，11-24 登记】：每个岗位用哪个账号、额度用完换哪个，登记在 `seats.yaml`：每行 `account` 只写标签（外壳@机器，如 `claude@macpro`），`accounts` 表写哪家外壳、在哪台机器、用完换哪个（`fallback`）；`check-seats.py` 对得上才算过。不写口令和令牌；买不买账号、用哪个账号由 Owner 定。
 
 **台面（原 Station）**
-- **规矩文字**【量】：Agent 开工读的那几份（`agent-config/CLAUDE.md`、`AGENTS.md`、`OWNER_EXEC.md`、`claude/skills/` 下的 phase-execution、batch-execution），以及 `OWNER_LAW.md` 落成的文字，保证和登记表对得上。法的原文和改法由 Triage 起草，工坊落成文字。检查：`agent-config/scripts/check-governance-consistency.sh` 第 8 节、`scripts/landing/test_owner_law.py`。
+- **规矩文字**【量】：Agent 开工读的那几份（`agent-config/CLAUDE.md`、`AGENTS.md`、`OWNER_EXEC.md`、`claude/skills/` 下的 phase-execution、batch-execution），以及 `OWNER_LAW.md` 落成的文字，保证和登记表对得上。法的原文和改法由 Triage 起草，工坊落成文字。读数：`scripts/laws/residual_scan.py` 的 owner_law（目标 0）。
 - **领活和交活的口子**【量】：`docs/AGENT_WORK.md`、`scripts/agent-host/BRIEF.template.md`、`scripts/agent-host/admission.yaml`。
 - **工具到手和能力目录**【量】：Codex 席位配置和钩子（`agent-config/codex/`）；派活脚本 `scripts/agent-host/dispatch.sh`、`dispatch-codex.py`；进门卡 `codex-card.py`；合入自查 `scripts/station/`。能力目录（每条线能替别人做什么、怎么开口、要带什么，按「要办的事」排）v0 在共享笔记 `domains/11-station/capability-directory-v0.md`，各线核对中。
 - **递卡**【量】：`agent-config/claude/hooks/seat-card.py`，在会话刚开、压缩之后、要问人之前把身份卡递到面前。
@@ -57,7 +57,7 @@
 
 ## 和谁有重叠
 - **Triage（13）**：法的原文、墙、该不该换人归它；落成文字、换人执行归工坊。
-- **CI 线（3-4）**：整个治理检查脚本在它的通道里跑，工坊只管第 8 节。
+- **CI 线（3-4）**：整个治理检查脚本在它的通道里跑；OWNER_LAW 已落行的读数（residual_scan owner_law）工坊盯着。
 - **沟通线（8.2）**：信箱和门铃归它，进门路里怎么用由工坊写。
 - **算力（6）**：机器和推理归它，见 §3。
 - **地图线（0.2）**：名册读口、总目录的「席位」一类对口。

@@ -477,7 +477,7 @@
 **P3 · delivery · `config/d10.yaml` 的头注释过时，文件在 no_d10_paths 里，只能跟下一次真改 D10 一起改**
 
 - **状态**：判为暂不开（CI 线，2026-12-01）。
-- **证据**：bifrost-platform `config/d10.yaml:1-6`，bifrost-trade-infra `k8s/components/platform-config/config/d10.yaml` 同几行（两份逐字节一致，parity 检查）。注释说 ops-context.yaml 也带 D10、各读取方两处取严；#826 第③步之后 D10 只在 d10.yaml，读取方只读它（platform `opscontext.D10Status`、infra `preflight.js` d10Status、治理检查第 4 节）。
+- **证据**：bifrost-platform `config/d10.yaml:1-6`，bifrost-trade-infra `k8s/components/platform-config/config/d10.yaml` 同几行（两份逐字节一致，parity 检查）。注释说 ops-context.yaml 也带 D10、各读取方两处取严；#826 第③步之后 D10 只在 d10.yaml，读取方只读它（platform `opscontext.D10Status`、infra `preflight.js` d10Status、residual_scan 的 d10 读数）。
 - **影响**：只有注释；不影响任何判定。读的人会以为还有第二处。
 - **为什么暂不开**：d10.yaml 是签名名单守着的文件，改它只能走 Owner 手推和发布卡，回报是 6 行注释。
 - **修法**：下一次 D10 真要改状态或说明的那次，把头注释改成「D10 的唯一位置；读取方：……；读不到或不是 UNLOCKED 按 BLOCKED」，两份同一次改。
@@ -633,7 +633,7 @@
   - #19 的另一半：platform 仓库 `CLAUDE.md` 里过时的描述（`mcp/` 写成「未来」等）。
   - #20 的另一半：案例本放进仓库哪里，待 Owner 定。
 - **修法**：每落一条，把 `OWNER_LAW.md` 那一行改成「已落」，写上「落在哪」和被取代的旧说法。全部落完删这一条。
-- **防线**：`RATCHETS.md`「Owner 定的法落进规则文件后不能退回去」（治理一致性检查第 8 节）。它只管已落的行；「未落」的行靠这一条债盯着。
+- **防线**：`RATCHETS.md`「Owner 定的法落进规则文件后不能退回去」（residual_scan 的 owner_law 读数，2026-12-02 起只报数）。它只管已落的行；「未落」的行靠这一条债盯着。
 - **验收**：`agent-config/OWNER_LAW.md` 的登记表里没有状态以「未落」开头的行，且 `bash scripts/check-governance-consistency.sh` exit 0。
 
 ### TD-578
@@ -649,7 +649,7 @@
   - 第 9 条：应用已经走 Mac 执行口的卡（#822，exit 0，python 核对设置文件与 infra main 18dd342c 的规则一致）；`apply-auto-mode.sh` 结尾的 `claude auto-mode config` 补核在执行口里报 Invalid API key（#818），分类器实际读到的规则还没人核。
 - **没验证的**：第 6、7 条能不能改成一张自带内容的执行卡（清单或命令用 heredoc 带在卡里，由集群里的执行口跑）。执行口够不着数据库的网络，`kubectl exec` 进 `data` 里的 Postgres 过不过准入策略没试；带整份 Task 的命令有多长、收不收没量。
 - **修法方向**：先量第 6、7 条在执行口里跑不跑得了，跑得了就只改文字和卡的写法；跑不了再定做 Mac 上的执行口还是给这几件各做一个平台动作。第 2、9 条剩的是钥匙串：让 launchd 下的执行口能用他的登录（或给 CLI 一个不靠钥匙串的凭据），做到之前 CLI 补核由他在交互会话里跑。第 3 条只剩解冻：平台已认集群里第二把钥匙签的解冻，缺一张带解冻文字的执行卡的做法（解冻文字很短、不含 D10 路径，可以直接写在命令里；装上要写 `cicd/bifrost-release-freeze`，没试过）。迁移 Job 见 TD-524。
-- **防线**：`OWNER_EXEC.md` 那一节是全仓库唯一的清单；别处写「Owner 自己的终端跑」之类的旧说法由治理一致性检查第 8 节拦（`OWNER_LAW.md` #3）。
+- **防线**：`OWNER_EXEC.md` 那一节是全仓库唯一的清单；别处写「Owner 自己的终端跑」之类的旧说法由 residual_scan 的 owner_law 读数量出（`OWNER_LAW.md` #3，目标 0）。
 - **验收**：清单里第 2、3、6、7、9 条各自删掉，或写明为什么留着。
 
 ### TD-577
