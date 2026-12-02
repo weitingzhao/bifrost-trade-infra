@@ -2,6 +2,7 @@
 # bifrost-platform-prod has no ingress NetworkPolicy (checked 2026-10-07), so no
 # matching ingress allow is required.
 apiVersion: networking.k8s.io/v1
+# wall: foundation.alertmanager-webhook-egress law: LAW-6 一 reviewed: 2026-12-02 guards: Alertmanager reaching anything but the platform's alert webhook revoke: when alerts leave the cluster another way
 kind: NetworkPolicy
 metadata:
   name: alertmanager-webhook-egress
