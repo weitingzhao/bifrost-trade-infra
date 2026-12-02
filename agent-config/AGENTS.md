@@ -9,8 +9,9 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 | 你是 | 已经自动加载 | 开工前还要读 |
 |------|-------------|-------------|
 | Claude Code | `CLAUDE.md` | 无 |
-| Codex、Cursor 和其他 Agent | 只有本文件 | `CLAUDE.md` 全文、`AGENT_FACTS.md` |
+| Codex、Cursor 和其他 Agent | 只有本文件（派活起的 Codex 还有进门卡） | `CLAUDE.md` 全文、`AGENT_FACTS.md`、跨线的做法（见下） |
 
+- **跨线的做法**（每条线都执行）：`bifrost-trade-infra/agent-config/claude/hooks/law_prompts.py` 里的 `STARTUP` 和 `ASK`，一款一行，原文用 MCP `get_laws` 查。Claude 开工和压缩后由钩子自动加载，派活起的 Codex 写在进门卡里；其他方式起的会话自己读。
 - **规则**：`CLAUDE.md`（工作区级的 Cursor 规则副本已在 2026-11-12 删除，规则只有这一份）。
 - **事实**：`AGENT_FACTS.md`：仓库清单、端口、已退役实体、运行环境、权威源链。
 - **活从哪来、交到哪**：`bifrost-trade-infra/docs/AGENT_WORK.md`。活由请你的主人席位用任务书 `BRIEF.md` 给，做完交回给它；计划树不是领活入口。
