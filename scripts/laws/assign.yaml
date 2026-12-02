@@ -21,7 +21,7 @@ assign:
   - {clause: ZONE-2.0, to: ui, by: plan, at: 2026-12-01}
   - {clause: LAW-15.3, to: approvals, by: plan, at: 2026-12-01}
   - {clause: LAW-16.5, to: verification, by: plan, at: 2026-12-01}
-  - {clause: ZONE-3.1, to: payload, by: plan, at: 2026-12-01}
-  - {clause: ZONE-3.2, to: payload, by: plan, at: 2026-12-01}
-  - {clause: ZONE-3.3, to: payload, by: plan, at: 2026-12-01}
-  - {clause: ZONE-3.4, to: payload, by: plan, at: 2026-12-01}
+  - {clause: ZONE-3.1, to: payload, by: plan, at: 2026-12-02, note: "done in bifrost-research's dbt layers, outside the scan's repositories (#809); counted unlanded until the scan reads them"}
+  - {clause: ZONE-3.2, to: foundation, by: plan, at: 2026-12-02, note: "the four dimensions measured in platform's husbandry reading, the 12-11 batch; today it measures freshness only"}
+  - {clause: ZONE-3.3, to: payload, by: plan, at: 2026-12-02, note: "done in the plugins' catch-up and requeue (market-data catch-up, flex-query claim.py), outside the scan's repositories (#809); counted unlanded until the scan reads them"}
+  - {clause: ZONE-3.4, to: payload, by: plan, at: 2026-12-02, note: "a trade-off principle with no code point; left unlanded, to be answered by the payload's owner"}
