@@ -141,12 +141,14 @@ spec:
         - alert: BifrostRedisDown
           expr: |
             up{namespace="data", job=~".*redis.*"} == 0
+            or
+            absent(up{namespace="data", job=~".*redis.*"})
           for: 2m
           labels:
             severity: critical
           annotations:
             summary: "Redis exporter target down"
-            description: "Redis metrics target {{ $labels.job }} is down."
+            description: "{{ with $labels.job }}Redis metrics target {{ . }} is down.{{ else }}No Redis metrics target in namespace data is scraped at all: the exporters or their ServiceMonitor are gone.{{ end }}"
 
         - alert: BifrostPostgresReplicationLag
           expr: |
@@ -1023,7 +1025,15 @@ spec:
         - alert: BifrostResearchCronJobStale
           # research-harness is the one research CronJob outside Dagster (weekdays).
           expr: |
-            (time() - kube_cronjob_status_last_successful_time{namespace="research"} > 4 * 86400)
+            (
+              (time() - kube_cronjob_status_last_successful_time{namespace="research"} > 4 * 86400)
+              or
+              (
+                (time() - kube_cronjob_created{namespace="research"} > 4 * 86400)
+                unless on (namespace, cronjob)
+                kube_cronjob_status_last_successful_time{namespace="research"}
+              )
+            )
             unless on (namespace, cronjob)
             (kube_cronjob_spec_suspend{namespace="research"} == 1)
           for: 1h

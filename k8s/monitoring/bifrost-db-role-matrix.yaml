@@ -29,6 +29,8 @@ spec:
               kube_cronjob_status_last_successful_time{namespace="data", cronjob="db-role-matrix"}
               >= kube_cronjob_status_last_schedule_time{namespace="data", cronjob="db-role-matrix"}
             )
+            or
+            absent(kube_cronjob_status_last_schedule_time{namespace="data", cronjob="db-role-matrix"})
           for: 5m
           labels:
             severity: warning

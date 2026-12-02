@@ -1,0 +1,82 @@
+# promtool tests for the second batch of absent() guards. Origin: the metrics line's inventory 2026-12-02 (TD-610):
+# RedisDown, DbPrivilegeDrift and ResearchCronJobStale went quiet when their series vanished, and a research CronJob
+# that never succeeded had no last_successful_time to age. Each: the missing case fires, and its control stays quiet.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+  - bifrost-db-role-matrix.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: no Redis target at all pages; a target that is up does not
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BifrostRedisDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: data}
+            exp_annotations:
+              summary: "Redis exporter target down"
+              description: "No Redis metrics target in namespace data is scraped at all: the exporters or their ServiceMonitor are gone."
+  - name: a Redis target that is up stays quiet; one that is down names itself
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="data",job="redis-live-prod"}'
+        values: '1x10'
+      - series: 'up{namespace="data",job="redis-ib"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BifrostRedisDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: data, job: redis-ib}
+            exp_annotations:
+              summary: "Redis exporter target down"
+              description: "Redis metrics target redis-ib is down."
+
+  - name: the role-matrix CronJob series missing warns
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BifrostDbPrivilegeDrift
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data, cronjob: db-role-matrix}
+            exp_annotations:
+              summary: "Database role grants drifted from the D13 matrix"
+              description: "CronJob data/db-role-matrix did not succeed after its last schedule (05:15 UTC). The job exits 1 when live CONNECT, schema CREATE, or table INSERT/UPDATE/DELETE differ from k8s/data/role-matrix/expected.yaml. Read `kubectl -n data logs job/<latest db-role-matrix job>`."
+  - name: role-matrix succeeded after its last schedule stays quiet
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_status_last_schedule_time{namespace="data",cronjob="db-role-matrix"}'
+        values: '100x20'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data",cronjob="db-role-matrix"}'
+        values: '200x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BifrostDbPrivilegeDrift
+        exp_alerts: []
+
+  - name: a research CronJob created five days ago that never succeeded warns; a suspended one does not
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="research",cronjob="never-ok"}'
+        values: '0x7300'
+      - series: 'kube_cronjob_created{namespace="research",cronjob="paused"}'
+        values: '0x7300'
+      - series: 'kube_cronjob_spec_suspend{namespace="research",cronjob="paused"}'
+        values: '1x7300'
+      - series: 'kube_cronjob_created{namespace="research",cronjob="fresh"}'
+        values: '0x7300'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="research",cronjob="fresh"}'
+        values: '0+60x7300'
+    alert_rule_test:
+      - eval_time: 120h
+        alertname: BifrostResearchCronJobStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: research, cronjob: never-ok}
+            exp_annotations:
+              summary: "research CronJob never-ok has not succeeded for 5d 0h 0m 0s"
+              description: "An unsuspended CronJob in research has no successful Job in four days. kubectl -n research get jobs | grep never-ok shows the failed or missing runs."
