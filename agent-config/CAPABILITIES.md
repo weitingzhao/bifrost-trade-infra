@@ -151,7 +151,6 @@
 | 没达到，判原因：该动哪里（法、Agent、工具） | 12-audit | 发 Audit 信箱；记成 plan_step_attributed | — | `CH/12-audit.md` |
 | 起草改法；法的原文、墙的单子 | 1-plan（立法） | 发立法信箱 | 改法一条一次 | `CH/1-plan.md` |
 | 改 City / Console 页面、我的系统要进 City | 10-cockpit | 发 Cockpit 信箱；翻译层要交的合约：places、cards、trips、alerts、techTree | 用别的领域的数据只走它的读口；卡上写「推 bifrost-ui main 前先给 Owner 看」（该线有更新的说法以它为准） | `CARD/10-cockpit.yaml:16-17,26`、`CH/10-cockpit.md:125` |
-| 存首页城市布局 | 10-cockpit | `PUT /api/v1/home/layout`（动作 `save_home_layout`，B）；写只给 Owner | base_version | `CH/10-cockpit.md:122`、`CAT:262` |
 
 共 80 行。13 个领域每个至少一行；crew、audit、triage 三个只有「发信 + 文件」，没有机器接口。
 
@@ -216,7 +215,7 @@
 
 ### 不是领域、但常被找的
 - company-coordinator（主统筹）：裁两条线冲突、改标准规则边界、一张卡解决不了的卡住。`CH/company-coordinator.md:13`
-- 10-cockpit：City / Console 表现层、`/api/v1/home/layout`、UI 引擎（bifrost-ui `src/city`）。`CARD/10-cockpit.yaml:5-8`
+- 10-cockpit：City / Console 表现层、UI 引擎（bifrost-ui `src/city`）。`CARD/10-cockpit.yaml:5-8`
 
 ## 3. 已知的坑 / 只有某台机器、某个人能做
 
@@ -231,7 +230,7 @@
 - **preflight 只看命令原文**：推 ready/ 不能先 `cd`、不能写 `HEAD` 或变量；kubeconfig 路径别在脚本里拼；`git add -A` 被拦（`infra:scripts/station/README.md:13-17`）。
 - **没有 Claude-Session 尾注的提交被拒时没人收得到信**（缺 Change-Id 已由合入流水线自己补），要自己 `wait_for_pipeline_run` 等（`infra:scripts/landing/admission.yaml:11`）。
 - **信箱未登记的席位发不进**：7-payload（`CH/seats.yaml`）。
-- **章程里提到、MCP 里已没有的工具名**：`request_owner`（`CH/5-approvals.md:17`）在 platform main 的 MCP 注册里查不到。`record_guard_block`、`save_home_layout`、`record_acceptance_reading` 在动作目录里有，但没注册成 MCP 工具，要直接调接口。
+- **章程里提到、MCP 里已没有的工具名**：`request_owner`（`CH/5-approvals.md:17`）在 platform main 的 MCP 注册里查不到。`record_guard_block`、`record_acceptance_reading` 在动作目录里有，但没注册成 MCP 工具，要直接调接口。
 
 ## 4. 空白（没有出处说怎么办，等各线补）
 

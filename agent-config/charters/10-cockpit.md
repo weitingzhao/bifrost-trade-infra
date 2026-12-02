@@ -123,7 +123,6 @@ Ops 游戏化的表现层：看图台、城市页面、部件库、布局文档�
 
 | 口子 | 用它的人 | 承诺 | 以谁为准 |
 |---|---|---|---|
-| `GET/PUT /api/v1/home/layout`，事件 `home_layout_saved`，账本流 `home:layout`；布局 JSON 存 artifact，账本记指针，seq 是版本 | Console | 读给能看 Console 的人，写只给 Owner | platform `api/internal/homelayout` |
 | `@bifrost/ui` 的导出入口：`.`、`./styles*`、`./layout`、`./city`、`./city/*`、`./communication` | platform Console、Trade 前端、bifrost-engine（按钉子抄合约类型） | 改公开导出同一提交抬版本号；破坏性变更列出受影响的下游。只有本席位推 ui 的 main | bifrost-ui `package.json` `exports` |
 | 引擎读口 `/engine/v1/*`（`ops.bifrost.lan/engine/`） | 各个界面 | 只读，GET 以外拒绝；自己没有凭据，只带看的人自己的令牌；每个回答是 v1 信封，读失败写明原因、不给空数据；v1 只增字段，破坏性变更出 v2 并和 v1 并存一个版本 | bifrost-engine `README.md` |
 
