@@ -1,0 +1,46 @@
+# promtool tests for the stale cases of the paged backup alerts. Origin: the metrics line's inventory 2026-12-02
+# (TD-610): BifrostPostgresWalArchiveStalled had no test, and the logical backup and its restore drill were tested
+# only for a missing series and a fresh success, never for a success that is too old. Each: fires past its age,
+# quiet under it. Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: WAL not archived for over an hour, held 30m, warns; 50 minutes stays quiet
+    interval: 1m
+    input_series:
+      - series: 'cnpg_pg_stat_archiver_seconds_since_last_archival{namespace="data",pod="pg-1"}'
+        values: '3700+60x40'
+      - series: 'cnpg_pg_stat_archiver_seconds_since_last_archival{namespace="data",pod="pg-2"}'
+        values: '3000x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BifrostPostgresWalArchiveStalled
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: BifrostPostgresWalArchiveStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: data, pod: pg-1}
+            exp_annotations:
+              summary: "PostgreSQL WAL archiving stalled"
+              description: "pg-1 last archived a WAL segment 1h 36m 40s ago. WAL is on the data volume, so unarchived segments accumulate against the same free space."
+
+  - name: a logical backup last good 27 hours ago warns after 30m
+    interval: 1m
+    input_series:
+      # The success is 0 (the epoch); at 27h + 35m the age is past 26h for longer than 30 minutes.
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data",cronjob="logical-backup"}'
+        values: '0x1700'
+    alert_rule_test:
+      - eval_time: 26h20m
+        alertname: BifrostLogicalBackupMissing
+        exp_alerts: []
+      - eval_time: 26h35m
+        alertname: BifrostLogicalBackupMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "No successful logical backup of hand-entered data for 26 hours"
+              description: "CronJob data/logical-backup last succeeded 1d 2h 35m 0s ago (it runs 04:30 UTC). A run that dumped some targets but not others still fails; read `kubectl -n data logs job/<latest logical-backup job>` and the STATUS file of the newest daily/ folder on k3s-hot."
