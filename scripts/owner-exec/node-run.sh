@@ -126,10 +126,12 @@ host_recipe_file() { case "$1" in
   gpu-strata-status)  echo "$HERE/recipes/gpu_strata_status.sh" ;;
   gpu-models)         echo "$HERE/recipes/gpu_models.sh" ;;
   gpu-strata-profile) echo "$HERE/recipes/gpu_strata_profile.sh" ;;
+  node-postmortem)    echo "$HERE/recipes/node_postmortem.sh" ;;
   *) return 1 ;;
 esac; }
-host_recipe_class() { case "$1" in gpu-strata-status|gpu-models) echo read-only ;; gpu-strata-profile) echo reversible ;; esac; }
-host_recipe_node()  { case "$1" in gpu-*) echo gpu-server ;; esac; }
+host_recipe_class() { case "$1" in gpu-strata-status|gpu-models|node-postmortem) echo read-only ;; gpu-strata-profile) echo reversible ;; esac; }
+# "any" = every node render accepts (the ubt-k3s-0N / gpu-server check above it); the node is never spliced into the recipe.
+host_recipe_node()  { case "$1" in gpu-*) echo gpu-server ;; node-postmortem) echo any ;; esac; }
 # one line per allowed parameter: NAME regex-of-values
 host_recipe_params() { case "$1" in
   gpu-strata-profile) printf 'MODEL ^(iq3|q4)$\nCTX ^(32768|65536|131072|262144)$\n' ;;
@@ -149,8 +151,8 @@ render() {
     host)
       if [ -n "$recipe" ]; then
         [ -z "$cmd" ] || die "a host recipe takes no --cmd"
-        host_recipe_file "$recipe" >/dev/null || die "unknown host recipe '$recipe' (known: gpu-strata-status, gpu-models, gpu-strata-profile)"
-        [ "$(host_recipe_node "$recipe")" = "$node" ] || die "recipe $recipe runs only on $(host_recipe_node "$recipe")"
+        host_recipe_file "$recipe" >/dev/null || die "unknown host recipe '$recipe' (known: gpu-strata-status, gpu-models, gpu-strata-profile, node-postmortem)"
+        case "$(host_recipe_node "$recipe")" in any|"$node") ;; *) false ;; esac || die "recipe $recipe runs only on $(host_recipe_node "$recipe")"
         rclass=$(host_recipe_class "$recipe")
         case "${DEADLINE:-300}" in ''|*[!0-9]*) die "DEADLINE must be a number of seconds" ;; esac
         [ "${DEADLINE:-300}" -le "$RECIPE_DEADLINE_MAX" ] || die "a recipe card runs at most ${RECIPE_DEADLINE_MAX}s (DEADLINE=${DEADLINE})"
@@ -260,6 +262,12 @@ PY
     printf '%s\n' "$out" | grep -q "recipe=$r class=$(host_recipe_class $r) recipe_sha256=" && ok "host recipe header names it: $r" || bad "host recipe header: $r"
   done
   refuse "recipe on the wrong node"   "runs only on"         --tier host --node ubt-k3s-01 --pods-file "$t/pods.txt" --recipe gpu-models
+  # 2026-12-02: ubt-k3s-08 hung with its kernel alive; reading why took a free-command root card. node-postmortem is the
+  # read-only recipe for any cluster node; positive control for the line above (an "any" recipe renders off gpu-server).
+  out=$("$0" render --tier host --node ubt-k3s-08 --pods-file "$t/pods.txt" --recipe node-postmortem 2>&1) \
+    && printf '%s\n' "$out" | bash -n && printf '%s\n' "$out" | grep -q "recipe=node-postmortem class=read-only" \
+    && ok "any-node recipe renders on a cluster node: node-postmortem" || bad "node-postmortem on ubt-k3s-08: $(echo "$out" | head -1)"
+  refuse "any-node recipe off the cluster" "must be a cluster node" --tier host --node mini-pc-a --pods-file "$t/pods.txt" --recipe node-postmortem
   refuse "recipe param out of list"   "not allowed"          --tier host --node gpu-server --pods-file "$t/pods.txt" --recipe gpu-strata-profile --param MODEL=iq3 --param CTX=1048576
   refuse "recipe param missing"       "needs exactly"        --tier host --node gpu-server --pods-file "$t/pods.txt" --recipe gpu-strata-profile --param MODEL=q4
   refuse "recipe plus a free command" "takes no --cmd"       --tier host --node gpu-server --pods-file "$t/pods.txt" --recipe gpu-models --cmd ls
@@ -268,7 +276,7 @@ PY
   #     newline; and recipe_sha256 is recomputed from a rendered card (drop the first N lines of HOSTCMD, add one \n).
   local listed; listed=$("$0" recipes)
   local r spec n
-  for r in gpu-strata-status gpu-models gpu-strata-profile; do
+  for r in gpu-strata-status gpu-models gpu-strata-profile node-postmortem; do
     printf '%s\n' "$listed" | grep -q "^recipe $r $(host_recipe_class "$r") $(host_recipe_node "$r") $(sha256 < "$(host_recipe_file "$r")")" && ok "recipes lists $r" || bad "recipes misses $r"
     [ "$(tail -c 1 "$(host_recipe_file "$r")" | od -An -c | tr -d ' ')" = '\n' ] && [ "$(tail -c 2 "$(host_recipe_file "$r")" | od -An -c | tr -d ' ')" != '\n\n' ] \
       && ok "recipe file ends in one newline: $r" || bad "recipe file must end in exactly one newline: $r"
@@ -277,7 +285,7 @@ PY
     [ "$(tail -n +$((n+1)) "$t/hostcmd.$r" | sha256)" = "$(sha256 < "$(host_recipe_file "$r")")" ] \
       && ok "recipe hash recomputes from the card: $r" || bad "recipe hash does not recompute from the card: $r"
   done
-  [ "$(printf '%s\n' "$listed" | grep -c '^recipe ')" = "$(grep -c '^  gpu-[a-z-]*) *echo "\$HERE/recipes/' "$0")" ] && ok "recipes lists every host_recipe_file entry" || bad "recipes and host_recipe_file differ"
+  [ "$(printf '%s\n' "$listed" | grep -c '^recipe ')" = "$(grep -cE '^  (gpu|node)-[a-z-]*\) *echo "\$HERE/recipes/' "$0")" ] && ok "recipes lists every host_recipe_file entry" || bad "recipes and host_recipe_file differ"
   printf '%s\n' "$listed" | grep -qx "runtime $(runtime | sha256)" && ok "recipes pins the runtime hash" || bad "recipes runtime line"
   # 2026-11-26: the approvals line found IMG in no hash; a swapped image swaps what runs as root. Pin it here.
   local cimg; cimg=$("$0" render --tier host --node gpu-server --pods-file "$t/pods.txt" --recipe gpu-models | sed -n "s/^IMG='\(.*\)'.*/\1/p")
@@ -318,7 +326,7 @@ PY
 #   deadline-max <seconds a recipe card's DEADLINE may be at most>
 list_recipes() {
   local r
-  for r in gpu-strata-status gpu-models gpu-strata-profile; do
+  for r in gpu-strata-status gpu-models gpu-strata-profile node-postmortem; do
     printf 'recipe %s %s %s %s%s\n' "$r" "$(host_recipe_class "$r")" "$(host_recipe_node "$r")" \
       "$(sha256 < "$(host_recipe_file "$r")")" "$(host_recipe_params "$r" | awk 'NF{printf " %s=%s",$1,$2}')"
   done
