@@ -1,0 +1,43 @@
+# Declarations of the payload domain's cluster access objects that live in
+# Trade's manifests, kept here so those manifests are not edited (walls rule
+# 17). Foundation keeps them while the payload domain has no seat.
+- file: k8s/base/apis/api-ops-rbac.yaml
+  match: Role/api-ops-actuator
+  wall: payload.api-ops-actuator
+  law: LAW-6 一
+  guards: the Trade API's ops service doing more than read deployments, statefulsets and pods in its namespace
+  revoke: when the Trade API reads the cluster through the platform instead
+  reviewed: 2026-12-02
+  owner: foundation
+- file: k8s/base/worker/daemon-rbac.yaml
+  match: Role/daemon-lease
+  wall: payload.daemon-lease
+  law: CORE-1 一
+  guards: the daemon holding more than its own leader lease while trade execution is frozen
+  revoke: never while D10 is BLOCKED
+  reviewed: 2026-12-02
+  owner: foundation
+- file: k8s/overlays/dev/api-monitor-platform-audit-egress.yaml
+  match: NetworkPolicy/api-monitor-platform-audit-egress
+  wall: payload.api-monitor-audit-egress-dev
+  law: LAW-6 一
+  guards: the DEV monitor API reaching anything but the platform's audit endpoint on that egress
+  revoke: when the monitor stops posting audit lines to the platform
+  reviewed: 2026-12-02
+  owner: foundation
+- file: k8s/overlays/stg/api-monitor-platform-audit-egress.yaml
+  match: NetworkPolicy/api-monitor-platform-audit-egress
+  wall: payload.api-monitor-audit-egress-stg
+  law: LAW-6 一
+  guards: the STG monitor API reaching anything but the platform's audit endpoint on that egress
+  revoke: when the monitor stops posting audit lines to the platform
+  reviewed: 2026-12-02
+  owner: foundation
+- file: k8s/overlays/prod/api-monitor-platform-audit-egress.yaml
+  match: NetworkPolicy/api-monitor-platform-audit-egress
+  wall: payload.api-monitor-audit-egress-prod
+  law: LAW-6 一
+  guards: the PROD monitor API reaching anything but the platform's audit endpoint on that egress
+  revoke: when the monitor stops posting audit lines to the platform
+  reviewed: 2026-12-02
+  owner: foundation
