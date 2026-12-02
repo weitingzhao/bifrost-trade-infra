@@ -73,10 +73,12 @@ set -euo pipefail
 
 usage() {
   echo "usage: push-main.sh [--no-lineage <reason>] [--skip-tests <reason>] [--allow-red <reason>] <checkout> [<commit>]" >&2
+  # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
   exit 2
 }
 die() {
   echo "push-main: $*" >&2
+  # wall: script.push_main.refuse law: LAW-17 二 guards: a commit reaching main that CI did not judge green, that does not fast-forward, that fails the fast tests or the code-health scan, or while its repositories' release window is held (every such refusal exits here) revoke: when every repository lands through ready/ and its admission reviewed: 2026-12-02
   exit 1
 }
 NO_LINEAGE=""
@@ -352,6 +354,7 @@ if [[ ${#missing[@]} -gt 0 ]]; then
       echo "    git -C $top rebase -q origin/main --exec 'sh $HERE/add-lineage.sh'"
       echo "  then push the new HEAD (it needs its own green CI), or push with --no-lineage <reason> for commits made outside a Claude session"
     } >&2
+    # wall: script.push_main.lineage law: LAW-10 五 guards: commits reaching main without a Change-Id and Claude-Session trailer, so no one can tell which session made them or whether a lane landed revoke: when the landing admission refuses commits without lineage for every repository reviewed: 2026-12-02
     exit 1
   fi
   echo "push-main: --no-lineage: $NO_LINEAGE"

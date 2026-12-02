@@ -40,6 +40,7 @@ RT=--request-timeout=20s
 PNS=bifrost-platform-prod
 
 say() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
+# wall: script.owner_apply.from_main.agentrt dup-of: script.owner_apply.from_main
 die() { say "STOP: $*"; exit 1; }
 
 step="${1:-}"

@@ -6,6 +6,7 @@ metadata:
   labels:
     bifrost.io/purpose: stg-deliver
 ---
+# wall: rbac.tekton_deliver.scope law: LAW-6 一 guards: the delivery identity (tekton-deliver) doing what a rollout cannot undo: creating or deleting workloads, touching Secrets, or writing outside the namespaces and objects it delivers to (this Role and its dup-of Roles are its whole reach) revoke: when delivery runs as the platform action and needs no identity of its own reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -35,6 +36,7 @@ subjects:
 ---
 # The prepare task's concurrency guard reads the other deliveries and its own
 # TaskRun's PipelineRun (2026-09-27). Read only.
+# wall: rbac.tekton_deliver.scope.concurrency dup-of: rbac.tekton_deliver.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -62,6 +64,7 @@ subjects:
     name: tekton-deliver
     namespace: cicd
 ---
+# wall: rbac.tekton_deliver.scope.rollout_stg dup-of: rbac.tekton_deliver.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

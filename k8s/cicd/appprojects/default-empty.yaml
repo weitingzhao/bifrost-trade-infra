@@ -1,5 +1,6 @@
 # Apply only after the five Applications use project bifrost.
 # Do not delete AppProject default. An empty project admits nothing.
+# wall: argo.project_default.empty law: LAW-6 一 guards: an Argo CD application left on or moved to project default syncing any repository into any namespace or cluster kind, outside the lists of project bifrost revoke: when Argo CD itself refuses applications outside project bifrost reviewed: 2026-12-02
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

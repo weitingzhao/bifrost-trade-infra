@@ -27,10 +27,12 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -o|--output) out="${2:?-o needs a file}"; shift 2 ;;
     -h|--help) pinned_usage; exit 0 ;;
+    # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
     -*) echo "unknown option: $1" >&2; pinned_usage >&2; exit 2 ;;
     *) [[ -z "${run}" ]] || rel_die "only one <stg-run> please"; run="$1"; shift ;;
   esac
 done
+# not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
 [[ -n "${run}" ]] || { pinned_usage >&2; exit 2; }
 rel_require_kubeconfig
 

@@ -35,18 +35,23 @@ HELP
     --base|--platform-revision|--generation|--results-dir) : ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
+  # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
   (($# >= 2)) || exit 2
   shift 2
 done
 if [[ "$stage" == tools ]]; then
   exec python3 -I "$(dirname "${BASH_SOURCE[0]}")/coverage_infra.py" "${args[@]}"
 fi
+# wall: script.ci_infra.exact_inputs law: LAW-7 二 guards: a CI verdict recorded against a commit or base it did not check: a short, zero or missing SHA, or an unknown purpose, would let the evidence name nothing revoke: when the landing pipeline types and checks these params before the script runs reviewed: 2026-12-02
 [[ "$revision" =~ ^[0-9a-f]{40}$ && "$revision" != 0000000000000000000000000000000000000000 ]] || exit 2
+# wall: script.ci_infra.exact_inputs.purpose dup-of: script.ci_infra.exact_inputs
 [[ "$purpose" == landing || "$purpose" == push ]] || exit 2
 if [[ "$purpose" == push && "$base_sha" == 0000000000000000000000000000000000000000 ]]; then base_sha=''; fi
 source_sha="$base_sha"
 if [[ -z "$source_sha" && "$purpose" == push ]]; then source_sha="$revision"; fi
+# wall: script.ci_infra.exact_inputs.base dup-of: script.ci_infra.exact_inputs
 [[ "$source_sha" =~ ^[0-9a-f]{40}$ && "$source_sha" != 0000000000000000000000000000000000000000 ]] || { echo 'base_missing' >&2; exit 2; }
+# wall: script.ci_infra.exact_inputs.cand dup-of: script.ci_infra.exact_inputs
 [[ -n "$cand" ]] || exit 2
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT

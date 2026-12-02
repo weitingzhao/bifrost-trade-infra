@@ -9,6 +9,7 @@
 # restarts research-api onto a new image; it never creates or removes workloads
 # (Argo CD owns those, with prune:false).
 ---
+# wall: rbac.tekton_deliver.scope.rollout_research dup-of: rbac.tekton_deliver.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

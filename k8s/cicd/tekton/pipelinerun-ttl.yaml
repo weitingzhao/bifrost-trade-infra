@@ -10,6 +10,7 @@ metadata:
   labels:
     bifrost.io/purpose: pipelinerun-ttl
 ---
+# wall: rbac.tekton_pipelinerun_ttl.scope law: CORE-1 三 guards: the run janitor deleting anything but Tekton runs, their pods and claims in cicd: no namespace that holds data is in its reach revoke: never (CORE-1) reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

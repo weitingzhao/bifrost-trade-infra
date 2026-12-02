@@ -11,6 +11,7 @@ metadata:
 # W-31 S6: this existing create permission also covers bifrost-ci-infra.
 # Kubernetes RBAC cannot restrict create by pipelineRef; no new verb, resource,
 # Secret permission or cluster scope is required (design §5.2).
+# wall: rbac.tekton_trigger.scope law: LAW-6 一 guards: the webhook-fed listener doing more than starting runs: deleting runs, writing Secrets or ConfigMaps, or writing outside cicd revoke: when CI is started by the platform instead of webhooks reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -49,6 +50,7 @@ subjects:
     namespace: cicd
 ---
 # ClusterRole for resolving TriggerTemplates and interceptors.
+# wall: rbac.tekton_trigger.scope.resolve dup-of: rbac.tekton_trigger.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

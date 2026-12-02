@@ -36,6 +36,7 @@ check_usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; }
 
 if [[ "${1:-}" == "diff" ]]; then
   shift
+  # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
   [[ $# -ge 2 ]] || { check_usage >&2; exit 2; }
   before="$1" after="$2"; shift 2
   dargs=()
@@ -49,9 +50,11 @@ if [[ "${1:-}" == "diff" ]]; then
   exec "${RELEASE_TOOL[@]}" diff "${before}" "${after}" ${dargs[@]+"${dargs[@]}"}
 fi
 
+# not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
 [[ $# -ge 2 ]] || { check_usage >&2; exit 2; }
 env="$1" phase="$2"; shift 2
 rel_check_env "${env}"
+# not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
 case "${phase}" in before|after|probes) ;; *) check_usage >&2; exit 2 ;; esac
 
 dir="" run="" expect_sha="" accounts="" no_diff=0

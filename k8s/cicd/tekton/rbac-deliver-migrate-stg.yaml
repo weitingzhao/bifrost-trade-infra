@@ -8,6 +8,7 @@
 # with any ServiceAccount and Secret here; a Job adds no reach beyond that. It
 # cannot update, patch or delete a Job: a migration Job it made is left for its
 # TTL, as the Owner's are.
+# wall: rbac.tekton_deliver.migrate_stg_only law: CORE-1 三 guards: a delivery run starting a migration Job against a database outside bifrost-platform-stg (PROD migrations go through the platform's signed migration check) revoke: never (CORE-1) reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

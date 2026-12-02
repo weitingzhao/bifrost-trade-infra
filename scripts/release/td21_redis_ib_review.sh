@@ -24,11 +24,13 @@ SINCE="${1:-2026-10-05T13:00:00Z}"
 PLUGIN="${PLUGIN:-$HOME/Desktop/stocks/bifrost-platform-plugin}"
 ENV_FILE="${ENV_FILE:-$PLUGIN/.env}"
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/bifrost-k3s.yaml}"
+# not-a-wall: a read-only review that cannot read its input; it gates no action
 [[ -f "$ENV_FILE" ]] || { echo "missing $ENV_FILE (REDIS_IB_GATEWAY_PASS)" >&2; exit 2; }
 
 admin() {  # redis-cli in the redis-ib pod as ib-gateway; the password goes in on stdin
   local pw
   pw="$(sed -n 's/^REDIS_IB_GATEWAY_PASS=//p' "$ENV_FILE" | head -1 | sed 's/^"//; s/"$//')"
+  # not-a-wall: a read-only review that cannot read its input; it gates no action
   [[ -n "$pw" ]] || { echo "REDIS_IB_GATEWAY_PASS not set in $ENV_FILE" >&2; exit 2; }
   kubectl -n data exec -i deploy/redis-ib -- \
     sh -c 'REDISCLI_AUTH="$(cat)" exec redis-cli --no-auth-warning --user ib-gateway "$@"' sh "$@" <<<"$pw"

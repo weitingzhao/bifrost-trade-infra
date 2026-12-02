@@ -37,35 +37,43 @@ while [[ $# -gt 0 ]]; do
     --repo) repo="${2:?--repo needs a path}"; shift 2 ;;
     --remote) remote="${2:?--remote needs a name}"; shift 2 ;;
     -h|--help) tag_release_usage; exit 0 ;;
+    # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
     -*) echo "unknown option: $1" >&2; tag_release_usage >&2; exit 1 ;;
     *)
+      # not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
       if [[ -n "${sha_arg}" ]]; then echo "only one <core_sha> please" >&2; exit 1; fi
       sha_arg="$1"; shift ;;
   esac
 done
 
+# not-a-wall: argument parsing: a malformed call is told its usage; it guards nothing
 if [[ -z "${sha_arg}" ]]; then tag_release_usage >&2; exit 1; fi
 if ! git -C "${repo}" rev-parse --git-dir >/dev/null 2>&1; then
   echo "not a git checkout: ${repo}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 fi
 if ! git -C "${repo}" remote get-url "${remote}" >/dev/null 2>&1; then
   echo "remote '${remote}' not configured in ${repo}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 fi
 
 if ! sha="$(git -C "${repo}" rev-parse --verify --quiet "${sha_arg}^{commit}")"; then
   echo "commit ${sha_arg} is not in ${repo} — run: git -C ${repo} fetch ${remote}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 fi
 
 if ! pyproject="$(git -C "${repo}" show "${sha}:pyproject.toml" 2>/dev/null)"; then
   echo "no pyproject.toml at ${sha}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 fi
 version="$(printf '%s\n' "${pyproject}" | sed -n 's/^version *= *"\([^"]*\)".*/\1/p' | head -n 1)"
 if [[ -z "${version}" ]]; then
   echo "could not read [project] version from pyproject.toml at ${sha}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 fi
 tag="v${version}"
@@ -79,6 +87,7 @@ echo "tag         : ${tag}"
 local_at="$(git -C "${repo}" rev-parse --verify --quiet "refs/tags/${tag}^{commit}" || true)"
 remote_refs="$(git -C "${repo}" ls-remote --tags "${remote}" "refs/tags/${tag}" "refs/tags/${tag}^{}")" || {
   echo "could not list tags on ${remote}" >&2
+  # not-a-wall: an input the script cannot read or find; it stops for want of it and guards nothing
   exit 1
 }
 remote_at="$(printf '%s\n' "${remote_refs}" | awk -v t="refs/tags/${tag}^{}" '$2 == t { print $1 }')"
@@ -95,6 +104,7 @@ for pair in "local:${local_at}" "${remote}:${remote_at}"; do
     echo "REFUSED: ${tag} already exists (${where}) at ${at}, not ${sha}." >&2
     echo "Version ${version} names two different contents. Do not move the tag:" >&2
     echo "bump core's pyproject version for the newer content and release that." >&2
+    # wall: script.tag_core.one_version_one_commit law: LAW-10 三 guards: a core version tag moved to, or made for, a commit other than the one it already names, so one version would name two contents for downstreams revoke: when core's PROD tags are written by the delivery pipeline itself reviewed: 2026-12-02
     exit 2
   fi
 done

@@ -3,6 +3,7 @@
 # platform's agentrt-ui-check loop writes in its own namespace (the admission policy
 # bifrost-cicd-configmap-writers keeps CI inputs in cicd away from the platform). One
 # ConfigMap, get only, for the ServiceAccount the CI tasks run as. Nothing else.
+# wall: rbac.tekton_ui_pin.read_one law: LAW-10 三 guards: CI reading anything in PROD platform's namespace beyond the published ui pin (its Secrets among them), or writing the pin revoke: when the pin is served through a platform read endpoint reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

@@ -1,3 +1,4 @@
+# wall: rbac.tekton_deliver.scope.rollout_platform_stg dup-of: rbac.tekton_deliver.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -29,6 +30,7 @@ subjects:
     namespace: cicd
 ---
 # Platform PROD — same permissions for deliver pipeline rollout.
+# wall: rbac.tekton_deliver.scope.rollout_platform_prod dup-of: rbac.tekton_deliver.scope
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
