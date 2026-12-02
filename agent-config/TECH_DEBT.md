@@ -346,6 +346,70 @@
 
 ## 条目
 
+### TD-607
+
+**P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
+
+- **状态**：在做（Foundation，2026-12-02）。
+- **证据**：market-data `src/bifrost_market_data/api/deps.py:398`、flex-query `src/bifrost_flex_query/api/deps.py:28`：期望令牌为空就直接 return；PROD Deployment 以 `optional: true` 从 `market-data-secrets` / `flex-query-secrets` 取令牌，键缺失即为空，不读 Secret 无法确认。research `src/bifrost_research/copilot/harness/trust_gate.py:66`：`BIFROST_LOOP_TRUST_L0_OVERRIDE` 绕过信任矩阵；`research-harness` 的 env 来自 `bifrost-research-secrets`（optional），开着 `BIFROST_LOOP_BATCH_MODE=1`。立法线第六轮清查（sweep6 payload.md）。
+- **修法**：①两插件 `/health` 报 `write_auth: armed|open`（不带值）：flex-query 0.14.1 `4b4d6266`、market-data 0.87.2 `ce7cd2cd`，都在 `proposal/foundation-write-auth-health`；②读到 PROD 为 armed 后，把「为空放行」改成「为空拒绝」；③research 在 `KUBERNETES_SERVICE_HOST` 存在时忽略覆盖变量并告警：`48bb3bdc`，`proposal/foundation-trust-override-dev-only`。
+- **防线**：各仓库新测试（`test_health_write_auth.py` ×2、`tests/copilot/test_trust_override_dev_only.py`）；②落地时加「写令牌为空时写路由 401」的测试。
+- **验收**：`curl -s <plugin>/health | jq .write_auth` 在 PROD 两插件都是 `"armed"`；之后对写路由不带令牌请求得 401。
+- **下一步**：三个 proposal 分支进 main。插件和 research 的 main 走 push-main.sh，被 auto mode 拦下（12-02 报 Owner：推，或放行）。
+
+### TD-606
+
+**P2 · foundation · 集群读口里写死的事实（实例清单、节点名、门槛）**
+
+- **状态**：在做（Foundation，2026-12-02；写死事实扫描第 31、32 项）。
+- **证据**：`api/internal/cluster/redis_status.go:18-34`（5 个 Redis 实例、角色、地址）、`postgres_status.go:22-26`、`service_readiness.go:123-125`（扫的命名空间）、`capabilities.go:31-175`（节点角色、主机名）、`resources.go:15-16`（85/95%）、`postgres_backup.go:16-17`（48h）。已改：状态文字按观察说（`0afa5514`）、IB 新鲜度读配置（`261814e5`）、mini-pc-c 不再按名字判（`f6f2f57d`）。
+- **修法**：实例清单和命名空间进 `clusters.yaml`；节点角色读 Node 标签和 `topology.yaml`；门槛进配置并随应答返回（`thresholds` 块），页面不再自己判。
+- **防线**：code-health 的「hard-coded facts in Ops source」只减不增（当前 131 / 基线 165，基线应调低）。
+- **验收**：`git grep -n "redis-live-\|mini-pc-\|ubt-k3s-" api/internal/cluster -- ':!*_test.go'` 无命中；code-health 该项再降。
+
+### TD-605
+
+**P3 · foundation · bus 一栋楼 29 个包、约 1.26 万行，边界看不清**
+
+- **状态**：未开始。
+- **证据**：`config/domain-ownership.json` foundation 的 bus 楼：29 个包，生产 12,600 行、测试 6,802 行（2026-12-02 临时读数）；平均每包约 430 行，部分包只有一个文件。
+- **修法**：画出 bus 内部依赖图，按「事件进、事件出、订阅、门、告警」归并；只合并、不改对外合约（eventlog/actor 的函数不动）。合并时改归属表的路径行。
+- **防线**：codeguard 的领域墙和「声明了楼就要装下全部包」照旧守；合并后包数写进本条验收。
+- **验收**：bus 楼包数 ≤ 15，`go test ./internal/bus/...` 全绿，对外 import 路径的使用方改动只在 server 一处。
+- **为什么现在不做**：不是故障，只是理解成本；排在 TD-602/603/604 之后。
+
+### TD-604
+
+**P2 · foundation/assembly · server 直接引用各领域内部包，没有棘轮，只会涨**
+
+- **状态**：在做（Foundation，2026-12-01 起；章程第 6 节）。
+- **证据**：`api/internal/server` 的 import 里不是 `*/assembly` 的非底座包：12-01 63 条 → 12-02 67 条（审批 18、验证 11、交付 10、算力 9、payload 7、协调 6、血缘 4、计划 2；`go list -f '{{join .Imports "\n"}}' ./internal/server/`）。已拆：会话列表走 `lineage/assembly`（`6701e2d9`）。样板：共享笔记 `biz-align/assembly-entry-sample-2026-12-01.md`。
+- **修法**：每个领域一个 `<领域>/assembly` 入口（Lent / Build / Gates / Mount），server 只 import 入口；没有可写席位的领域由 Foundation 代建、交领域审。
+- **防线**：先做只报的读数（server 非入口引用数，进地图每日存档）；跑两周有证据后，按 LAW-9 三把「只减不增」的棘轮提给 Owner。
+- **验收**：上面的 `go list` 计数为 0。
+- **下一步**：交付、验证、血缘剩余 3 处；12-14 前降到 24 以内。
+
+### TD-603
+
+**P2 · foundation · 事件账本没有读模型，读口按需各加查询、请求里折叠整条流**
+
+- **状态**：未开始。
+- **证据**：`api/internal/agentrt/eventlog/read.go:97-185` 已有 LatestByActor、LatestWithField、DaysWithSubject、LatestByKey、LatestOfStreams、OfType 等一次性查询，被 72 个包引用（2026-12-02）；`k8s/overlays/platform-prod/platform-api-memory.patch.yaml:1-5` 记着「按请求折叠整条流」仍是债；事故 #63（2026-11-11）就是请求里折叠流、事务不关占满连接池。
+- **修法**：加投影层：常用的「最新状态」由投影随写入更新（同一事务里写投影表），请求只读投影；先挑读得最多的三处（计划视图、交付视图、席位新鲜度）。
+- **防线**：codeguard 的账本读写墙已在；加一条「handler 不得在请求里调用整流读取」的只报读数。
+- **验收**：那三个读口的 p95 和单请求读取行数，在改前改后各量一次，写回本条。
+
+### TD-602
+
+**P1 · foundation · 状态存在整份 JSON 的 ConfigMap 里：逼近 1MiB 上限、每写一条重写整份、审计只留 500 条**
+
+- **状态**：未开始（方案待和审批线一起定）。
+- **证据**：PROD `bifrost-platform-prod` 有 141 个 `platform-state-*` ConfigMap，共约 3MB；最大的 questions 545KB、audit-workers 454KB、approvals 427KB、patrol 320KB（2026-12-02 临时读数；ConfigMap 上限 1MiB）。`api/internal/actuation/audit.go:42` `maxAuditRecords = 500`，`audit.go:278-286` 每条记录都 `json.MarshalIndent` 全部记录后 `statefile.WriteFile` 整份写回。12 个包这样用：actuation、agentthreads、approvals、catalog、checklist、cidomains、dataclone、operatorplane、patrol、promote、questions、releasepolicy。限流事故（12-01，k8sstate 5/10）就发生在这条路上。
+- **修法**：按条追加的记录（审计、审批、问题）搬进 Postgres：审计进事件账本（只增不删，不再截到 500），审批和问题进各自的表（迁移只增不删，Foundation 落迁移、审批线定表）；ConfigMap 只留小的配置类状态。迁移期双写、读新表，核对一致后停写旧 ConfigMap。
+- **防线**：k8sstate 写入前检查大小，超过 512KB 报警（只报）；加一条测试：审计记录数超过 500 时一条都不丢。
+- **验收**：`kubectl -n bifrost-platform-prod get cm -o json | jq` 统计最大的 `platform-state-*` < 200KB；审计读口能读到 500 条以前的记录。
+- **审批**：审批、问题的存储归审批线；搬审计和定方案 Foundation 自己定。
+
 ### TD-601
 
 **P3 · station · 直接起的 Codex 开工时没人把跨线条款放到它面前**
