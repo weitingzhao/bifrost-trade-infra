@@ -36,9 +36,18 @@ import residual_scan as rs  # noqa: E402
 import window  # noqa: E402
 
 MAX_RECORDS = 2000
+# The route's byte limits per place (evalreadings/checkup/lawscan.go): past them the whole record is refused.
+MAX_BYTES = {"file": 300, "kind": 60, "ref": 120}
+
+
+def clip(text, limit):
+    """text cut to at most limit UTF-8 bytes, never inside a character."""
+    b = text.encode()
+    return text if len(b) <= limit else b[:limit].decode(errors="ignore")
 
 
 def record(scan, rule, repo, commit, now, items):
+    items = [{k: clip(v, MAX_BYTES[k]) if k in MAX_BYTES and isinstance(v, str) else v for k, v in it.items()} for it in items]
     return {"scan": scan, "rule": str(rule), "repo": repo, "commit": commit, "checked_at": now,
             "count": len(items), "records": items[:MAX_RECORDS], "truncated": len(items) > MAX_RECORDS}
 
@@ -108,7 +117,9 @@ def post_citers(body):
         return "no reporter token: index not posted"
     api = os.environ.get("PLATFORM_API", "http://platform-api:8780")
     req = urllib.request.Request(api + "/api/v1/agentrt/laws/citers", method="POST", data=json.dumps(body).encode(),
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                                          # a reporter token writes as the thread this header names
+                                          "X-Bifrost-Session": os.environ.get("BIFROST_SESSION", "cronjob:laws-checkup")})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             got = json.load(r)

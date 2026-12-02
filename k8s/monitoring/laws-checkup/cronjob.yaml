@@ -30,12 +30,15 @@ data:
     API = os.environ.get("PLATFORM_API", "http://platform-api:8780")
     GITEA = os.environ.get("GITEA_URL", "http://192.168.10.73:30300/bifrost")
     TOKEN = os.environ["PLATFORM_PROD_REPORTER_TOKEN"]
+    # A reporter token writes as the thread its X-Bifrost-Session header names.
+    SESSION = os.environ.get("BIFROST_SESSION", "cronjob:laws-checkup")
     WORK = pathlib.Path(os.environ.get("WORK", "/work"))
 
     def call(method, path, body=None):
         req = urllib.request.Request(API + path, method=method,
                                      data=None if body is None else json.dumps(body).encode(),
-                                     headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+                                     headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json",
+                                              "X-Bifrost-Session": SESSION})
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
 
