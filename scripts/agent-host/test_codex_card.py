@@ -42,6 +42,8 @@ class CodexCard(unittest.TestCase):
         self.assertIn('LAW-2.6', text)
         self.assertIn('LAW-9.1', text)
         self.assertIn('LAW-5.3', text)
+        # 2026-12-02 codex-td601-r1: a run stopped on a non-fatal "could not create PATH aliases" WARNING.
+        self.assertIn('只打出一条 WARNING 的不算', text)
         self.assertTrue((cc.INFRA / 'scripts/station/howto.py').is_file())
 
     def test_existing_agents_md_is_kept_and_card_added_once(self):
