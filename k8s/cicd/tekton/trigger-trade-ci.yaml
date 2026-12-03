@@ -129,6 +129,9 @@ spec:
                         - key: node-role.kubernetes.io/etcd
                           operator: NotIn
                           values: ["true"]
+                        - key: bifrost.io/postgres-role
+                          operator: NotIn
+                          values: [primary]
                 preferredDuringSchedulingIgnoredDuringExecution:
                   - weight: 100
                     preference:
@@ -207,6 +210,9 @@ spec:
                         - key: node-role.kubernetes.io/etcd
                           operator: NotIn
                           values: ["true"]
+                        - key: bifrost.io/postgres-role
+                          operator: NotIn
+                          values: [primary]
                 preferredDuringSchedulingIgnoredDuringExecution:
                   - weight: 100
                     preference:
@@ -276,6 +282,9 @@ spec:
                         - key: node-role.kubernetes.io/etcd
                           operator: NotIn
                           values: ["true"]
+                        - key: bifrost.io/postgres-role
+                          operator: NotIn
+                          values: [primary]
                 preferredDuringSchedulingIgnoredDuringExecution:
                   - weight: 100
                     preference:
@@ -707,6 +716,9 @@ spec:
                       - key: node-role.kubernetes.io/etcd
                         operator: NotIn
                         values: ["true"]
+                      - key: bifrost.io/postgres-role
+                        operator: NotIn
+                        values: [primary]
               preferredDuringSchedulingIgnoredDuringExecution:
                 - weight: 100
                   preference:
