@@ -1108,7 +1108,7 @@ spec:
           # is up, so no slot condition. max: collapse duplicate platform-api scrapes.
           # Absent until ib-gateway 0.2.5 + the platform-api that exports it.
           expr: |
-            max(bifrost_ib_gateway_opt_cache_progress_age_seconds) > 300
+            max(bifrost_ib_gateway_opt_cache_progress_age_seconds{namespace="bifrost-platform-prod"}) > 300
           for: 10m
           labels:
             severity: warning
@@ -1120,7 +1120,7 @@ spec:
           # max: one replica timing out on a slow probe is not an outage; all
           # of them failing is.
           expr: |
-            max by (plugin) (bifrost_plugin_reachable) == 0
+            max by (plugin) (bifrost_plugin_reachable{namespace="bifrost-platform-prod"}) == 0
           for: 15m
           labels:
             severity: critical
@@ -1131,7 +1131,7 @@ spec:
         - alert: BifrostPluginDegraded
           # min: every replica agrees it is degraded.
           expr: |
-            min by (plugin) (bifrost_plugin_reachability{state="degraded"}) == 1
+            min by (plugin) (bifrost_plugin_reachability{namespace="bifrost-platform-prod",state="degraded"}) == 1
           for: 2h
           labels:
             severity: warning
@@ -1147,7 +1147,7 @@ spec:
           # to every gated call routed to it. Absent until the platform-api that
           # exports it (TD-220).
           expr: |
-            min by (namespace) (bifrost_platform_auth_loaded) == 0
+            min by (namespace) (bifrost_platform_auth_loaded{namespace="bifrost-platform-prod"}) == 0
           for: 10m
           labels:
             severity: critical

@@ -14,9 +14,9 @@ tests:
         values: '0x150'
       - series: 'bifrost_ib_gateway_slot_connected{slot="secondary"}'
         values: '0x150'
-      - series: 'bifrost_plugin_reachability{plugin="ib-gateway",state="degraded"}'
+      - series: 'bifrost_plugin_reachability{namespace="bifrost-platform-prod",plugin="ib-gateway",state="degraded"}'
         values: '1x150'
-      - series: 'bifrost_plugin_reachability{plugin="market-data",state="degraded"}'
+      - series: 'bifrost_plugin_reachability{namespace="bifrost-platform-prod",plugin="market-data",state="degraded"}'
         values: '1x150'
     alert_rule_test:
       - eval_time: 130m

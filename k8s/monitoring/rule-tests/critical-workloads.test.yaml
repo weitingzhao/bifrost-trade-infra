@@ -1,7 +1,8 @@
 # promtool tests for critical alerts that page and had no test. Origin: the metrics line's inventory 2026-12-02
 # (TD-610). Writing them found that BifrostProdWorkloadUnavailable and BifrostResearchWorkloadUnavailable said "wants
 # 0 replica(s)": $value was the available count on the left of `and`; the wanted count is now the left side.
-# Each alert: fires, and a control that must stay quiet. Run: make check-alert-rules.
+# Each alert: fires, and a control that must stay quiet. TD-611 (2026-12-02): the plugin and auth alerts read STG's
+# platform too; STG controls below keep them to PROD. Run: make check-alert-rules.
 rule_files:
   - bifrost-alerting-rules.yaml
 
@@ -77,6 +78,9 @@ tests:
         values: '0x20'
       - series: 'bifrost_plugin_reachable{namespace="bifrost-platform-prod",plugin="market-data"}'
         values: '1x20'
+      # STG's platform reaches flex-query: it must not hide PROD's failure (max across both envs did).
+      - series: 'bifrost_plugin_reachable{namespace="bifrost-platform-stg",plugin="flex-query"}'
+        values: '1x20'
     alert_rule_test:
       - eval_time: 10m
         alertname: BifrostPluginUnreachable
@@ -96,6 +100,9 @@ tests:
         values: '0x15'
       - series: 'bifrost_platform_auth_loaded{namespace="bifrost-platform-prod",pod="platform-api-2"}'
         values: '1x15'
+      # STG without its auth file does not page (critical goes to the Owner's phone).
+      - series: 'bifrost_platform_auth_loaded{namespace="bifrost-platform-stg",pod="platform-api-1"}'
+        values: '0x15'
     alert_rule_test:
       - eval_time: 12m
         alertname: BifrostPlatformAuthNotLoaded
@@ -104,3 +111,15 @@ tests:
             exp_annotations:
               summary: "platform-api in bifrost-platform-prod runs without platform-auth.yaml"
               description: "LoadAuth failed, so every operator, admin and reporter route answers 401 — it looks like a bad token but is not. platform-api logs 'platform auth not loaded' with the path and error at startup, and /health shows auth_loaded=false. Fix the mounted platform-auth.yaml (Secret) and restart the Deployment."
+
+  - name: a stalled option cache loop in STG does not warn; in PROD it does
+    interval: 1m
+    input_series:
+      - series: 'bifrost_ib_gateway_opt_cache_progress_age_seconds{namespace="bifrost-platform-stg"}'
+        values: '900x20'
+      - series: 'bifrost_ib_gateway_opt_cache_progress_age_seconds{namespace="bifrost-platform-prod"}'
+        values: '30x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BifrostIBGatewayOptCacheStalled
+        exp_alerts: []
