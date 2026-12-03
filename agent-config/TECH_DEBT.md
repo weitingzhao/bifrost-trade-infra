@@ -343,6 +343,15 @@
 
 ## 条目
 
+### TD-615
+
+**P3 · approvals · B 级的 apply 不要求提交在 main，monitoring 的准入又放开了特权**
+
+- **状态**：开（审批线，2026-12-03；审计复核时指出，降墙之前就这样）。
+- **证据**：`bifrost-platform/api/internal/workactions/service.go` 的 startRun 只在级别是 C、D 时传 requireOnMain；apply 流水线对 A、B 不查 main。monitoring 的 apply 是 B（决定 2026-11-30 #819 B1）。审计读清单：准入策略 `bifrost-applier-pod-spec` 对 monitoring 豁免 hostPath、特权等限制。合起来是：推到 Gitea 任一分支、没过 CI 的提交，可以不出卡在 monitoring 写特权工作负载。没实试；活集群的 Pod Security 设置没读；没出过事。
+- **修法**：两条选一。① B 级也传 requireOnMain（一行，main 上的清单才能应用；dev/stg 的分支试改要先进 main）；② 只对 monitoring 收窄准入豁免。① 改的是裁判，往严，按 LAW-9 三交 Owner 定；代价是 dev/stg 用 apply 试分支的做法没了，先量这种用法 30 天有几次。
+- **防线**：选 ① 时在 workactions 加一条测试：B 级起的 apply run 带 requireOnMain=true。
+
 ### TD-614
 
 **P3 · plan（auto mode payload）· auto mode 规则的 environment 段节点和写入范围过时**
