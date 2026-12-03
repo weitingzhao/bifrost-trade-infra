@@ -21,11 +21,13 @@ delete process.env.BIFROST_WORK
 delete process.env.CLAUDE_CODE_HOST_SESSION_ID
 delete process.env.CURSOR_CONVERSATION_ID
 delete process.env.CURSOR_SESSION_ID
+delete process.env.CLAUDE_CODE_ACCOUNT_UUID
+delete process.env.CLAUDE_CODE_ORGANIZATION_UUID
 // Collector mode has its own tests (collector-*.test.js); these run in reporter mode.
 delete process.env.PLATFORM_COLLECTOR_TOKEN
 delete process.env.BIFROST_HOST_ID
 
-const { beatFor, hookNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
+const { beatFor, spawnedFromDesktop, hookNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
 const ISSUED_KEY = 'ab'.repeat(32)
 
 const CLAUDE_ID = '7e939cd5-b3b1-4705-96e4-0a3b9e61648d'
@@ -826,6 +828,40 @@ function hookList() {
   }
 }
 
+// Origin: 2026-12-03, UI line's letter: the workforce read could not list a
+// seat's side sessions because no beat said which thread started it. A
+// session_start or turn_start beat carries spawned_from from the desktop
+// app's record of the thread; other beats, a missing record, a missing field
+// or a value naming the thread itself carry none. Control: the same record
+// on a turn_end beat adds nothing.
+function spawnedFromFollowsDesktopRecord() {
+  const sidebar = 'local_kid-1'
+  const dir = path.join(tmp, 'Library', 'Application Support', 'Claude', 'claude-code-sessions', 'acct-1', 'org-1')
+  fs.mkdirSync(dir, { recursive: true })
+  const write = rec => fs.writeFileSync(path.join(dir, `${sidebar}.json`), JSON.stringify(rec))
+  process.env.CLAUDE_CODE_HOST_SESSION_ID = sidebar
+  process.env.CLAUDE_CODE_ACCOUNT_UUID = 'acct-1'
+  process.env.CLAUDE_CODE_ORGANIZATION_UUID = 'org-1'
+  try {
+    assert.equal(spawnedFromDesktop(sidebar), '', 'no record')
+    write({ sessionId: sidebar, spawnedFrom: { sessionId: 'local_lead-1', title: 'x' } })
+    assert.equal(beatFor('claude', claude('UserPromptSubmit')).spawned_from, 'local_lead-1')
+    assert.equal(Object.hasOwn(beatFor('claude', claude('Stop')), 'spawned_from'), false, 'turn_end carries none')
+    write({ sessionId: sidebar })
+    assert.equal(spawnedFromDesktop(sidebar), '', 'no field')
+    write({ spawnedFrom: { sessionId: sidebar } })
+    assert.equal(spawnedFromDesktop(sidebar), '', 'names itself')
+    write({ spawnedFrom: { sessionId: 'bad id' } })
+    assert.equal(spawnedFromDesktop(sidebar), '', 'does not fit')
+    fs.writeFileSync(path.join(dir, `${sidebar}.json`), '{not json')
+    assert.equal(Object.hasOwn(beatFor('claude', claude('UserPromptSubmit')), 'spawned_from'), false, 'unreadable record')
+  } finally {
+    delete process.env.CLAUDE_CODE_HOST_SESSION_ID
+    delete process.env.CLAUDE_CODE_ACCOUNT_UUID
+    delete process.env.CLAUDE_CODE_ORGANIZATION_UUID
+  }
+}
+
 async function main() {
   mapping()
   hookList()
@@ -843,6 +879,7 @@ async function main() {
   await deadLockRace()
   await endToEnd()
   await sidebarFieldFollowsEnvironment()
+  spawnedFromFollowsDesktopRecord()
   console.log('thread-heartbeat: ok')
 }
 

@@ -237,9 +237,32 @@ function sidebarFromEnv() {
   return SIDEBAR_RE.test(value) ? value : ''
 }
 
+// The desktop thread that started this one (a side session's opener), from
+// the desktop app's record of this thread: <account>/<organization>/<sidebar>.json
+// under its sessions folder, field spawnedFrom.sessionId. Read only for the
+// beats that open a session or a turn (the platform keeps it), and left out
+// when the record, the field or the ids are missing or do not fit.
+function spawnedFromDesktop(sidebar) {
+  const account = (process.env.CLAUDE_CODE_ACCOUNT_UUID || '').trim()
+  const org = (process.env.CLAUDE_CODE_ORGANIZATION_UUID || '').trim()
+  if (!sidebar || !SIDEBAR_RE.test(account) || !SIDEBAR_RE.test(org)) return ''
+  const file = home('Library', 'Application Support', 'Claude', 'claude-code-sessions', account, org, `${sidebar}.json`)
+  try {
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const from = String((rec && rec.spawnedFrom && rec.spawnedFrom.sessionId) || '').trim()
+    return SIDEBAR_RE.test(from) && from !== sidebar ? from : ''
+  } catch {
+    return ''
+  }
+}
+
 function attachSidebar(body) {
   const sidebar = sidebarFromEnv()
   if (sidebar) body.sidebar = sidebar
+  if (sidebar && (body.event === 'session_start' || body.event === 'turn_start')) {
+    const from = spawnedFromDesktop(sidebar)
+    if (from) body.spawned_from = from
+  }
   return body
 }
 
@@ -1153,6 +1176,7 @@ if (require.main === module) {
 
 module.exports = {
   beatFor,
+  spawnedFromDesktop,
   hookNames,
   toolTimeoutSeconds,
   shouldSkip,
