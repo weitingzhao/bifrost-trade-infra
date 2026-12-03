@@ -856,9 +856,14 @@ def test_protected_files_unchanged():
     # directory's tests are not among the ones ci-infra runs.
     # OWNER_LAW 32 (2026-11-18): the agentrt-schema refusal names run_agentrt_migration first;
     # wording and a comment only, what it refuses is unchanged.
+    # 2026-11-30 to 2026-12-02 (walls review, d11bacbf, 5706ebbe): wall comments, a
+    # task-service-accounts annotation, and bifrost-ci-engine among the CI pipelines the
+    # source gate counts (it matches only bifrost-engine's commits); rollout/digest
+    # semantics stay unchanged. The pin was not moved with them: the release stage's
+    # failure does not fail ci-infra (2026-12-03, ci-infra-g6nn6).
     hashes = {
         "task-deliver-platform.yaml": "3c039ec342b7224ec593ee9d76566037b750878b522ecb75bc4c1e75188972aa",
-        "pipeline-deliver-platform-prod.yaml": "5c2d3eafed312936e7d90f4ead1258b0ac44f530cbdc1555cacf9cd5fe3878f4",
+        "pipeline-deliver-platform-prod.yaml": "49e6af3c7369219f53a91ed2d408a100c439703b5356ef3b422a0bc413b471f7",
     }
     for filename, expected in hashes.items():
         assert (

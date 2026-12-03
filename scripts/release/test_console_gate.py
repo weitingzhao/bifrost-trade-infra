@@ -160,7 +160,7 @@ EXPECTED_CONSOLE = {
     "params": [{"name": "reuse", "value": "$(tasks.reuse.results.reuse)"},
                {"name": "run-modules", "value": "$(tasks.changes.results.run-modules)"},
                {"name": "console-files", "value": "$(tasks.changes.results.console-files)"}],
-    "timeout": "20m0s",
+    "timeout": "40m0s",
     "runAfter": ["clone", "clone-ui"],
     "workspaces": [
         {"name": "source", "workspace": "source"},

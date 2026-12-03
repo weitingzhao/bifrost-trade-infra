@@ -236,8 +236,13 @@ spec:
   # Not on a landing (2026-11-19): it gates nothing and nothing reads it, yet each landing
   # waited 200-550 s and about 1,200 CPU seconds for it once the Task on the cluster got
   # this step (03:47Z). The push to main after a landing runs it and shows its result.
+  # timeout (2026-12-03): its own limit, under the Task's 15m with the steps before it
+  # (about 5 min), so a slow run fails this step, not the run: ci-infra-g6nn6 and
+  # ci-infra-bcvd6 went red only because the Task ran out while it was here (6.3 min on
+  # ci-infra-9d2bp), and the red went to the authors of two unrelated main commits.
   - name: release
     onError: continue
+    timeout: 8m0s
     image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
     env:
     - name: REVISION

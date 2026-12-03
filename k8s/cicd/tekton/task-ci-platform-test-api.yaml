@@ -445,7 +445,12 @@ spec:
         # server/domain_ownership_test.go walk api/ and read config/domain-ownership.json;
         # domainscore_test.go reads config/quality-ruler.json and the wall tests under api/;
         # instruments_test.go reads mcp/platform/src (2026-11-20).
-        CONSOLE_SCOPE_KNOWN="api/internal/devsession/catalog_repo_test.go=. api/internal/codehealth/scanner.go=. api/internal/unitscript/manifest_guard_test.go=. api/internal/unitscript/unit_go_test_test.go=scripts/ci api/internal/outsideinput/outsideinput_test.go=. api/internal/codeguard/test_only_exports_test.go=. api/internal/codeguard/tests_have_owner_test.go=. api/internal/server/domain_ownership_test.go=. api/internal/domainscore/domainscore_test.go=. api/internal/instruments/instruments_test.go=mcp/platform/src"
+        # bus/registry and codeguard ownership_read_test.go and verification/assembly's
+        # domain_ownership_test.go read config/domain-ownership.json and config/domains, the last
+        # walking api/; catalog/files_test.go reads config/catalog-review.json and
+        # config/catalog-index.json; codeguard/ratchets_rows_and_assembly_test.go reads the
+        # ownership table and counts functions under api/ (2026-12-03).
+        CONSOLE_SCOPE_KNOWN="api/internal/devsession/catalog_repo_test.go=. api/internal/codehealth/scanner.go=. api/internal/unitscript/manifest_guard_test.go=. api/internal/unitscript/unit_go_test_test.go=scripts/ci api/internal/outsideinput/outsideinput_test.go=. api/internal/codeguard/test_only_exports_test.go=. api/internal/codeguard/tests_have_owner_test.go=. api/internal/server/domain_ownership_test.go=. api/internal/domainscore/domainscore_test.go=. api/internal/instruments/instruments_test.go=mcp/platform/src api/internal/bus/registry/ownership_read_test.go=. api/internal/catalog/files_test.go=. api/internal/codeguard/ownership_read_test.go=. api/internal/codeguard/ratchets_rows_and_assembly_test.go=. api/internal/verification/assembly/domain_ownership_test.go=."
         if [ "${API_SCOPE:-full}" = "console" ] && [ -z "${LANDING_BASE:-}" ] && [ "${API_SCOPE_REQUEST:-}" != full ]; then
           scope_check="$(mktemp -d)"
           cat > "${scope_check}/main.go" <<'GO'
