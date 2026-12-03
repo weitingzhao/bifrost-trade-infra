@@ -24,6 +24,14 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 
 被拦下不等于该问人：先看拦的规则保护什么、这次会不会造成那种坏事；不会就是误伤，走正门、记下来提修改。
 
+## 一点七五、忙不过来的活派给 Codex
+
+只改代码、能用测试判做完、一两小时的活，可以不自己做，交给 Codex：
+1. **标记**：在 `agent-config/TECH_DEBT.md` 你领域的那一条里加一行 `- **codex**：ok → <你的席位 id>`（证据、修法、防线三栏要写清，它们就是 Codex 的任务书）。
+2. **领走**：工坊的 `scripts/agent-host/codex-queue.py` 把标记的条目派给空闲的 Codex，在平台登记成外部工作（work_id 就是 TD 号）。Codex 在自己的克隆里改、自己推 `ready/` 进 main。
+3. **交回**：做完它发 `deliver` 信给你的席位；验收是你的事，不对就回信或撤标记。
+4. **不派**：六类、D10、集群写、要量 Codex 自身行为的活。没有技术债条目的活，先发信给工坊（`roster:11-station`）。
+
 ## 二、发信和交接
 
 1. **发信**：`send_message`。`to` 写 `roster:<席位 id>` 或 `thread:<local_…>`，正文字段是 `body`。
