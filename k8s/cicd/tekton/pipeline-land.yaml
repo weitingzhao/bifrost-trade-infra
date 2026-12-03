@@ -170,6 +170,10 @@ spec:
               #                   this change's own thread (Claude-Session) moved main: it split one change
               #                   into several ready/ branches (8 of the 38). Absent: every rebase runs CI
               #                   again, as before.
+              #   batch           true: when CI must run on the rebased commit, the queued landings with a
+              #                   green CI of their own go on top of it to ready/train/<run>, and one CI run
+              #                   of that tip lands them all; red, or main moved, and the change goes on
+              #                   alone on its own CI run, which ran beside it (LANE-CI-BATCH). Absent: no batch.
               - name: LANDING_REPOS
                 value: |
                   {
@@ -186,6 +190,7 @@ spec:
                       },
                       "merger": "gitea-merger",
                       "rerun": "overlap",
+                      "batch": true,
                       "watched": ["api/internal/headrelease/**", "api/internal/delivery/head_release_start.go"]
                     },
                     "bifrost-trade-infra": {
@@ -923,12 +928,14 @@ spec:
                   except Exception:
                       return []
 
-              def member(token, api, policy, repo, ci, branch, commit, base, held_paths, held_ids, runs=cluster_runs):
+              def member(token, api, policy, repo, ci, branch, commit, base, held_paths, held_ids, runs=cluster_runs,
+                         disjoint=True):
                   """(its commits oldest first, their Change-Ids, their paths, '') when the queued landing of
                   `commit` needs no new CI on top of the train: its branch still points at it; it has 1 to
                   TRAIN_COMMITS commits main lacks, in one line, that checked() takes; its pushed commit has
                   a green CI run on the commit it sits on (verdict(), as for rerun skipped, no waiting); and
-                  neither main since then (up to `base`) nor the train touches its directories.
+                  neither main since then (up to `base`) nor the train touches its directories. With
+                  disjoint False the directories are not asked: a batch is CI-tested as a whole.
                   ([], [], set(), why) otherwise."""
                   out = [], [], set()
                   found = re.fullmatch(r'refs/heads/(ready/[A-Za-z0-9._/-]{1,100})', branch or '')
@@ -953,6 +960,8 @@ spec:
                   got = verdict(runs(ci['pipeline']), commit, ci, sat_on)
                   if got != 'green':
                       return out + ('its pushed commit has no green CI on %s (%s)' % (sat_on[:12], got),)
+                  if not disjoint:
+                      return commits, ids, paths, ''
                   theirs, why = main_paths(token, api, sat_on, base)
                   if theirs is None:
                       return out + (why,)
@@ -963,6 +972,31 @@ spec:
 
               def train(user, token, api, remote, run, repo, ci, policy, head, base, head_paths, head_ids, most,
                         runs=cluster_runs, host=GITEA):
+                  answer, taken, _, _ = assemble(user, token, api, remote, run, repo, ci, policy, head, base, head_paths,
+                                                 head_ids, most, runs, host, 'refs/heads/main', True)
+                  return answer, taken
+
+              def batch(user, token, api, remote, run, repo, ci, policy, head, base, head_paths, head_ids, most,
+                        runs=cluster_runs, host=GITEA):
+                  """(tip, taken, commits on top of `head`, ref) after the head's rebased commit, with the queued
+                  landings member(disjoint=False) takes cherry-picked on top, was pushed to
+                  refs/heads/ready/train/<run>: a push there by the merging account starts the CI gate and
+                  no landing (trigger `land`). ('', [], 0, '') when none was taken or the push failed. The head
+                  then waits for one CI run on the tip instead of one for itself and one for each of them
+                  (LANE-CI-BATCH: 2026-12-02, 26 platform landings queued one at a time because the hot
+                  files console/domain-inventory.json, config/domain-ownership.json and
+                  mcp/platform/src/index.ts put most changes in one directory with the train)."""
+                  ref = 'refs/heads/ready/train/' + run
+                  answer, taken, tip, extra = assemble(user, token, api, remote, run, repo, ci, policy, head, base,
+                                                       head_paths, head_ids, most, runs, host, ref, False)
+                  if answer != 'landed':
+                      if answer:
+                          print('batch: not pushed (%s)' % answer, flush=True)
+                      return '', [], 0, ''
+                  return tip, taken, extra, ref
+
+              def assemble(user, token, api, remote, run, repo, ci, policy, head, base, head_paths, head_ids, most,
+                           runs, host, dest, disjoint):
                   """(the push's answer as fast_forward gives it, the carried runs as name@sha12) after the head's tested
                   commit, with the queued landings member() takes cherry-picked on top in queue order, was
                   pushed to main in one fast-forward push; ('', []) when none was taken, so the head pushes
@@ -970,9 +1004,10 @@ spec:
                   (LANE-CI-TRAIN)."""
                   most = min(most, 4)  # at most 3 followers: `train` is a Tekton result and stays short
                   if most <= 1:
-                      return '', []
+                      return '', [], '', 0
+                  label = 'train' if disjoint else 'batch'
                   env, auth = git_env(user, token, host)
-                  paths, ids, taken = set(head_paths), set(head_ids), []
+                  paths, ids, taken, extra = set(head_paths), set(head_ids), [], 0
                   try:
                       with tempfile.TemporaryDirectory() as tmp:
                           git = git_in(tmp, env, auth)
@@ -981,7 +1016,7 @@ spec:
                           git('checkout', '-q', '--detach', head)
                           for name, branch, commit in queued(run, repo, most, runs):
                               commits, its_ids, its_paths, why = member(token, api, policy, repo, ci, branch, commit, base,
-                                                                        paths, ids, runs)
+                                                                        paths, ids, runs, disjoint)
                               if not why:
                                   tip = git('rev-parse', 'HEAD')
                                   try:
@@ -992,19 +1027,21 @@ spec:
                                       git('reset', '-q', '--hard', tip)
                                       why = 'its commits do not apply on the train (%s)' % err
                               if why:
-                                  print('train: %s left out: %s' % (name, why), flush=True)
+                                  print('%s: %s left out: %s' % (label, name, why), flush=True)
                                   continue
-                              print('train: %s taken (%s, %d commit(s))' % (name, commit[:12], len(commits)), flush=True)
+                              print('%s: %s taken (%s, %d commit(s))' % (label, name, commit[:12], len(commits)), flush=True)
+                              extra += len(commits)
                               taken.append('%s@%s' % (name, commit[:12]))  # the follower knows itself by both
                               paths |= its_paths
                               ids |= set(its_ids)
                           if not taken:
-                              return '', []
-                          done = subprocess.run(['git', '-C', tmp, 'push', remote, 'HEAD:refs/heads/main'], env=env,
+                              return '', [], '', 0
+                          tip = git('rev-parse', 'HEAD')
+                          done = subprocess.run(['git', '-C', tmp, 'push', remote, 'HEAD:' + dest], env=env,
                                                 capture_output=True, text=True, timeout=180)
-                          return push_answer(done, auth), taken
+                          return push_answer(done, auth), taken, tip, extra
                   except (Exception, SystemExit) as err:  # SystemExit: cluster_runs on a paged list
-                      return 'failed: the train: %s' % str(err).replace(auth, '***')[:200], []
+                      return 'failed: the %s: %s' % (label, str(err).replace(auth, '***')[:200]), [], '', 0
 
               def train_landed(token, run, repo, commit, runs=cluster_runs, gitea=GITEA):
                   """({'outcome': 'landed', ..., 'rerun': 'train'}) when a finished landing of `repo` carried
@@ -1075,13 +1112,15 @@ spec:
 
               def land(token, table, policy, repo, ref, commit, wait=ci_wait, failed=None, gitea=GITEA, tries=24, pause=5,
                        budget=50 * 60, push=None, turn=lambda: True, tidy=lambda api: None, queue=3 * 60 * 60, rewrite=None,
-                       carry=None, carried=None):
+                       carry=None, carried=None, batcher=None, unbatch=lambda ref: None):
                   """(what landed, refusal): ({'outcome': 'landed', 'commit': ..., 'change-ids': ...}, '') or
                   ({}, why not). One push is one run: a branch behind main is rebased by Gitea and this
                   run goes on with the new commit, as often as main moves, until it is merged or the
                   time is up. The trigger starts no second run for the merging account's own push.
                   `carry(commit, base, paths, ids)` pushes the tested commit with queued landings on top
-                  (train); `carried(commit)` says whether a landing ahead carried this one (train_landed)."""
+                  (train); `carried(commit)` says whether a landing ahead carried this one (train_landed).
+                  `batcher(commit, base, paths, ids)`, when CI must run on a rebased commit anyway, pushes it
+                  with queued landings on top for one CI run (batch); `unbatch(ref)` deletes that branch."""
                   found = re.fullmatch(r'refs/heads/(ready/[A-Za-z0-9._/-]{1,100})', ref)
                   if not found or not re.fullmatch(r'[0-9a-f]{40}', commit):
                       return {}, 'refused: not a ready/ branch with a full commit id'
@@ -1161,6 +1200,7 @@ spec:
                   # from then on the run reads only by commit id and by the pull request's number.
                   pushed, stale, on = first, 0, pull.get('merge_base')
                   sat_on, skip, own = on, None, False  # the commit the pushed one sits on; a rebased commit to land on that run
+                  batched = set()  # rebased commits a batch was tried for: once each
                   if commit != first:
                       skip = commit  # only the messages changed: the pushed commit's CI on `on` is the check
                   while time.time() < deadline:
@@ -1216,6 +1256,29 @@ spec:
                           continue
                       if problem:
                           return {}, problem
+                      if skip != commit and batcher and push and commit not in batched:
+                          batched.add(commit)
+                          tip, taken, extra, ref = batcher(commit, base, seen, ids)
+                          if tip:
+                              print('batch: one CI run of %s judges this change with %s on top'
+                                    % (tip[:12], ', '.join(taken)), flush=True)
+                              got = wait(tip, entry['ci'], base)
+                              unbatch(ref)
+                              code, main = call(token, 'GET', api + '/branches/main')
+                              still = code == 200 and main.get('commit', {}).get('id') == base
+                              if got == 'green' and still and not still_open(token, api, pull, commit):
+                                  pushed_as = push(repo, tip, len(ids) + extra + 1)
+                                  if pushed_as == 'landed':
+                                      settled(token, api, pull, branch, commit)
+                                      print('landed %s on main: pushed as tested with %s on top, as %s (pull request #%d)'
+                                            % (commit, ', '.join(taken), tip, pull['number']))
+                                      return done({'outcome': 'landed', 'commit': commit,
+                                                   'change-ids': ','.join(ids[:40]), 'train': ','.join(taken)})
+                                  print('batch: %s was not pushed (%s); this change goes on alone' % (tip[:12], pushed_as),
+                                        flush=True)
+                              else:
+                                  print('batch: %s did not land (%s%s); this change goes on alone'
+                                        % (tip[:12], got[:80], '' if still else ', main moved'), flush=True)
                       got = wait(pushed, entry['ci'], sat_on) if skip == commit else wait(commit, entry['ci'], base)
                       if skip == commit and got != 'green':
                           print('the pushed commit has no green CI on %s (%s); CI runs on %s'
@@ -1295,7 +1358,12 @@ spec:
                                    carry=lambda commit, base, paths, ids: train(
                                        user, secret, api, remote, os.environ['RUN'], repo, (row(table, repo) or {}).get('ci'),
                                        policy, commit, base, paths, ids, most),
-                                   carried=(lambda commit: train_landed(secret, os.environ['RUN'], repo, commit)) if most > 1 else None)
+                                   carried=(lambda commit: train_landed(secret, os.environ['RUN'], repo, commit)) if most > 1 else None,
+                                   batcher=(lambda commit, base, paths, ids: batch(
+                                       user, secret, api, remote, os.environ['RUN'], repo, (row(table, repo) or {}).get('ci'),
+                                       policy, commit, base, paths, ids, most)) if (row(table, repo) or {}).get('batch') else None,
+                                   unbatch=lambda ref: call(secret, 'DELETE', api + '/branches/' + urllib.parse.quote(
+                                       ref[len('refs/heads/'):], safe='')))
                   if problem:
                       ids = pushed_change_ids(secret, os.environ['REPO'], os.environ['COMMIT'])
                       for name, value in (('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),

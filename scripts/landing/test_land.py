@@ -488,7 +488,7 @@ IDS = "I" + "1" * 40
 
 
 def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, push=None, turn=None, tidy=None,
-             failed=lambda commit, ci: "", rewrite=None, carry=None, carried=None):
+             failed=lambda commit, ci: "", rewrite=None, carry=None, carried=None, batcher=None, unbatch=None):
     """(outcome, refusal); the whole answer is left in gitea.landed."""
     waits = []
 
@@ -505,7 +505,8 @@ def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, 
                                           failed=failed, gitea=gitea.HOST, tries=3, pause=0, budget=budget, push=push, turn=turn or (lambda: True),
                                           tidy=tidy or (lambda api: None), rewrite=rewrite, carry=carry,
                                           carried=(lambda c: scope["train_landed"]("tok", "land-me", repo, c, runs=carried,
-                                                                                   gitea=gitea.HOST)) if carried else None)
+                                                                                   gitea=gitea.HOST)) if carried else None,
+                                          batcher=batcher, unbatch=unbatch or (lambda ref: None))
     gitea.waits = waits
     return gitea.landed.get("outcome", ""), problem
 
@@ -1707,3 +1708,80 @@ def test_a_queued_run_is_not_carried_by_its_name_alone_another_repository_or_its
     gitea, turns = Gitea(message="fix: other\n\nChange-Id: Iother"), iter([False] * 5 + [True] * 99)
     assert run_land(gitea, turn=lambda: next(turns), carried=runs) == ("landed", "")
     assert gitea.landed["rerun"] == "none" and gitea.paths("/pulls")
+
+
+# --- the batch (LANE-CI-BATCH) ------------------------------------------------------------
+# landing batch 2026-12-02: 26 platform landings queued one at a time (land-jx9cr waited 1.5 hours):
+# console/domain-inventory.json, config/domain-ownership.json and mcp/platform/src/index.ts are in
+# 17%, 11% and 8% of main's commits, so the train's directory rule left nearly every follower out
+# and each rebased head ran CI alone. One CI run of the head with the queue on top lands them all.
+
+
+def run_batch(repo, runs, most=4):
+    tmp_path, server, root, head = repo
+    gitea, scope = GitGitea(server), module()
+    scope.update(call=gitea.call)
+    return scope["batch"]("u", "t", gitea.API, str(server), "land-head", PLATFORM, table()[PLATFORM]["ci"], policy(),
+                          head, root, {"a/x.txt"}, ["Ihead"], most, runs=runs, host="http://unused.invalid")
+
+
+# landing batch 2026-12-02: the follower the train leaves out for its directory goes in the batch.
+def test_a_batch_takes_a_follower_in_the_heads_directory_and_pushes_to_a_train_branch_not_main(repo, capsys):
+    tmp_path, server, root, head = repo
+    f2 = change(tmp_path, server, "f2", root, {"a/other.txt": "o\n"}, "refs/heads/ready/f2")
+    f3 = change(tmp_path, server, "f3", root, {"c/z.txt": "c3\n"}, "refs/heads/ready/f3")
+    tip, taken, extra, ref = run_batch(repo, queue(("f2", f2), ("f3", f3), green=[(f2, root)]))
+    assert (taken, extra, ref) == (["land-f2@" + f2[:12]], 1, "refs/heads/ready/train/land-head")
+    assert main_of(server) == root  # main is moved only after CI judged the tip
+    assert subprocess.run(["git", "-C", str(server), "rev-parse", ref], capture_output=True, text=True).stdout.strip() == tip
+    assert shown(server, tip + "~1").startswith("head") and "Change-Id: If2" in shown(server, tip)
+    out = capsys.readouterr().out
+    assert "batch: land-f2 taken" in out and "batch: land-f3 left out: its pushed commit has no green CI" in out
+    # the ready/train/ push is made by the merging account: the CI gate starts, a landing does not
+    body = dict(push(PLATFORM, "refs/heads/ready/train/land-head"), pusher={"login": "bifrost-merger"})
+    assert fired(body) == ["platform-ci-ready"]
+
+
+# landing batch 2026-12-02: nobody to carry and the head waits for its own CI, as before.
+def test_a_batch_with_no_follower_pushes_nothing(repo):
+    tmp_path, server, root, head = repo
+    assert run_batch(repo, queue()) == ("", [], 0, "")
+    assert subprocess.run(["git", "-C", str(server), "rev-parse", "refs/heads/ready/train/land-head"],
+                          capture_output=True, text=True).returncode
+
+
+def batched(gitea, verdicts):
+    """land with a batch of one follower (tip 9...9) after a rebase; `verdicts` answers each wait."""
+    pushes, dropped, asked = [], [], []
+
+    def push(r, commit, depth):
+        pushes.append((commit, depth))
+        gitea.main = commit
+        return "landed"
+
+    def wait(commit, ci, base):
+        asked.append(commit)
+        return verdicts(commit)
+    got = run_land(gitea, wait=wait, push=push, unbatch=dropped.append,
+                   batcher=lambda commit, base, paths, ids: ("9" * 40, ["land-f1@aaaaaaaaaaaa"], 1, "refs/heads/ready/train/x"))
+    return got, pushes, dropped, asked
+
+
+# landing batch 2026-12-02: a green tip lands the head and its followers in one push.
+def test_a_green_batch_lands_the_head_and_its_followers_in_one_push():
+    gitea = Gitea(behind=True)
+    got, pushes, dropped, asked = batched(gitea, lambda c: "green")
+    assert got == ("landed", "")
+    assert asked == ["9" * 40] and pushes == [("9" * 40, 3)] and dropped == ["refs/heads/ready/train/x"]
+    assert gitea.landed == {"outcome": "landed", "commit": NEXT, "change-ids": IDS, "rerun": "ran",
+                            "train": "land-f1@aaaaaaaaaaaa"}
+
+
+# landing batch 2026-12-02: the positive control: a red tip costs the head nothing but the wait;
+# it lands alone on its own CI run.
+def test_a_red_batch_sends_the_head_on_alone():
+    gitea = Gitea(behind=True)
+    got, pushes, dropped, asked = batched(gitea, lambda c: "refused: red" if c == "9" * 40 else "green")
+    assert got == ("landed", "")
+    assert asked == ["9" * 40, NEXT] and pushes == [(NEXT, 2)] and dropped == ["refs/heads/ready/train/x"]
+    assert "train" not in gitea.landed and gitea.landed["commit"] == NEXT
