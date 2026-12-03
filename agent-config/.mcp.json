@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
@@ -17,7 +17,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.73:30878",
@@ -30,7 +30,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
@@ -44,7 +44,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
@@ -57,7 +57,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
@@ -70,7 +70,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
@@ -94,7 +94,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://127.0.0.1:8780",
@@ -107,7 +107,7 @@
       "command": "npx",
       "args": [
         "tsx",
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/index.ts"
+        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
         "PLATFORM_API_URL": "http://192.168.10.100:30876",
