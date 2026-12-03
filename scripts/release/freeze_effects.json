@@ -60,7 +60,7 @@
     {
       "pipeline": "bifrost-deliver-platform-prod",
       "task": "preflight-stg",
-      "taskspec_sha256": "33563e1539429b419210bacf24cc51abfa6521fc885abe852e9320fffcf24f0f"
+      "taskspec_sha256": "e4f8e325c1c2b7659dfcd599ddf2dccab4419184f8e1a93379cb478520bf131f"
     },
     {
       "pipeline": "bifrost-deliver-platform-prod",

@@ -51,20 +51,21 @@ spec:
         steps:
           # wall: tekton.platform-prod.stg-healthy law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: releasing platform PROD while platform-stg API or Console is down revoke: when STG health is part of check-source evidence
           - name: check-stg-health
-            image: alpine:3.20
+            # curl comes with the image: an install from the internet at run time
+            # hung 16 min and failed bifrost-deliver-platform-prod-1796312870.
+            image: curlimages/curl:8.11.1
             script: |
-              #!/usr/bin/env sh
+              #!/bin/sh
               set -eu
-              apk add --no-cache curl >/dev/null 2>&1
               echo "==> Preflight: checking platform-stg health"
-              HTTP=$(curl -s -o /dev/null -w '%{http_code}' \
+              HTTP=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' \
                 http://platform-api.bifrost-platform-stg.svc.cluster.local:8780/health || echo 000)
               if [ "$HTTP" != "200" ]; then
                 echo "FAIL: platform-stg API returned $HTTP — aborting prod deploy"
                 exit 1
               fi
               echo "OK: platform-stg API healthy ($HTTP)"
-              HTTP2=$(curl -s -o /dev/null -w '%{http_code}' \
+              HTTP2=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' \
                 http://platform-console.bifrost-platform-stg.svc.cluster.local:80/ || echo 000)
               if [ "$HTTP2" != "200" ]; then
                 echo "FAIL: platform-stg Console returned $HTTP2 — aborting prod deploy"

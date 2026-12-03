@@ -863,9 +863,12 @@ def test_protected_files_unchanged():
     # failure does not fail ci-infra (2026-12-03, ci-infra-g6nn6).
     # 2026-12-03 (LAW-17 四): the agentrt-schema wall comment names its blocks_as and
     # basis; rollout/digest semantics stay unchanged.
+    # 2026-12-03 (bifrost-deliver-platform-prod-1796312870): preflight-stg takes curl
+    # from its image instead of installing it at run time, with a time limit per
+    # request; what it checks is unchanged.
     hashes = {
         "task-deliver-platform.yaml": "3c039ec342b7224ec593ee9d76566037b750878b522ecb75bc4c1e75188972aa",
-        "pipeline-deliver-platform-prod.yaml": "2e6bc03856b9dfbcc04a691ce812be3a7ebaf6d0209faba0342280a98ec77af0",
+        "pipeline-deliver-platform-prod.yaml": "09f767443d4a65e86df69098d1b1991436b7753da8270127873dbed794d4e15f",
     }
     for filename, expected in hashes.items():
         assert (
