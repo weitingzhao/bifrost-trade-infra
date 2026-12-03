@@ -31,7 +31,7 @@ class CodexCard(unittest.TestCase):
         text = (d / 'AGENTS.md').read_text()
         self.assertIn('11-station', text)
         self.assertIn('thread:local_abc', text)
-        self.assertIn('handover', text)
+        self.assertIn('deliver', text)
         # 2026-11-22, compute line's r1 visit: fetching in the shared checkout failed in the sandbox (exit 255).
         self.assertIn('git clone http://192.168.10.73:30300/bifrost/', text)
         # 2026-11-22, compute line's third visit: a kubeconfig path built in Python was stopped by preflight.
@@ -68,6 +68,15 @@ class CodexCard(unittest.TestCase):
     def test_missing_brief_refuses(self):
         with self.assertRaises(SystemExit):
             cc.write(self.run_dir(brief=None))
+
+    # 2026-12-03 task-mail migration: reply_to alone leaves a task claimed instead of delivered.
+    def test_task_id_survives_entry_card_and_rejects_placeholders(self):
+        task = 'm_01M8XJPVHHQ5P28BDAGZMAVRDE'
+        d = self.run_dir(BRIEF.replace('\n\n', '\ntask_id: ' + task + '\n\n'))
+        cc.write(d)
+        self.assertIn(f'字段 `task_id` 填 `{task}`', (d / 'AGENTS.md').read_text())
+        with self.assertRaises(SystemExit):
+            cc.write(self.run_dir(BRIEF.replace('\n\n', '\ntask_id: <message>\n\n')))
 
 
     def test_seat_header_gives_the_seat_card_not_a_visitor_card(self):

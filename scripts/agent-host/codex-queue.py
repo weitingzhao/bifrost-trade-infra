@@ -56,7 +56,7 @@ reply_to: thread:{session}
 
 ## 交回
 1. 报告写成本目录的 `REPORT.md`。
-2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，kind 填 `handover`，正文一屏以内，写上 `REPORT.md` 的路径。
+2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type 填 `deliver`，写 summary、deliver 六栏和 `REPORT.md` 路径。若头部附有任务信 task_id，回信同名字段必带；用 list_tasks 查状态。技术债标记本身不是任务信，不用 TD 编号冒充 task_id。
 3. 中途卡住：同一个地址，kind 填 `ask` 或 `help`。
 '''
 

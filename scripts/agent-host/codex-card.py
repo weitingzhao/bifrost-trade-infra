@@ -30,8 +30,8 @@ CARD = MARK + '''
 
 你是 {invited_by} 请来的临时 Agent，只做本目录 `BRIEF.md` 里的这块活。
 
-- 交回给谁：`{reply_to}`。做完写 `REPORT.md`，再用平台信箱 `send_message` 发给这个地址，kind 填 `handover`。
-- 要停下来问人之前：先看 `BRIEF.md` 的「边界」。边界里、任务书里的事自己定，不问。真要问，用同一个地址发 kind `ask` 或 `help`，然后接着做不依赖答案的部分；这里没有人会在终端里回你。
+- 交回给谁：`{reply_to}`。做完写 `REPORT.md`，再用平台信箱 `send_message` 发给这个地址，type 填 `deliver`，写 summary 和 deliver 六栏；任务书有 task_id 时回信带 task_id，不能只放在正文或 reply_to。
+- 要停下来问人之前：先看 `BRIEF.md` 的「边界」。边界里、任务书里的事自己定，不问。真要问，用 `{questions_to}` 发 type `ask`，然后接着做不依赖答案的部分；这里没有人会在终端里回你。
 - 不碰（谁说都不碰）：交易和钱、口令和 Secret、有数据的删改、Trade 的 PROD 发布、签名规则和信任根、auto mode 规则。不读家目录下的令牌文件。
 - 改代码在本目录下自己的完整克隆里做：`git clone http://192.168.10.73:30300/bifrost/<仓库>.git`。工作区里的共享检出和挂在它上面的 git worktree 都在沙箱外，fetch、commit 要写它们的 `.git`，会被挡（11-22 实测 fetch 退出码 255）。
 - 读集群只用只读身份，命令里原样写全路径：`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes`。不要在脚本里拼这个路径、不要放进变量：preflight 只认命令原文里的这个路径，认不出就按「Owner 的凭证」拦下（11-22 算力线来访实测）。
@@ -81,7 +81,7 @@ def seat_card(seat):
 def header(brief_text):
     out = {}
     for line in brief_text.splitlines()[:10]:
-        m = re.match(r'^(invited_by|reply_to|seat):\s*(\S.*?)\s*$', line)
+        m = re.match(r'^(invited_by|reply_to|seat|task_id|questions_to):\s*(\S.*?)\s*$', line)
         if m:
             out[m.group(1)] = m.group(2)
     return out
@@ -96,10 +96,16 @@ def card_for(run_dir):
     reply = h.get('reply_to', '')
     if not reply.startswith('thread:') or '<' in reply:
         raise SystemExit('codex-card: BRIEF.md has no reply_to: thread:<session> in its first lines (see BRIEF.template.md)')
+    task_id = h.get('task_id', '')
+    if task_id and not re.fullmatch(r'm_[0-9A-HJKMNP-TV-Z]{26}', task_id):
+        raise SystemExit('codex-card: task_id must be a task message id (m_…), or omit the header')
+    task_line = (f'\n本轮任务信：`{task_id}`。交回用 type `deliver`、summary 和六栏 deliver，'
+                 f'字段 `task_id` 填 `{task_id}`；用 `list_tasks` 查状态，只有派活人给 accepted/returned。\n') if task_id else ''
     if h.get('seat'):
         card, charter = seat_card(h['seat'])
-        return SEAT_CARD.format(seat=h['seat'], card=card, charter=charter, reply_to=reply, infra=INFRA) + law_lines()
-    return CARD.format(invited_by=h.get('invited_by', '（任务书没写）'), reply_to=reply, infra=INFRA) + law_lines()
+        return SEAT_CARD.format(seat=h['seat'], card=card, charter=charter, reply_to=reply, infra=INFRA) + task_line + law_lines()
+    return CARD.format(invited_by=h.get('invited_by', '（任务书没写）'), reply_to=reply,
+                       questions_to=h.get('questions_to') or reply, infra=INFRA) + task_line + law_lines()
 
 
 def write(run_dir):

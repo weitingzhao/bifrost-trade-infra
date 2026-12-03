@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Work desk (Station, 11-station/I22): take work orders from the desk's mailbox and start an executor.
 
-Lines order work with the platform MCP tool request_work: one note carrying a bifrost.work_order/v1 JSON
-body. Each tick this reads the desk thread's unread letters (as the desk's own session, so the workshop's
-mailbox is never read or acknowledged by a script), and for each order:
+Lines send type=task work orders. Each tick reads list_tasks for queue state and the desk's unread
+letters for executor deliveries. Legacy request_work notes remain readable during the platform migration.
+The desk uses its own session; the workshop's mailbox is never read or acknowledged by this script.
 
 - codex takes slice and piece orders (executor any or codex), under the shared quota of codex-queue.py:
   --max runs at once, --per-seat-week per seat in 7 days (Owner 2026-12-02: 2 and 5). An order over quota
@@ -13,7 +13,8 @@ mailbox is never read or acknowledged by a script), and for each order:
 
 A taken order gets a run dir ~/agent-work/codex-w-<id>/ with a BRIEF.md built from the order, started with
 dispatch.sh (registered on the platform under the order's Work id, else LANE-DESK); the sender gets a note.
-The executor hands back to the sender with a deliver letter.
+For task mail the executor hands back to the desk with task_id; the desk relays the six-part result
+to the ordering line under its own identity. The ordering line accepts or returns it.
 
 Usage: work-desk.py [--go] [--max N] [--per-seat-week N] [--work DIR]
 Without --go it prints what it would do and sends, acknowledges and starts nothing.
@@ -40,6 +41,8 @@ _spec.loader.exec_module(cq)
 
 BRIEF = '''invited_by: {seat}
 reply_to: {reply_to}
+task_id: {task_id}
+questions_to: {questions_to}
 
 # {title}
 
@@ -59,26 +62,37 @@ reply_to: {reply_to}
 
 ## 交回
 1. 报告写成本目录的 `REPORT.md`：做成了什么、证据（提交号、测试）、没验什么、花了多少。
-2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type `deliver`，六样写齐。
-3. 中途卡住：同一个地址发 type `ask`。
+2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type `deliver`，六样写齐；有 task_id 时回信带同名字段，值取任务书头部。派工台收到后转交下单人，由下单人 accepted 或 returned。
+3. 中途卡住：给头部 questions_to 发 type `ask`，正文带任务信 ID；问题不当作交付。
 '''
 
 
 def parse_order(msg):
     """(order, None) for a valid work order, (None, why) otherwise."""
-    text = msg.get('text') or msg.get('body') or ''
-    try:
-        o = json.loads(text)
-    except (ValueError, TypeError):
-        return None, 'not a work order'
-    if not isinstance(o, dict) or o.get('kind') != ORDER_KIND:
-        return None, 'not a work order'
+    if isinstance(msg.get('spec'), dict):
+        o = dict(msg['spec'])
+    elif msg.get('type') == 'task' and isinstance(msg.get('task'), dict):
+        o = dict(msg['task'])
+    else:
+        text = msg.get('text') or msg.get('body') or ''
+        try:
+            o = json.loads(text)
+        except (ValueError, TypeError):
+            return None, 'not a work order'
+        if not isinstance(o, dict) or o.get('kind') != ORDER_KIND:
+            return None, 'not a work order'
     if not str(o.get('task', '')).strip() or not REPO.match(str(o.get('repo', ''))):
         return None, 'an order needs task and repo'
-    acc = [a for a in o.get('acceptance') or [] if str(a).strip()]
+    for item in o.get('context') or []:
+        if isinstance(item, str) and item.startswith('work: '):
+            o['work'] = item.removeprefix('work: ').strip()
+    acc = o.get('acceptance') or []
+    if isinstance(acc, str):
+        acc = [acc]
+    acc = [a for a in acc if isinstance(a, str) and a.strip()]
     if not acc:
         return None, 'an order needs acceptance'
-    if o.get('work') and not WORK_ID.match(o['work']):
+    if o.get('work') and not WORK_ID.fullmatch(str(o['work'])):
         return None, 'bad work id'
     o['acceptance'] = acc
     return o, None
@@ -106,12 +120,53 @@ def seat_of(sender, sessions):
     return sender
 
 
-def brief(order, seat, reply_to, slug):
+def brief(order, seat, reply_to, slug, task_id='', questions_to=None):
     work = order.get('work') or 'LANE-DESK'
-    ctx = order.get('context', '').strip()
+    ctx = order.get('context') or ''
+    if isinstance(ctx, list):
+        ctx = '\n'.join(ctx)
+    ctx = ctx.strip()
+    constraints = {k: order[k] for k in ('need_by', 'priority', 'needs', 'budget') if order.get(k)}
+    if constraints:
+        ctx += '\n工单约束：' + json.dumps(constraints, ensure_ascii=False)
     return BRIEF.format(seat=seat, reply_to=reply_to, title=order['task'].splitlines()[0][:80], task=order['task'].strip(),
                         context=(ctx + '\n\n') if ctx else '', repo=order['repo'], grade=order['grade'], work=work,
-                        acceptance='\n'.join(f'- {a}' for a in order['acceptance']), slug=slug)
+                        acceptance='\n'.join(f'- {a}' for a in order['acceptance']), slug=slug, task_id=task_id,
+                        questions_to=questions_to or reply_to)
+
+
+def result(call, session):
+    """Decode one MCP response; errors stop this tick before any dependent ack."""
+    r = mcp([call], session)[0]
+    if 'error' in r:
+        raise RuntimeError(r['error'])
+    value = json.loads(r['text'])
+    if 'error' in value:
+        raise RuntimeError(str(value))
+    return value
+
+
+def run_dir(work, mid):
+    return pathlib.Path(work) / ('codex-w-' + mid.lower().removeprefix('m_')[-10:])
+
+
+def relay_delivery(message, tasks, work, session, go):
+    """Only relay a typed result for a dispatched task; never infer success from process exit."""
+    mid = message.get('task_id')
+    task = next((t for t in tasks if t['task_id'] == mid and t['to'] == f'thread:{session}'), None)
+    if message.get('type') != 'deliver' or not task or not (run_dir(work, mid) / 'BRIEF.md').exists():
+        return False
+    parts = message.get('deliver') or {}
+    if not all(parts.get(k) for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')):
+        return False
+    if task['state'] in ('claimed', 'returned') and go:
+        result({'tool': 'send_message', 'args': {
+            'to': task['from'], 'type': 'deliver', 'task_id': mid,
+            'summary': message.get('summary') or 'Codex result', 'deliver': parts,
+            'body': f"Executor result from {message.get('from')}, message {message['message_id']}",
+        }}, session)
+        task['state'] = 'delivered'  # do not relay another copy in the same tick
+    return task['state'] in ('claimed', 'returned', 'delivered', 'accepted')
 
 
 def desk_session(work):
@@ -140,15 +195,24 @@ def main(argv=None):
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)
     session = desk_session(a.work)
-    got = mcp([{'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}}], session)[0]
-    if 'error' in got:
-        print(f'work-desk: {got["error"]}', file=sys.stderr)
-        return 1
-    msgs = json.loads(got['text']).get('messages', [])
+    tasks = result({'tool': 'list_tasks', 'args': {'state': 'all'}}, session)['tasks']
+    msgs = result({'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}}, session)['messages']
+    queued = sorted((t for t in tasks if t['to'] == f'thread:{session}' and t['state'] == 'queued'),
+                    key=lambda t: t.get('position') or 0)
+    orders = [{**t, 'message_id': t['task_id']} for t in queued]
     sessions = cq.seat_sessions(INFRA / 'agent-config/charters/seats.yaml')
     week, running = cq.started_this_week(a.work), cq.running()
     follow, acks = [], []
     for m in msgs:
+        if relay_delivery(m, tasks, a.work, session, a.go):
+            acks.append(m['message_id'])
+        elif m.get('type') == 'task':
+            continue  # list_tasks, not an unread letter, decides whether a task is runnable
+        elif parse_order(m)[1] != 'not a work order':
+            orders.append(m)
+        elif m.get('type') not in ('deliver', 'ask', 'decide') and m.get('kind') not in ('ask', 'help'):
+            acks.append(m['message_id'])
+    for m in orders:
         mid, sender = m['message_id'], m.get('from', '')
         order, why = parse_order(m)
         if not order:
@@ -165,28 +229,40 @@ def main(argv=None):
             continue
         acks.append(mid)
         if verdict == 'decline':
-            follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
-                           'summary': f'work order not taken: {reason}'[:200]}})
+            reply = {'to': sender, 'type': 'note', 'reply_to': mid,
+                     'summary': f'work order not taken: {reason}'[:200]}
+            if m.get('task_id'):
+                reply.update(type='deliver', task_id=mid, deliver={
+                    'done': 'Not executed: ' + reason, 'evidence': 'work-desk executor selection',
+                    'where': 'list_tasks: ' + mid, 'unverified': 'No work or tests executed',
+                    'cost': 'No executor started', 'after': 'Sender can return or route the task to another executor',
+                })
+            follow.append({'tool': 'send_message', 'args': reply})
             continue
         slug = mid.lower().removeprefix('m_')[-10:]
-        d = pathlib.Path(a.work) / f'codex-w-{slug}'
+        d = run_dir(a.work, mid)
+        if d.exists():
+            if not (d / 'dispatch.started').exists():
+                raise RuntimeError(f'{d}: launch unconfirmed; inspect dispatch.log before retrying')
+            continue  # retry an unacknowledged start without launching the same order twice
         week[seat] = week.get(seat, 0) + 1
         running += 1
         if a.go:
             d.mkdir(parents=True, exist_ok=True)
-            (d / 'BRIEF.md').write_text(brief(order, seat, sender, slug))
-            log = open(d / 'dispatch.log', 'w')
-            subprocess.Popen(['bash', str(HERE / 'dispatch.sh'), str(d), order.get('work') or 'LANE-DESK',
-                              f"{order['task'].splitlines()[0][:60]}（派工台，{seat} 下单）", order['repo'], f'ready/codex-w-{slug}'],
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            reply = f'thread:{session}' if m.get('task_id') else sender
+            (d / 'BRIEF.md').write_text(brief(order, seat, reply, slug, m.get('task_id', ''), sender))
+            with open(d / 'dispatch.log', 'w') as log:
+                process = subprocess.Popen(['bash', str(HERE / 'dispatch.sh'), str(d), order.get('work') or 'LANE-DESK',
+                                            f"{order['task'].splitlines()[0][:60]}（派工台，{seat} 下单）", order['repo'], f'ready/codex-w-{slug}'],
+                                           stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            (d / 'dispatch.started').write_text(str(process.pid) + '\n')
         follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
                        'summary': f'work order taken by Codex: run dir {d.name}, lands on ready/codex-w-{slug}, hands back to you'}})
     if acks:
         follow.append({'tool': 'ack_messages', 'args': {'message_ids': acks}})
     if follow and a.go:
-        for r in mcp(follow, session):
-            if 'error' in r or '"error"' in r.get('text', ''):
-                print(f'work-desk: {r["tool"]}: {r.get("error") or r["text"][:300]}', file=sys.stderr)
+        for call in follow:
+            result(call, session)  # failed notification must not fall through to the final ack
     elif follow:
         print(f'would send {len(follow)} call(s): ' + ', '.join(c['tool'] for c in follow))
     return 0
