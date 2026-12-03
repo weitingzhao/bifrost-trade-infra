@@ -6,6 +6,17 @@
 
 办一件事要带什么（合入、以后还有发布窗口、建卡、发信），办之前查 [`scripts/station/`](../scripts/station/README.md)：`howto.py <工具>` 打印要带什么、缺了去哪拿；`precheck.py <检出目录>` 跑合入时同样的检查，先告诉你会因为什么被拒。要办的事不知道找谁，查能力目录 [`agent-config/CAPABILITIES.md`](../agent-config/CAPABILITIES.md)，或跑 `python3 scripts/station/howto.py find <关键词>`（例：`find 发信`）。
 
+## 0. 第一站：挂号（工坊服务台）
+
+每个会话一坐下就知道服务台在哪，不靠开它的人记得：Claude 的开工钩子（`agent-config/claude/hooks/seat-card.py`）、平台 MCP 的开场自述（`bifrost-platform/mcp/platform/src/serverInstructions.ts`）、Codex 读的 `AGENTS.md` 都写着同一句：先问系统，不清楚的问 `roster:11-station`。
+
+**开一条新线**（要有自己的席位和领域，不是请来干一件活的）：
+1. 谁开都行（主统筹、Owner、某条线）。开完给 `roster:11-station` 发一封 note：线的名字、会话号 `local_…`、管什么、谁请的。
+2. 工坊挂号：请 Crew 在 `charters/seats.yaml` 加一行，请地图线在归属表登记领域，核对新会话开工时拿到了卡（席位卡上线后由 `seat.card.delivered` 事件证明），回信告诉新线它的卡和第一站。
+3. 新线照卡开工：先读自己领域的议题，写章程（对外合约那一节必写，LAW-10）。
+
+**请来干一件活的临时会话**不用挂号：它的边界就是请它的那张任务书（下面第 1 节），卡里「管哪块」从任务书取。
+
 ## 1. 活从哪来
 
 **活由一条线的主人席位交给你，形式是一份任务书 `BRIEF.md`。** 没有任务书，你就不是来领活的。

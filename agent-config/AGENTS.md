@@ -4,6 +4,14 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 
 本文件只是入口，不写规则正文。规则只有一份，在下面列出的文件里；和本文件不一致时以它们为准。
 
+## 第一站：工坊服务台
+
+像去医院先挂号：一坐下先问系统自己是谁、该去哪，有不清楚的问服务台，别自己去翻仓库。
+- 我是谁、管哪块、边界：MCP `get_seat_card`（上线前用 `whoami`）。
+- 规矩和法：`get_law_brief`、`get_laws`；自己领域的议题：`get_owner_issues`。
+- 找工具：`find_capability`；代码活派给外部 Codex：`request_work`。
+- 没有席位，或工具、规矩、边界哪里不清楚：`send_message` 给 `roster:11-station`（工坊）。
+
 ## 先读什么
 
 | 你是 | 已经自动加载 | 开工前还要读 |
