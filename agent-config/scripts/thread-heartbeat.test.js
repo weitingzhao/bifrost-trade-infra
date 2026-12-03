@@ -25,7 +25,7 @@ delete process.env.CURSOR_SESSION_ID
 delete process.env.PLATFORM_COLLECTOR_TOKEN
 delete process.env.BIFROST_HOST_ID
 
-const { beatFor, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
+const { beatFor, hookNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
 const ISSUED_KEY = 'ab'.repeat(32)
 
 const CLAUDE_ID = '7e939cd5-b3b1-4705-96e4-0a3b9e61648d'
@@ -795,8 +795,40 @@ async function sidebarFieldFollowsEnvironment() {
   }
 }
 
+// Origin: 2026-12-02 Station page hooks pane: which hooks each harness runs on
+// each host was known only on that machine. A session_start beat now names
+// them; an unreadable wiring sends no list, so the platform keeps the last one
+// (its control), and wiring with no hook sends an empty list that clears it.
+function hookList() {
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-proj-'))
+  const saved = process.env.CLAUDE_PROJECT_DIR
+  delete process.env.CLAUDE_PROJECT_DIR
+  try {
+    assert.equal(hookNames('claude', { cwd: proj }), undefined, 'no wiring read: no list')
+    fs.mkdirSync(path.join(proj, '.claude'))
+    fs.writeFileSync(path.join(proj, '.claude', 'settings.json'), JSON.stringify({ hooks: {
+      PreToolUse: [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/scripts/agent-guard/preflight.js"' }, { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/scripts/thread-heartbeat.js" hook claude' }] }],
+      Stop: [{ hooks: [{ type: 'command', command: 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/Doorbell-Guard.py"' }, { type: 'command', command: 'echo no script' }] }],
+    }, permissions: { allow: ['Bash(node x.js)'] } }))
+    assert.deepEqual(hookNames('claude', { cwd: proj }), ['doorbell-guard', 'preflight', 'thread-heartbeat'])
+    fs.writeFileSync(path.join(proj, '.claude', 'settings.json'), JSON.stringify({ hooks: {} }))
+    assert.deepEqual(hookNames('claude', { cwd: proj }), [], 'wiring with no hook clears the list')
+    fs.mkdirSync(path.join(tmp, '.codex'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, '.codex', 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: '/opt/homebrew/bin/node "${BIFROST_WORKSPACE}/scripts/agent-guard/codex-pretooluse.js"' }] }] } }))
+    assert.deepEqual(hookNames('codex', {}), ['codex-pretooluse'])
+    const collector = { eventMap: (v, e) => ({ ...e[v], SessionStart: 'session_start' }), sideReason: () => 'startup', hostIdentity: () => ({ host: 'h1' }), identity: () => ({}) }
+    const start = beatFor('claude', claude('SessionStart', { cwd: proj, source: 'startup' }), collector)
+    assert.deepEqual(start.hooks, [])
+    assert.equal(beatFor('claude', claude('Stop', { cwd: proj })).hooks, undefined, 'only session_start carries the list')
+  } finally {
+    if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved
+    fs.rmSync(path.join(tmp, '.codex'), { recursive: true, force: true })
+  }
+}
+
 async function main() {
   mapping()
+  hookList()
   ordinaryHookCannotUseRunNamespace()
   timeouts()
   throttle()

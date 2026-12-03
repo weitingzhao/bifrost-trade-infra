@@ -243,6 +243,55 @@ function attachSidebar(body) {
   return body
 }
 
+// Where each harness keeps its hook wiring, for the hook list a session_start beat carries.
+function hookFiles(vendor, payload) {
+  const project = String(process.env.CLAUDE_PROJECT_DIR || payload.cwd || '').trim()
+  const inProject = (...p) => (project ? [path.join(project, ...p)] : [])
+  if (vendor === 'claude') {
+    return [home('.claude', 'settings.json'), ...inProject('.claude', 'settings.json'), ...inProject('.claude', 'settings.local.json')]
+  }
+  if (vendor === 'codex') {
+    const codexHome = process.env.CODEX_HOME && !process.env.BIFROST_HOME_OVERRIDE ? process.env.CODEX_HOME : home('.codex')
+    return [path.join(codexHome, 'hooks.json')]
+  }
+  if (vendor === 'cursor') return [home('.cursor', 'hooks.json'), ...inProject('.cursor', 'hooks.json')]
+  return []
+}
+
+const HOOK_SCRIPT_RE = /([A-Za-z0-9._-]+)\.(?:js|mjs|cjs|py|sh|ts)\b/
+
+/**
+ * The names of the hooks this harness runs here: the script each hook command
+ * names, without its folder or extension, from every command under the files'
+ * hooks key. Undefined when no file could be read (the platform then keeps the
+ * host's last list); an empty list when files were read and wire no hook.
+ */
+function hookNames(vendor, payload) {
+  let read = false
+  const names = new Set()
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.forEach(walk)
+    if (!v || typeof v !== 'object') return
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'command' && typeof x === 'string') {
+        const m = HOOK_SCRIPT_RE.exec(x)
+        if (m) names.add(m[1].toLowerCase().replace(/[^a-z0-9._-]/g, '-').slice(0, 64))
+      } else walk(x)
+    }
+  }
+  for (const f of hookFiles(vendor, payload)) {
+    let doc
+    try {
+      doc = JSON.parse(fs.readFileSync(f, 'utf8'))
+    } catch {
+      continue
+    }
+    read = true
+    if (doc && typeof doc === 'object') walk(doc.hooks)
+  }
+  return read ? [...names].sort().slice(0, 32) : undefined
+}
+
 /**
  * Map one hook payload to a heartbeat body, or null when the event is not one
  * we report. `collector` is the collector module in collector mode: its event
@@ -289,6 +338,10 @@ function beatFor(vendor, payload, collector) {
   }
   const useID = String(payload.tool_use_id || payload.tool_call_id || '').trim()
   if (useID) body.tool_use_id = useID.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 128)
+  if (event === 'session_start') {
+    const hooks = hookNames(vendor, payload)
+    if (hooks) body.hooks = hooks
+  }
   if (collector) body.identity = collector.identity(vendor, payload)
   return attachSidebar(body)
 }
@@ -1100,6 +1153,7 @@ if (require.main === module) {
 
 module.exports = {
   beatFor,
+  hookNames,
   toolTimeoutSeconds,
   shouldSkip,
   reduceThrottle,
