@@ -1281,33 +1281,33 @@ function evaluate(payload, readMounts = readMountTable) {
   const locked = d10Status() !== 'UNLOCKED'
   const cmd = String(input.command ?? payload.command ?? '')
 
-  // wall: preflight.nas law: CORE-1 二 guards: 读到 NAS 上未加密、含 Secret 的备份 revoke: never reviewed: 2026-11-30
+  // wall: preflight.nas law: CORE-1 二 guards: 读到 NAS 上未加密、含 Secret 的备份 revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1 二
   const nas = nasGuard(toolName, input, cmd, readMounts)
   if (nas) return { deny: true, kind: 'nas', wall: 'preflight.nas', reason: nas }
 
-  // wall: preflight.owner law: CORE-1 二 guards: Agent 读 Owner 凭证或用别的 kubeconfig 写集群 revoke: never reviewed: 2026-11-30
+  // wall: preflight.owner law: CORE-1 二 guards: Agent 读 Owner 凭证或用别的 kubeconfig 写集群 revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1 二
   const owner = ownerCredentialGuard(toolName, input, cmd)
   if (owner) return { deny: true, kind: 'owner', wall: 'preflight.owner', reason: owner }
 
-  // wall: preflight.approval law: CORE-1、LAW-6 二 guards: Agent 绕开 bifrost-approve 弹窗自己批卡、拿 admin 令牌 revoke: never reviewed: 2026-11-30
+  // wall: preflight.approval law: CORE-1、LAW-6 二 guards: Agent 绕开 bifrost-approve 弹窗自己批卡、拿 admin 令牌 revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1 二
   const approval = approvalGuard(toolName, input, cmd)
   if (approval) return { deny: true, kind: 'approval', wall: 'preflight.approval', reason: approval }
 
   if (cmd) {
-    // wall: preflight.dev-services law: LAW-16 二 guards: 双开抢端口、留孤儿进程、手动 port-forward 造成假健康 revoke: bdev 托管不再存在时 reviewed: 2026-11-30
+    // wall: preflight.dev-services law: LAW-16 二 guards: 双开抢端口、留孤儿进程、手动 port-forward 造成假健康 revoke: bdev 托管不再存在时 reviewed: 2026-11-30 basis: guard_blocks
     const dev = devServiceRules(cmd)
     if (dev) return { deny: true, kind: 'dev-services', wall: 'preflight.dev-services', reason: dev }
-    // wall: preflight.shared-worktree law: LAW-5 九 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30
+    // wall: preflight.shared-worktree law: LAW-5 九 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30 basis: incident:2026-09-22, guard_blocks
     const sw = sharedWorktreeRules(cmd)
     if (sw) return { deny: true, kind: 'shared-worktree', wall: 'preflight.shared-worktree', reason: sw }
-    // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30
+    // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30 basis: guard_blocks
     const pm = pushMainRule(cmd, payload.cwd)
     if (pm) return { deny: true, kind: 'push-main', wall: 'preflight.push-main', reason: pm }
-    // wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30
+    // wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30 basis: guard_blocks
     const gp = githubPushRule(cmd, payload.cwd)
     if (gp) return { deny: true, kind: 'gitea-primary', wall: 'preflight.gitea-primary', reason: gp }
     if (locked) {
-      // wall: preflight.d10 law: CORE-1 一 guards: 实盘下单、daemon 扩容、改 D10 守卫补丁 revoke: never reviewed: 2026-11-30
+      // wall: preflight.d10 law: CORE-1 一 guards: 实盘下单、daemon 扩容、改 D10 守卫补丁 revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1 一
       const d10 = d10Rules(cmd)
       if (d10) return { deny: true, kind: 'D10', wall: 'preflight.d10', reason: d10 }
     }
