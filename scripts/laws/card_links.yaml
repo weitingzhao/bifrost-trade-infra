@@ -10,3 +10,18 @@ links:
   - change_id: I9ccd75b99411602c4f43b1ae64ca428f7b3df919
     card: 884
     why: bifrost-trade-infra release rules template.json for #867 (its message cites the misfires), signed as rp-20261203-2037
+  - change_id: I222ff5f546457d87acfea23236986ba93510f938
+    card: 884
+    why: bifrost-platform releasepolicy lines_ignored and mirrors on a signed path entry (f9c479665), for #867; in force with rp-20261203-2037
+  - change_id: I1b7140bf7d64d15af21f1ffc104828d65d799b3d
+    card: 884
+    why: bifrost-platform releasepolicy exemption narrows only its own entry (711208225), for #867; in force with rp-20261203-2037
+  - change_id: I03b4263b04e12665c9cd5338a1f3cc75066af47d
+    card: 884
+    why: bifrost-platform releasepolicy mirrors listed per file (bd052a0c6), for #867; in force with rp-20261203-2037
+  - change_id: I593cc48e73430a67f940d013465a871a883c623a
+    card: 884
+    why: bifrost-platform releasepolicy apply ignore_unchanged (3691e4281), for #878/#880; turned on by rp-20261203-2037
+  - change_id: I2f350abfc54b13b645270cf84e028386f2318a53
+    card: 884
+    why: bifrost-platform releasepolicy apply require_ci (031f4db0e), for #878/#880; turned on by rp-20261203-2037
