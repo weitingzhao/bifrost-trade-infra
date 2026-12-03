@@ -8,8 +8,16 @@ infra=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git -C "$infra" fetch -q origin main
+# The scripts below run from this checkout's working tree: bring it to origin/main first, or the desk keeps
+# running the version it was cloned at and misreads letters a newer platform sends. A dirty or diverged
+# checkout is left as it is and said so.
+if [ -z "$(git -C "$infra" status --porcelain --untracked-files=no)" ]; then
+  git -C "$infra" merge -q --ff-only origin/main || echo "checkout cannot fast-forward to origin/main; running it as it is" >&2
+else
+  echo "checkout has local changes; running it as it is" >&2
+fi
 git -C "$infra" show origin/main:agent-config/TECH_DEBT.md > "$tmp/TECH_DEBT.md"
-echo "$(date -u +%FT%TZ) tick at $(git -C "$infra" rev-parse --short origin/main)"
+echo "$(date -u +%FT%TZ) tick at $(git -C "$infra" rev-parse --short origin/main) running $(git -C "$infra" rev-parse --short HEAD)"
 # launchd's PATH may put a python3 without PyYAML first; take the first that has it.
 py=
 for p in python3 /usr/bin/python3 /opt/anaconda3/bin/python3; do
