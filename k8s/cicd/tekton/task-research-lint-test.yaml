@@ -65,7 +65,8 @@ spec:
         pytest -m 'not ib and not db' --tb=short -q
         echo "==> lint-test passed"
     - name: code-health
-      image: alpine:3.20
+      # ci-infra tools image: bash and git included, same image as bifrost-code-health.
+      image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
       env:
         - name: TASK_SOURCE_DIR
           value: $(params.sourceDir)
@@ -77,7 +78,6 @@ spec:
         '*) echo "invalid sourceDir" >&2; exit 1 ;; esac
         ws="$(workspaces.source.path)"
         src="${TASK_SOURCE_DIR}"
-        apk add --no-cache bash git >/dev/null 2>&1
         scan="${ws}/bifrost-trade-infra/agent-config/scripts/code-health/scan.sh"
         if [ ! -f "${scan}" ]; then
           echo "ERROR: ${scan} not found — clone bifrost-trade-infra into the workspace first" >&2
