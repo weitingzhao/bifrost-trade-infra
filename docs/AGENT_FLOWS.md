@@ -13,6 +13,7 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 6. **一直开着的会话挂门铃**（Claude）：用后台任务起
    `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440`，
    响了读信、确认、再挂。不要用 `&`。Codex 一轮做完就交，不挂门铃。
+   每个会话只有一个门铃：重挂会自动替换本会话之前那个。要停本会话的门铃，用同一条命令把 `--minutes 1440` 换成 `--stop`。不要按命令名 `pkill`：每个会话的门铃命令行都一样，按名字杀会把所有会话的门铃一起杀掉（事故 2026-12-03）。
 
 ## 一点五、要不要找人（LAW-5.3、LAW-2 一）
 
