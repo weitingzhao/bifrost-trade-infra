@@ -105,3 +105,17 @@ lokiCanary:
 
 test:
   enabled: false
+
+# No rules sidecar and no Kubernetes API identity. The sidecar watched ConfigMaps
+# and Secrets labelled loki_rule cluster-wide (none exist; log alerts are
+# PrometheusRules in k8s/monitoring), and for that the chart bound the loki
+# ServiceAccount to read every Secret in the cluster. Loki and its memcached
+# caches never call the API, so they run as `default` without a token, which is
+# also what the applier's admission policy allows in monitoring (TD-618).
+sidecar:
+  rules:
+    enabled: false
+serviceAccount:
+  create: false
+  name: default
+  automountServiceAccountToken: false
