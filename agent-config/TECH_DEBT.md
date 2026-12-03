@@ -343,6 +343,16 @@
 
 ## 条目
 
+### TD-616
+
+**P2 · verification · 集群里 apply 流水线读的级别表没人跟 main 对齐，两边一分歧所有 apply 都走不通**
+
+- **状态**：开（CI 线，2026-12-03；plugin-flex-query 修故障时撞上）。
+- **证据**：apply 流水线按 cicd 的 ConfigMap `bifrost-actuation-policy` 给对象定级别（`k8s/cicd/tekton/apply-manifest/pipeline.yaml` 挂 `/policy`），平台按自己镜像里的 `config/actuation-policy.yaml` 定级别。这份 ConfigMap 不归 Argo 管，applier 也不许写 cicd 的 ConfigMap（plan-6e59865f-1796310570 被拒：「kind ConfigMap (group -) is not allowed in that namespace」），只能靠执行卡换。12-03 读到它还是 12-02 之前那版：缺 12-02 加的三个 cicd CronJob 路径，create_job 一节也是旧的。platform 3e247247 把 research、插件、cicd 的 apply 降到 B、发上 PROD（08:39 CT）以后，平台判 B 不出卡、传 requireOnMain=false，流水线判 C 拒；flex-query 的 plan-b87d873f-1796308662 两条路都走不通，故障修复只好写 D 级执行卡 #858。到 bb85a239（改回 C）09:07 CT 上 PROD 才解开。11-30 #821 也是同一件事。
+- **已做**：platform b9578376 起，apply 取平台和 plan 两边更严的级别决定 requireOnMain，分歧时从 main 来的 apply 不再必败（测试 `api/internal/workactions/require_main_test.go`）。
+- **修法**：两条选一。① plan 步骤不读 ConfigMap，从这次 plan 用的 infra 提交里读 `k8s/cicd/tekton/apply-manifest/actuation-policy.yaml`（流水线已经克隆了仓库）；② 留 ConfigMap，平台读数里加一项「集群表与 main 不同」，不同就在 Ops 上亮。① 让级别跟着 main 走、没有第三份；但改的是 apply 的判定来源，属于改裁判，按 LAW-9 三交 Owner 定。
+- **防线**：选 ① 时在 `scripts/test_apply_manifest_pipeline.py` 加一条：plan 步骤不挂 `bifrost-actuation-policy` ConfigMap。
+
 ### TD-615
 
 **P3 · approvals · B 级的 apply 不要求提交在 main，monitoring 的准入又放开了特权**
