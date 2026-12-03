@@ -730,6 +730,26 @@ for (const [address, want] of require('./github-repo-cases.json')) {
   ok ? pass++ : fail++
   console.log(`  ${ok ? '✓' : '✗'} ${JSON.stringify(address)} → ${JSON.stringify(got)}${ok ? '' : `   ← 期望 ${JSON.stringify(want)}`}`)
 }
+// 出处：2026-12-03 工坊逐次核三道墙，361 行里 279 行是手工灌进来的回放（没有 session_id），被当成真拦截计数。
+// 同一条会被拦的调用：没有 session_id 不写日志；带了才写（阳性对照）。
+console.log('\n── 拦截日志只记带会话号的调用 ──')
+{
+  const nodeFs = require('node:fs'), nodePath = require('node:path')
+  const home = nodeFs.mkdtempSync(nodePath.join(require('node:os').tmpdir(), 'preflight-log-'))
+  const log = nodePath.join(home, '.bifrost-dev', 'logs', 'agent-guard-blocks.log')
+  const lines = () => (nodeFs.existsSync(log) ? nodeFs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [])
+  const deny = { tool_name: 'Bash', tool_input: { command: 'git add -A' } }
+  for (const [name, payload, want] of [
+    ['没有 session_id：拦，但不写日志', deny, 0],
+    ['带 session_id：拦，并写一行', { ...deny, session_id: 'test-session' }, 1],
+  ]) {
+    const r = spawnSync('node', [GUARD], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, HOME: home } })
+    const denied = !!(r.stdout || '').trim()
+    const ok = denied && lines().length === want
+    ok ? pass++ : fail++
+    console.log(`  ${ok ? '✓' : '✗'} ${name}${ok ? '' : `   ← 拦=${denied} 日志行=${lines().length}`}`)
+  }
+}
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} 通过 / ${fail} 失败（共 ${pass + fail}）`)
 finished = true
 process.exit(fail === 0 ? 0 : 1)

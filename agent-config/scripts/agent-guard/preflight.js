@@ -1455,10 +1455,14 @@ function blockLogLine(kind, payload, now, wall) {
 // logBlock appends that line under ~/.bifrost-dev/logs, outside every
 // repository, so the rules that refuse can be counted without reading
 // transcripts (LAW-5: execute, then evaluate). Any error is swallowed: the
-// log must never change a verdict.
+// log must never change a verdict. Only a call that names its session is
+// logged: the harnesses' hooks always send session_id, while a payload piped
+// in by hand (a replay, a check) has none and is not a real refusal.
 // Origin: 2026-11-20, the decoupling line's gate inventory had to count
-// refusals by scanning session transcripts.
+// refusals by scanning session transcripts; 2026-12-03, 279 of the 361 lines
+// of three walls were hand-piped replays with no session.
 function logBlock(kind, payload, wall) {
+  if (!payload || !payload.session_id) return
   try {
     const dir = path.join(require('node:os').homedir(), '.bifrost-dev', 'logs')
     fs.mkdirSync(dir, { recursive: true })
