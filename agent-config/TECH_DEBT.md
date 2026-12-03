@@ -361,15 +361,6 @@
 - **修法**：按 `To` 离现在多远判保存期；成功率给 MinSamples；owner_* 按 `decided_by == owner` 过滤；前置时间取提交第一次到 PROD。改口径的升 definition_version。
 - **防线**：每条一个用例（窗口超出保存期 → unmeasured；1 个样本 → too_few；非本人批的卡不计）。
 
-### TD-608
-
-**P2 · metrics · 同一个已结束窗口，读两次可能得到不同的数；每日简报的数和读口不一样**
-
-- **状态**：在做（指标线，2026-12-02）。
-- **证据**：5 秒内没读到会话尾注的提交，记成 seat `unknown` 或 Work `unrecorded`，读数状态仍是 ok，只在备注里说（platform `evalreadings/wallblocks.go:330-365`、`lines.go:126-145`、`progress.go:214-263`）；`lane_last_commit_age_days` 会因此把还在干活的线算成「已停」。读不到的提交不进缓存，每次请求都重读（`wallblocks.go:144-148`）。每日简报调读口时没传 `DomainOf`、`MapStatus`（`server/bus_wire.go:282`），简报里 line_* 全是 unknown、law_landing_* 永远没量，读口同一版本却有数。
-- **修法**：有未读提交时，依赖尾注的读数状态标成部分（或 too_few），不标 ok；简报改用和读口同一份 Lookups。结果缓存（platform 3ec90277）已让未读的窗口只缓存一分钟，下一次读会补上。
-- **防线**：用例：未读 > 0 时 lane_* 不报「已停」；简报与读口同窗同值。
-
 ### TD-607
 
 **P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
