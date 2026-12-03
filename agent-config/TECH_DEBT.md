@@ -343,6 +343,15 @@
 
 ## 条目
 
+### TD-617
+
+**P2 · approvals（ledger）· 每次 platform 发版后第一个打开账本的人要等 30–50 秒**
+
+- **状态**：开（审批线，2026-12-03）。
+- **证据**：账本读血缘窗口（`api/internal/lineage` 的 `Handler.Commits`，singleflight，`buildTimeout` 90 秒），冷启动时整窗约 60 秒才建好。a316fdc6 起 Pod 一启动就后台预热（`server/agentrt_wire.go`），PROD 首开从 47–82 秒降到 32–53 秒，之后约 0.5 秒。platform-api 在 STG、PROD 都是单副本 Recreate（`k8s/overlays/platform-{stg,prod}/platform-api-recreate.patch.yaml`），新旧 Pod 不重叠，所以「热好再就绪」只会把慢变成整段不可用，不可行。head-release 每次至少隔 20 分钟就可能发一次，首开等待跟着发版次数走。
+- **修法**：血缘窗口建好后把结果写进 `/app/data`（已挂的 platform-data 卷），带构建时间；新 Pod 启动先读这份快照立刻回答（响应里标出快照时间），后台照常重建，建好再替换。快照坏了或读不到就照现在的路走。
+- **防线**：lineage 加一条测试：有快照时冷启动的第一次 Commits 不等构建；快照损坏时回落到构建。
+
 ### TD-616
 
 **P2 · verification · 集群里 apply 流水线读的级别表没人跟 main 对齐，两边一分歧所有 apply 都走不通**
