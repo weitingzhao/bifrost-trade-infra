@@ -71,10 +71,9 @@ class Desk(unittest.TestCase):
                 'spec': {**ORDER, 'needs': ['multi_repo']}}
         calls = []
         def fake(c, s):
-            call = c[0]
-            calls.append(call)
-            value = {'tasks': [task]} if call['tool'] == 'list_tasks' else {'messages': []}
-            return [{'tool': call['tool'], 'text': json.dumps(value)}]
+            calls.extend(c)
+            return [{'tool': call['tool'], 'text': json.dumps(
+                {'tasks': [task]} if call['tool'] == 'list_tasks' else {'messages': []})} for call in c]
         with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
              patch.object(wd, 'desk_session', return_value='desk'), \
              patch.object(wd.cq, 'running', return_value=0), patch.object(wd.subprocess, 'Popen') as launch:
@@ -101,15 +100,15 @@ class Desk(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             def fake(c, s):
                 calls.append(c)
-                if c[0]['tool'] == 'list_tasks':
-                    return [{'tool': 'list_tasks', 'text': '{"tasks": []}'}]
-                return [{'tool': 'wait_for_messages', 'text': json.dumps({'messages': [
-                    letter(ORDER), letter({**ORDER, 'grade': 'segment'}, mid='m_2'), {'message_id': 'm_3', 'from': 'x', 'text': 'hi'}]})}]
-            wd.mcp = fake
-            wd.cq.seat_sessions = lambda p: {'11-station': 'local_f6f0'}
-            wd.cq.running = lambda: 0
-            self.assertEqual(wd.main(['--work', t]), 0)
-            self.assertEqual(len(calls), 2, 'without --go only the two reads happen')
+                return [{'tool': call['tool'], 'text': json.dumps({'tasks': []} if call['tool'] == 'list_tasks' else {'messages': [
+                    letter(ORDER), letter({**ORDER, 'grade': 'segment'}, mid='m_2'), {'message_id': 'm_3', 'from': 'x', 'text': 'hi'}]})} for call in c]
+            with patch.object(wd, 'mcp', side_effect=fake), \
+                 patch.object(wd.cq, 'seat_sessions', return_value={'11-station': 'local_f6f0'}), \
+                 patch.object(wd.cq, 'running', return_value=0):
+                self.assertEqual(wd.main(['--work', t]), 0)
+            # 2026-12-03: each read used to spawn another node/MCP server through mcp-call.mjs.
+            self.assertEqual(len(calls), 1, 'both reads share one MCP process')
+            self.assertEqual([call['tool'] for call in calls[0]], ['list_tasks', 'wait_for_messages'])
             self.assertFalse(list(pathlib.Path(t).glob('codex-w-*')))
             self.assertTrue((pathlib.Path(t) / 'work-desk' / 'session').read_text().startswith('local_'))
 
@@ -138,11 +137,10 @@ class Desk(unittest.TestCase):
                  {**task, 'task_id': 'm_cancelled', 'state': 'cancelled'},
                  {**task, 'task_id': 'm_outgoing', 'to': 'thread:other'}]
         def fake(c, s):
-            call = c[0]
-            calls.append(call)
-            name = call['tool']
-            body = {'tasks': tasks} if name == 'list_tasks' else {'messages': messages} if name == 'wait_for_messages' else {'ok': True}
-            return [{'tool': name, 'text': json.dumps(body)}]
+            calls.extend(c)
+            return [{'tool': call['tool'], 'text': json.dumps(
+                {'tasks': tasks} if call['tool'] == 'list_tasks' else {'messages': messages}
+                if call['tool'] == 'wait_for_messages' else {'ok': True})} for call in c]
         with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
              patch.object(wd, 'desk_session', return_value='desk'), \
              patch.object(wd.cq, 'running', return_value=0), \
@@ -182,6 +180,22 @@ class Desk(unittest.TestCase):
                    'deliver': {k: 'x' for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')}}
             with self.assertRaises(RuntimeError):
                 wd.relay_delivery(msg, [task], t, 'desk', True)
+
+    # 2026-12-03 batching: partial or failed reads must never acknowledge mail or start an executor.
+    def test_read_batch_failure_has_no_side_effects(self):
+        good = {'tool': 'list_tasks', 'text': '{"tasks": []}'}
+        for replies in ([good], [good, {'tool': 'wait_for_messages', 'error': 'offline'}],
+                        [good, {'tool': 'wait_for_messages', 'text': '{"error": "unavailable"}'}],
+                        [good, {'tool': 'wrong', 'text': '{}'}]):
+            with self.subTest(replies=replies), tempfile.TemporaryDirectory() as t, \
+                 patch.object(wd, 'mcp', return_value=replies) as client, \
+                 patch.object(wd, 'desk_session', return_value='desk'), \
+                 patch.object(wd.subprocess, 'Popen') as launch:
+                with self.assertRaises(RuntimeError):
+                    wd.main(['--go', '--work', t])
+                self.assertEqual(client.call_count, 1)
+                launch.assert_not_called()
+                self.assertFalse(list(pathlib.Path(t).iterdir()))
 
 
 if __name__ == '__main__':

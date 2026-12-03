@@ -160,15 +160,27 @@ def brief(order, seat, reply_to, slug, task_id='', questions_to=None, model=None
                         questions_to=questions_to or reply_to)
 
 
+def results(calls, session):
+    """Share one MCP connection for independent reads; validate every response before using any."""
+    replies = mcp(calls, session)
+    if len(replies) != len(calls):
+        raise RuntimeError('mcp-call returned an incomplete response batch')
+    values = []
+    for call, reply in zip(calls, replies):
+        if 'error' in reply:
+            raise RuntimeError(reply['error'])
+        if reply.get('tool') != call['tool']:
+            raise RuntimeError('mcp-call response tool does not match request')
+        value = json.loads(reply['text'])
+        if 'error' in value:
+            raise RuntimeError(str(value))
+        values.append(value)
+    return values
+
+
 def result(call, session):
-    """Decode one MCP response; errors stop this tick before any dependent ack."""
-    r = mcp([call], session)[0]
-    if 'error' in r:
-        raise RuntimeError(r['error'])
-    value = json.loads(r['text'])
-    if 'error' in value:
-        raise RuntimeError(str(value))
-    return value
+    """Mutations stay sequential: a failed send stops before its dependent ack."""
+    return results([call], session)[0]
 
 
 def run_dir(work, mid):
@@ -220,8 +232,11 @@ def main(argv=None):
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)
     session = desk_session(a.work)
-    tasks = result({'tool': 'list_tasks', 'args': {'state': 'all'}}, session)['tasks']
-    msgs = result({'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}}, session)['messages']
+    task_list, inbox = results([
+        {'tool': 'list_tasks', 'args': {'state': 'all'}},
+        {'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}},
+    ], session)
+    tasks, msgs = task_list['tasks'], inbox['messages']
     queued = sorted((t for t in tasks if t['to'] == f'thread:{session}' and t['state'] == 'queued'),
                     key=lambda t: t.get('position') or 0)
     orders = [{**t, 'message_id': t['task_id']} for t in queued]
