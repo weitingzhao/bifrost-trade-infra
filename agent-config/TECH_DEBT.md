@@ -352,15 +352,6 @@
 - **修法**：两条混环境的规则按 namespace 分开；窗口改到保存期内；演练对象等下一次监控栈 helm 升级的执行卡顺手删（单独为它出 D 级卡不值），删了对象再删仓库里的文件。
 - **防线**：每条改动带 promtool 用例（`rule-tests/`）。
 
-### TD-609
-
-**P2 · metrics · 评估读口有几处会报出错的数，而不是「没量」**
-
-- **状态**：在做（指标线，2026-12-02）。
-- **证据**（platform `api/internal/evalreadings/`）：保存期检查只看 `w.Days > 10`（`evalreadings.go:244`、`alerts.go:28`、`bus.go:41`），不看窗口多旧，超出 10 天保存期的窗口把 `alert_activations` 报成 0（`alerts.go:46-48`）；成功率不设最少样本数（`ledger.go:233`、`:247`，`lines.go:144`，`actions.go:107`），1 次运行就报 0 或 1、状态 ok；`owner_actions` 和 `owner_wait_p50_seconds` 把过期、规则自动批的卡也算进去（`ledger.go:262-267`），`line_owner_wait` 只算本人批的（`lines.go:223`），两边对不上；`main_to_prod_p50_seconds` 取窗口里的第一次部署，旧提交重发会算成很长的前置时间（`ledger.go:423`）。
-- **修法**：按 `To` 离现在多远判保存期；成功率给 MinSamples；owner_* 按 `decided_by == owner` 过滤；前置时间取提交第一次到 PROD。改口径的升 definition_version。
-- **防线**：每条一个用例（窗口超出保存期 → unmeasured；1 个样本 → too_few；非本人批的卡不计）。
-
 ### TD-607
 
 **P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
