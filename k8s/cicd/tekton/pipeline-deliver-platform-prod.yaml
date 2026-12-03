@@ -715,7 +715,7 @@ spec:
         workspaces:
           - name: source
         steps:
-          # wall: tekton.platform-prod.agentrt-schema law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: rolling out a platform api whose agentrt migrations PROD has not applied revoke: when the api applies its own migrations at start
+          # wall: tekton.platform-prod.agentrt-schema law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: rolling out a platform api whose agentrt migrations PROD has not applied revoke: when the api applies its own migrations at start blocks_as: deliver_failed:bifrost-deliver-platform-prod/agentrt-schema basis: wall_blocks
           - name: check
             image: alpine/k8s:1.31.4
             env:

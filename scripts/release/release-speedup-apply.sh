@@ -33,7 +33,7 @@ WINDOW="${SPEEDUP_WINDOW:-${here}/release.sh}"
 RT=--request-timeout=20s
 
 say() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
-# wall: script.owner_apply.from_main law: LAW-7 二 guards: the Owner's cluster apply of files that are not one commit on main, or an apply while a check (release window, server dry-run, PROD schema) fails (every refusal exits here) revoke: when these pipelines are applied by apply_manifest from main reviewed: 2026-12-02
+# wall: script.owner_apply.from_main law: LAW-7 二 guards: the Owner's cluster apply of files that are not one commit on main, or an apply while a check (release window, server dry-run, PROD schema) fails (every refusal exits here) revoke: when these pipelines are applied by apply_manifest from main reviewed: 2026-12-02 basis: six-class:CORE-1 五
 die() { say "STOP: $*"; exit 1; }
 
 step="${1:-}"
