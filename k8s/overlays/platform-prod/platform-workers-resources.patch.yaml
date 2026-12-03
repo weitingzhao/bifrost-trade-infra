@@ -10,6 +10,11 @@
 # asked why 2 when every node has 16 cores: no number here was ever measured. So no CPU
 # limit (a limit only throttles, while the node is ~12% busy); a 1-core request keeps a fair
 # share when the node is busy. The memory limit stays, so a leak cannot take the node down.
+# Memory (事故 2026-12-03): the workers' working set peaked at 1.07-1.42 GB per release in the
+# last 6 h against 1536Mi, and 971 MB of Go heap 90 s after a start, with no GOMEMLIMIT, so
+# the GC let the heap run toward the hard limit. 2Gi with GOMEMLIMIT 1700MiB (~83%) makes the
+# GC tighten before the kernel kills, as platform-api has had since fe37d4ff. The holders are
+# read from the "heap top" log line (platform httpmetrics.LogHeapTop) before either is changed.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,10 +24,13 @@ spec:
     spec:
       containers:
         - name: platform-api
+          env:
+            - name: GOMEMLIMIT
+              value: 1700MiB
           resources:
             requests:
               cpu: "1"
               memory: 256Mi
             limits:
               cpu: null
-              memory: 1536Mi
+              memory: 2Gi
