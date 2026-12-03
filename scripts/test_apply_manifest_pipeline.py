@@ -127,6 +127,12 @@ class ApplyPipelineGuards(unittest.TestCase):
                 member.size = len(payload)
                 t.addfile(member, io.BytesIO(payload))
         policy = (APPLY / "actuation-policy.yaml").read_text()
+        # The fixture namespace is pinned to C so these cases keep exercising the
+        # C/D guards whatever tier the shipped policy gives it (2026-12-03: the
+        # plugins went to B under LAW-17 四 and the c-* cases silently passed as B).
+        if ns == "plugin-market-data":
+            assert "    plugin-market-data: B\n" in policy or "    plugin-market-data: C\n" in policy
+            policy = policy.replace("    plugin-market-data: B\n", "    plugin-market-data: C\n", 1)
         if tier_d:
             policy = policy.replace("plugin-market-data: C", "plugin-market-data: D")
         (r / "policy.yaml").write_text(policy)
