@@ -49,14 +49,22 @@ prompt="你的信箱有新信。读信（wait_for_messages timeout 0），处理
 unset CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_SESSION_ID CURSOR_CONVERSATION_ID CURSOR_SESSION_ID
 export CODEX_THREAD_ID=$tid
 log=$dir/wake.log
+# After a turn, letters it left unread (platform away, model failed) ring the next doorbell
+# (--ring-waiting) a minute later, up to 3 turns in a row; then the doorbell waits for new mail only,
+# so a letter the seat chose not to acknowledge cannot keep waking it.
+again=0
 while true; do
-  (cd "$ws" && npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440) >> "$log" 2>&1 < /dev/null
+  ring_waiting=()
+  if [ $again -ge 1 ] && [ $again -le 3 ]; then ring_waiting=(--ring-waiting); sleep 60; fi
+  (cd "$ws" && npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440 "${ring_waiting[@]}") >> "$log" 2>&1 < /dev/null
   rang=$?
+  [ $again -gt 3 ] && again=0
   if [ $rang -eq 0 ] && mkdir "$dir/.wake.lock" 2>/dev/null; then
     echo "contract-wake: resume $tid at $(date -u +%FT%TZ)" >> "$log"
     (cd "$dir" && "$C" --profile bifrost-seat exec resume "${opts[@]}" "$tid" "$prompt") >> "$log" 2>&1 < /dev/null
     echo "contract-wake: run ended $? at $(date -u +%FT%TZ)" >> "$log"
     rmdir "$dir/.wake.lock"
+    again=$((again + 1))
   elif [ $rang -ne 0 ]; then
     sleep 60
   fi
