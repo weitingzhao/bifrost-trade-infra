@@ -127,7 +127,11 @@ class PolicyFileTests(unittest.TestCase):
         # apply section cannot list whole (cards #835 #841). Each entry names
         # one object a manifest of this repository renders, of a kind the
         # applier may write, never one exclude_objects names, and the rendered
-        # policy carries the list unchanged.
+        # policy carries the list unchanged. Card #878 (2026-12-03): the
+        # plugins' Deployments render in their own repositories, which this
+        # CI does not clone; for a plugin namespace the plugin's repository
+        # must be one the applier renders and the namespace one it writes,
+        # and the object is not looked for here.
         apply = load(TEMPLATE)["apply"]
         entries = apply["include_objects"]
         self.assertTrue(entries)
@@ -140,6 +144,12 @@ class PolicyFileTests(unittest.TestCase):
             self.assertIn(f'      kind: {e["kind"]}\n', actuation, e)
             self.assertNotIn(e["namespace"], apply["namespaces"], f"{e}: its namespace is listed whole already")
             self.assertNotIn(f'{e["kind"]}/{e["name"]}', apply["exclude_objects"], e)
+            other = {"plugin-market-data": "bifrost-platform-plugin-market-data",
+                     "plugin-flex-query": "bifrost-platform-plugin-flex-query"}.get(e["namespace"])
+            if other:
+                self.assertIn(f"    - name: {other}\n", actuation, f"{e}: the applier does not render {other}")
+                self.assertIn(f'    {e["namespace"]}: ', actuation, f"{e}: the applier writes nothing in its namespace")
+                continue
             self.assertRegex(
                 manifests,
                 rf'kind: {e["kind"]}\nmetadata:\n  name: {e["name"]}\n  namespace: {e["namespace"]}\n',
