@@ -358,7 +358,7 @@
 **P2 · station（MCP）· tools.json 抄了工具说明，改说明的提交不重生就让 platform main 红**
 
 - **状态**：开（工坊，2026-12-02）。
-- **证据**：`bifrost-platform/api/internal/mcp/tools.json` 由 `mcp/platform` 的 `npm run gen:tools` 生成，带每个工具的完整 description；`mcp/platform/src/toolsJson.test.ts` 要求它与代码逐字一致。合入 CI 不跑 MCP 的 npm 测试，所以改说明而不重生的提交照样进 main，之后每个跑全套 MCP 测试的人都看到红。12-02 一天三次：`get_ledger` 新工具、`ask_owner`/`request_action` 说明加了一句、再一次 `ask_owner`；每次都由下一个碰 MCP 的提交顺手重生，和别人的重生互相冲突（`ready/station-mcp-instructions` 被拒一次）。
+- **证据**：`bifrost-platform/api/internal/mcp/tools.json` 由 `mcp/platform` 的 `npm run gen:tools` 生成，带每个工具的完整 description；`mcp/platform/src/toolsJson.test.ts` 要求它与代码逐字一致。合入 CI 不跑 MCP 的 npm 测试，所以改说明而不重生的提交照样进 main，之后每个跑全套 MCP 测试的人都看到红。12-02 一天三次：`get_ledger` 新工具、`ask_owner`/`request_action` 说明加了一句、再一次 `ask_owner`；每次都由下一个碰 MCP 的提交顺手重生，和别人的重生互相冲突（`ready/station-mcp-instructions` 被拒一次）。12-03 夜又被拒三次，都是 tools.json 冲突、Gitea 变基失败：工具级别表 46d96ee7、c289a83b（第三次推 c7a9b2a7），request_work 改任务信 5a6bfa3e（重推 e46044a9）；每次要人重变基、重生、重测、换 ready 名重推，一次约 5 分钟，排队又等一轮。
 - **修法**（二选一，工坊倾向一）：一、tools.json 不再抄 description 和 consequence_note，只放名字、路由、级别、参数；Go 侧要说明的读口（overview、Console 的工具目录）改在请求时向 MCP 进程要，或在 CI 构建时生成进镜像而不入库。二、tools.json 保留全文，但合入时由流水线生成并提交，人不手改。
 - **防线**：选一时 toolsJson 测试只比结构字段，说明怎么改都不红；选二时生成步骤在 CI，入库副本由机器写。两者都要把「合入不跑 MCP npm 测试」记进 RATCHETS 的说明，或把 toolsJson 测试并入合入 CI（这是改裁判规则，交 Owner）。
 
