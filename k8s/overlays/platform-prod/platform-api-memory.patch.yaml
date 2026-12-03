@@ -11,6 +11,11 @@
 # and wave M-400 stopped. The 1-core limit was never measured. Same fix as
 # platform-workers-resources.patch.yaml (11-06): no CPU limit, a 1-core request for a fair
 # share; the memory limit stays.
+# Memory (事故 2026-12-03): after the readiness probe was tightened (f9d130ee) the new pod took
+# traffic ~10 s after start, while its 90-day lineage scan was still running; ~280 requests in
+# those 10 s (approvals x60 at 828 KB from ui-engine, records 187 KB x14) and the pod was
+# OOM-killed 5 times at 1536Mi. Steady peaks were already 1051-1398Mi (3 h, 11 pods). Limit 3Gi
+# with GOMEMLIMIT 2560MiB so the GC works harder before the kernel kills.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,10 +25,13 @@ spec:
     spec:
       containers:
         - name: platform-api
+          env:
+            - name: GOMEMLIMIT
+              value: 2560MiB
           resources:
             requests:
               cpu: "1"
               memory: 256Mi
             limits:
               cpu: null
-              memory: 1536Mi
+              memory: 3Gi
