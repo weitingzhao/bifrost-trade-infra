@@ -33,6 +33,15 @@ kubectl apply --server-side --force-conflicts -f "${TEKTON_URL}" || {
 echo "==> Waiting for tekton-pipelines-controller"
 kubectl rollout status deployment/tekton-pipelines-controller -n tekton-pipelines --timeout=300s
 
+# Webhook sizing (compute owns Tekton resources). Upstream ships request 100m /
+# limit 500m with an HPA averaging on request. The apiserver holds one HTTP/2
+# connection, so admission load lands on a single pod (~420m measured peak):
+# the HPA climbed to 5/5 with four idle replicas and the busy one throttled.
+# 250m request keeps the HPA at about 2 replicas; 1 CPU limit removes the throttle.
+echo "==> Sizing tekton-pipelines-webhook"
+kubectl -n tekton-pipelines set resources deployment/tekton-pipelines-webhook \
+  -c webhook --requests=cpu=250m,memory=100Mi --limits=cpu=1,memory=500Mi
+
 echo "==> Waiting for tekton-pipelines-webhook"
 kubectl rollout status deployment/tekton-pipelines-webhook -n tekton-pipelines --timeout=300s
 
