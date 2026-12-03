@@ -30,10 +30,12 @@ def test_record_clips_ref_to_the_route_limit_in_bytes():
 
 # 2026-12-02 metrics line: a reading split by line needs each place to name the commit that added it
 # and that commit's session; the route refuses unknown fields today, so attribution starts off.
-def test_attribution_is_off_until_the_route_takes_it():
-    assert law_scan_records.ATTRIBUTE is False
+def test_attribution_is_on_since_the_route_takes_it(monkeypatch):
+    # 2026-12-02: platform 4a05732a takes commit and session on a place; attribution is on.
+    assert law_scan_records.ATTRIBUTE is True
+    monkeypatch.setattr(law_scan_records, "session_of", lambda repo, sha: "")
     item = {"file": "x.go", "clause": "LAW-9.5"}
-    assert law_scan_records.attribute(".", item, "a" * 40) == item
+    assert law_scan_records.attribute(".", item, "") == item
 
 
 def test_attribution_names_commit_and_session(monkeypatch):

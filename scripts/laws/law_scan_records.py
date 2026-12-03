@@ -41,9 +41,9 @@ MAX_BYTES = {"file": 300, "kind": 60, "ref": 120}
 
 
 # Each place names the commit that added it and that commit's session (Claude-Session, else
-# Claude-Transcript), so the metrics line can split a reading by line. Off until the law-scan route
-# accepts commit and session on a place: today it refuses unknown fields with 400.
-ATTRIBUTE = False
+# Claude-Transcript), so the metrics line can split a reading by line (the law-scan route takes
+# commit and session on a place since platform 4a05732a).
+ATTRIBUTE = True
 _SESSIONS = {}
 
 
@@ -152,6 +152,18 @@ def build(names, laws, days, end, now):
         for name, repo in repos.items():
             items = [attribute(repo, it, blamed(repo, it["file"], it["line"]) if ATTRIBUTE else "") for it in by.get(name, [])]
             out.append(record("clause_refs", rs.RULE_SHA, name, head(repo), now, items))
+    # words: lines on main carrying the Owner's words or an Owner date (residual_scan's words, LAW-1 四),
+    # each with the commit and session that wrote it, so the reading can say which line still writes them.
+    deferred = rs.read_deferred()
+    words = {}
+    for w in rs.owner_words():
+        if w["kind"] == "history" or rs.is_deferred(w, deferred):
+            continue
+        words.setdefault(w["repo"], []).append(w)
+    for name, repo in repos.items():
+        items = [attribute(repo, {"file": w["path"], "line": w["line"], "clause": "LAW-1.4", "kind": w["kind"], "ref": w["text"]},
+                           blamed(repo, w["path"], w["line"])) for w in words.get(name, [])]
+        out.append(record("words", rs.RULE_SHA, name, head(repo), now, items))
     return out
 
 
