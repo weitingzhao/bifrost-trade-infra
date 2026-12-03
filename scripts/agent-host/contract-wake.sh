@@ -51,8 +51,8 @@ export CODEX_THREAD_ID=$tid
 log=$dir/wake.log
 # After a turn, letters it left unread (platform away, model failed) ring the next doorbell
 # (--ring-waiting) a minute later, up to 3 turns in a row; then the doorbell waits for new mail only,
-# so a letter the seat chose not to acknowledge cannot keep waking it.
-again=0
+# so a letter the seat chose not to acknowledge cannot keep waking it. A fresh start counts as after a turn.
+again=1  # a fresh start also reads what is already waiting
 while true; do
   ring_waiting=()
   if [ $again -ge 1 ] && [ $again -le 3 ]; then ring_waiting=(--ring-waiting); sleep 60; fi
