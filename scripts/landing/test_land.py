@@ -228,7 +228,7 @@ def test_land_is_inline_takes_the_pushed_commit_and_talks_to_gitea_only():
     assert "GITEA = 'http://gitea.cicd.svc.cluster.local:3000'" in script()
     assert "$(params" not in script() and "$(tasks" not in script()
     assert {r["name"]: r["value"] for r in pipeline()["results"]} == {
-        **{name: "$(tasks.land.results.%s)" % name for name in ("outcome", "commit", "change-ids", "rerun")},
+        **{name: "$(tasks.land.results.%s)" % name for name in ("outcome", "commit", "change-ids", "rerun", "train")},
         # 2026-11-21: a refused run's refusal reaches the run's results through the finally task.
         "refusal": "$(finally.refusal.results.refusal)",
         # 2026-11-24: and the pushed commit's Change-Id, so the delivery lanes can place it.
@@ -241,8 +241,10 @@ def test_land_is_inline_takes_the_pushed_commit_and_talks_to_gitea_only():
     # tripwire: 2026-11-17, see test_a_change_to_the_head_release_loop_lands_and_is_reported.
     # rerun: 2026-11-24, see test_a_rebase_onto_main_that_touched_other_directories_lands_on_the_pushed_commits_ci.
     # trailers: 2026-11-25, see test_a_commit_without_a_change_id_gets_one_and_lands_on_the_pushed_commits_ci.
+    # train: 2026-12-02, see test_a_skippable_follower_is_cherry_picked_and_lands_in_the_heads_push.
     assert [r["name"] for r in land_task()["taskSpec"]["results"]] == ["outcome", "commit", "change-ids", "refusal",
-                                                                       "refusal-id", "tripwire", "rerun", "trailers"]
+                                                                       "refusal-id", "tripwire", "rerun", "trailers",
+                                                                       "train"]
     assert "('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),\n" in script()
 
 
@@ -486,7 +488,7 @@ IDS = "I" + "1" * 40
 
 
 def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, push=None, turn=None, tidy=None,
-             failed=lambda commit, ci: "", rewrite=None):
+             failed=lambda commit, ci: "", rewrite=None, carry=None, carried=None):
     """(outcome, refusal); the whole answer is left in gitea.landed."""
     waits = []
 
@@ -501,7 +503,9 @@ def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, 
     scope["call"] = gitea.call
     gitea.landed, problem = scope["land"]("tok", table(), policy(), repo, ref, commit, wait=wait or waited,
                                           failed=failed, gitea=gitea.HOST, tries=3, pause=0, budget=budget, push=push, turn=turn or (lambda: True),
-                                          tidy=tidy or (lambda api: None), rewrite=rewrite)
+                                          tidy=tidy or (lambda api: None), rewrite=rewrite, carry=carry,
+                                          carried=(lambda c: scope["train_landed"]("tok", "land-me", repo, c, runs=carried,
+                                                                                   gitea=gitea.HOST)) if carried else None)
     gitea.waits = waits
     return gitea.landed.get("outcome", ""), problem
 
@@ -1490,3 +1494,216 @@ def test_the_queue_prints_its_place_when_it_changes(capsys):
     assert out.count("queue: 3 of 3 landings") == 1 and "ahead: land-a, land-b" in out
     assert first("land-c", PLATFORM, runs=lambda _: queue[2:])
     assert "first of 1 landings" in capsys.readouterr().out
+
+
+# --- the train of skippables (LANE-CI-TRAIN) ----------------------------------------------
+# landing train 2026-12-02: 87% of a platform landing's wall time was the queue; one run's own
+# turn is about 3 minutes. The run whose turn it is carries the queued landings that need no
+# new CI (what rerun=skipped would decide for them) in its own push.
+
+
+class GitGitea:
+    """Gitea's API answered from a real bare repository: a branch, a commit by id (message,
+    parents, files) and `commits?sha=X[&not=main]`."""
+
+    HOST = "http://gitea.test"
+    API = HOST + "/api/v1/repos/bifrost/" + PLATFORM
+
+    def __init__(self, server):
+        self.server, self.calls = server, []
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.server), *args], capture_output=True, text=True)
+
+    def commit(self, sha):
+        shown = self.git("show", "-s", "--format=%P%n%B", sha)
+        if shown.returncode:
+            return None
+        parents, _, message = shown.stdout.partition("\n")
+        files = self.git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).stdout.split()
+        return {"sha": sha, "commit": {"message": message}, "parents": [{"sha": p} for p in parents.split()],
+                "files": [{"filename": f} for f in files]}
+
+    def call(self, token, method, url, body=None):
+        import urllib.parse
+        assert url.startswith(self.API), url
+        path = url[len(self.API):]
+        self.calls.append((method, path))
+        if path.startswith("/branches/"):
+            got = self.git("rev-parse", "refs/heads/" + urllib.parse.unquote(path[len("/branches/"):]))
+            return (404, {"message": "no"}) if got.returncode else (200, {"commit": {"id": got.stdout.strip()}})
+        if path.startswith("/git/commits/"):
+            row = self.commit(path.rsplit("/", 1)[1])
+            return (200, row) if row else (404, {"message": "no"})
+        assert path.startswith("/commits?"), path
+        query = urllib.parse.parse_qs(path.split("?", 1)[1])
+        args = [query["sha"][0]] + (["--not", "refs/heads/" + query["not"][0]] if "not" in query else [])
+        return 200, [self.commit(sha) for sha in self.git("rev-list", "--max-count=" + query["limit"][0], *args).stdout.split()]
+
+
+def change(tmp_path, server, name, parent, files, ref):
+    """A commit `name` with Change-Id I<name> on `parent` (or a root) writing `files`, pushed to `ref`."""
+    work = tmp_path / ("w-" + name)
+    subprocess.run(["git", "init", "-q", "-b", "side", str(work)], check=True)
+    git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    if parent:
+        subprocess.run(git + ["fetch", "-q", str(server), parent], check=True)
+        subprocess.run(git + ["reset", "-q", "--hard", parent], check=True)
+    for path, text in files.items():
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
+        (work / path).write_text(text)
+    subprocess.run(git + ["add", "--", *files], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "%s\n\nChange-Id: I%s" % (name, name)], check=True)
+    sha = subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(git + ["push", "-q", str(server), sha + ":" + ref], check=True)
+    return sha
+
+
+def queue(*followers, green=()):
+    """runs(): land-head first, then `followers` (name, commit) on ready/<name>; green incremental
+    ci-platform runs for `green` (commit, base)."""
+    def runs(pipeline):
+        if pipeline == "bifrost-land":
+            rows = [("land-head", "f" * 40)] + list(followers)
+            return [{"metadata": {"name": name if name == "land-head" else "land-" + name, "creationTimestamp": "%02d" % i,
+                                  "labels": {"bifrost.io/repo": PLATFORM}},
+                     "spec": {"params": [{"name": "branch", "value": "refs/heads/ready/" + name},
+                                         {"name": "revision", "value": sha}]}, "status": {}}
+                    for i, (name, sha) in enumerate(rows)]
+        return [ci_run(revision=sha, scope="incremental", base_commit=base) for sha, base in green]
+    return runs
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """main at `root` (a/, b/, c/); the head's tested commit on it changes a/x.txt."""
+    server = bare(tmp_path, "server.git")
+    root = change(tmp_path, server, "root", None, {"a/x.txt": "a\n", "b/y.txt": "b\n", "c/z.txt": "c\n"}, "refs/heads/main")
+    head = change(tmp_path, server, "head", root, {"a/x.txt": "a2\n"}, "refs/heads/ready/head")
+    return tmp_path, server, root, head
+
+
+def run_train(repo, runs, most=4, **instead):
+    tmp_path, server, root, head = repo
+    gitea, scope = GitGitea(server), module()
+    scope.update(call=gitea.call, **instead)
+    got = scope["train"]("u", "t", gitea.API, str(server), "land-head", PLATFORM, table()[PLATFORM]["ci"], policy(),
+                         head, root, {"a/x.txt"}, ["Ihead"], most, runs=runs, host="http://unused.invalid")
+    return got, gitea
+
+
+def shown(server, what):
+    return subprocess.run(["git", "-C", str(server), "show", "-s", "--format=%B", what],
+                          capture_output=True, text=True).stdout
+
+
+# landing train 2026-12-02: 1 is the way back, and must be today's behaviour exactly.
+def test_land_train_max_1_reads_no_follower_and_the_head_pushes_alone(repo):
+    def boom(_):
+        raise AssertionError("no queue read")
+    (answer, taken), gitea = run_train(repo, boom, most=1)
+    assert (answer, taken, gitea.calls) == ("", [], [])
+    (env,) = [e for e in land_task()["taskSpec"]["steps"][0]["env"] if e["name"] == "LAND_TRAIN_MAX"]
+    assert env["value"] == "4"
+    gitea, pushes = Gitea(), []
+
+    def push(r, commit, depth):
+        pushes.append(commit)
+        gitea.main = commit
+        return "landed"
+
+    assert run_land(gitea, push=push, carry=lambda *a: ("", [])) == ("landed", "")
+    assert pushes == [SHA] and gitea.landed == {"outcome": "landed", "commit": SHA, "change-ids": IDS, "rerun": "none"}
+
+
+# landing train 2026-12-02: 87% of a platform landing's wall time was the queue.
+def test_a_skippable_follower_is_cherry_picked_and_lands_in_the_heads_push(repo):
+    tmp_path, server, root, head = repo
+    f1 = change(tmp_path, server, "f1", root, {"b/y.txt": "b2\n"}, "refs/heads/ready/f1")
+    (answer, taken), _ = run_train(repo, queue(("f1", f1), green=[(f1, root)]))
+    assert (answer, taken) == ("landed", ["land-f1@" + f1[:12]])
+    assert main_of(server) != f1 and shown(server, "main~1").startswith("head")  # on top of the tested commit
+    assert "Change-Id: If1" in shown(server, "main")
+    assert subprocess.run(["git", "-C", str(server), "show", "main:b/y.txt"], capture_output=True, text=True).stdout == "b2\n"
+
+
+# landing train 2026-12-02: a follower that shares a directory with the train would need new CI.
+def test_a_follower_overlapping_the_heads_directories_is_left_out(repo, capsys):
+    tmp_path, server, root, head = repo
+    f2 = change(tmp_path, server, "f2", root, {"a/other.txt": "o\n"}, "refs/heads/ready/f2")
+    f1 = change(tmp_path, server, "f1", root, {"b/y.txt": "b2\n"}, "refs/heads/ready/f1")
+    (answer, taken), _ = run_train(repo, queue(("f2", f2), ("f1", f1), green=[(f2, root), (f1, root)]))
+    assert (answer, taken) == ("landed", ["land-f1@" + f1[:12]])
+    assert "train: land-f2 left out: main since %s or the train touches a" % root[:12] in capsys.readouterr().out
+    assert "Change-Id: If2" not in subprocess.run(["git", "-C", str(server), "log", "main"], capture_output=True, text=True).stdout
+
+
+# landing train 2026-12-02: no waiting for a follower's CI; only a green run on its own base counts.
+def test_a_follower_without_a_green_ci_on_its_base_is_left_out(repo, capsys):
+    tmp_path, server, root, head = repo
+    f3 = change(tmp_path, server, "f3", root, {"c/z.txt": "c2\n"}, "refs/heads/ready/f3")
+    (answer, taken), _ = run_train(repo, queue(("f3", f3), green=[(f3, "d" * 40)]))
+    assert (answer, taken) == ("", []) and main_of(server) == root  # nothing pushed: the head goes alone
+    assert "train: land-f3 left out: its pushed commit has no green CI on %s (stale)" % root[:12] in capsys.readouterr().out
+
+
+# landing train 2026-12-02: a cherry-pick that does not apply leaves the follower to its own turn.
+def test_a_conflicting_follower_is_left_out_and_the_head_still_lands(repo, capsys):
+    tmp_path, server, root, head = repo
+    f4 = change(tmp_path, server, "f4", root, {"a/x.txt": "a4\n"}, "refs/heads/ready/f4")
+    f1 = change(tmp_path, server, "f1", root, {"b/y.txt": "b2\n"}, "refs/heads/ready/f1")
+    # the directory rule stubbed out, as for a conflict it does not foresee
+    (answer, taken), _ = run_train(repo, queue(("f4", f4), ("f1", f1), green=[(f4, root), (f1, root)]),
+                                   overlap=lambda mine, theirs: [])
+    assert (answer, taken) == ("landed", ["land-f1@" + f1[:12]])
+    assert "train: land-f4 left out: its commits do not apply on the train" in capsys.readouterr().out
+    assert subprocess.run(["git", "-C", str(server), "show", "main:a/x.txt"], capture_output=True, text=True).stdout == "a2\n"
+    # land: a train push that is refused sends the head alone, as before
+    gitea, pushes = Gitea(), []
+
+    def push(r, commit, depth):
+        pushes.append(commit)
+        gitea.main = commit
+        return "landed"
+
+    assert run_land(gitea, push=push, carry=lambda *a: ("moved", ["land-f1"])) == ("landed", "")
+    assert pushes == [SHA] and "train" not in gitea.landed
+    # and a train that landed is said in the head's result, with nothing pushed alone
+    gitea, pushes, carried = Gitea(), [], []
+
+    def carry(commit, base, paths, ids):
+        carried.append((commit, base, sorted(paths), ids))
+        gitea.main = commit
+        return "landed", ["land-f1"]
+
+    assert run_land(gitea, push=push, carry=carry) == ("landed", "")
+    assert pushes == [] and carried == [(SHA, MAIN, ["docs/RELEASE.md"], [IDS])]
+    assert gitea.landed == {"outcome": "landed", "commit": SHA, "change-ids": IDS, "rerun": "none", "train": "land-f1"}
+
+
+def finished(train, repo=PLATFORM):
+    """runs(): one finished landing of `repo` with this `train` result, and one still queued."""
+    return lambda _: [{"metadata": {"name": "land-head", "labels": {"bifrost.io/repo": repo}},
+                       "status": {"completionTime": "x", "results": [{"name": "commit", "value": "6" * 40},
+                                                                     {"name": "train", "value": train}]}},
+                      {"metadata": {"name": "land-me", "labels": {"bifrost.io/repo": repo}}, "status": {}}]
+
+
+# landing train 2026-12-02: a carried run learns it from the head's train result and opens no pull request.
+def test_a_queued_run_named_with_its_commit_in_a_finished_trains_result_returns_landed():
+    gitea = Gitea()
+    assert run_land(gitea, turn=lambda: False, carried=finished("land-x@aaa,land-me@" + SHA[:12])) == ("landed", "")
+    assert gitea.landed == {"outcome": "landed", "commit": "6" * 40, "change-ids": IDS, "rerun": "train"}
+    assert not [c for c in gitea.calls if c[0] == "POST"]
+
+
+# landing train 2026-12-02: a branch refused and pushed again under a new name after an amend keeps
+# its Change-Id; only the head's word for this run and this commit counts as carried.
+@pytest.mark.parametrize("runs", [finished("land-me@" + OTHER[:12]), finished("land-me@" + SHA[:12], repo=INFRA),
+                                  finished("")])
+def test_a_queued_run_is_not_carried_by_its_name_alone_another_repository_or_its_change_id_on_main(runs):
+    # The pushed commit's Change-Id is the one main's newest commit has (the stub's Iother), and with
+    # finished("") no train names the run: the old Change-Id lookup's false positive.
+    gitea, turns = Gitea(message="fix: other\n\nChange-Id: Iother"), iter([False] * 5 + [True] * 99)
+    assert run_land(gitea, turn=lambda: next(turns), carried=runs) == ("landed", "")
+    assert gitea.landed["rerun"] == "none" and gitea.paths("/pulls")

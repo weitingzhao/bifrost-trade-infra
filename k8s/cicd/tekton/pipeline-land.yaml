@@ -49,8 +49,11 @@ spec:
       description: The Change-Id trailers of the landed commits, comma separated; they do not change in a rebase.
       value: $(tasks.land.results.change-ids)
     - name: rerun
-      description: none (the pushed commit landed), ran (CI judged the rebased commit again), skipped (main's new commits touched none of the change's directories) or own (only the change's own thread moved main); for skipped and own main's own CI run tests what landed.
+      description: none (the pushed commit landed), ran (CI judged the rebased commit again), skipped (main's new commits touched none of the change's directories) or own (only the change's own thread moved main); for skipped and own main's own CI run tests what landed; or train (a landing ahead carried this change to main).
       value: $(tasks.land.results.rerun)
+    - name: train
+      description: The queued landings of the same repository this run carried to main in its own push, comma separated run-name@first-12-of-its-commit (at most 3); empty when none (LANE-CI-TRAIN).
+      value: $(tasks.land.results.train)
     # Why a run did not land. Tekton gives a PipelineRun no result of a task that
     # failed, so the refused run's own sentence (the land task's refusal) is
     # copied by the finally task below, which succeeds, and reaches the run's
@@ -111,6 +114,8 @@ spec:
           # The commits the landing gave a Change-Id it could not find in their last paragraph
           # (walls review [74], 2026-11-25); empty when none.
           - name: trailers
+          # The queued landings this run carried to main in its own push (LAND_TRAIN_MAX); empty when none.
+          - name: train
         volumes:
           - name: gitea-merger
             secret:
@@ -132,6 +137,11 @@ spec:
                 mountPath: /etc/release-policy
                 readOnly: true
             env:
+              # LANE-CI-TRAIN (2026-12-02: 87% of a platform landing's wall time was the queue): the run
+              # whose turn it is carries up to this many landings of its repository, itself included, in
+              # one push: the queued ones that need no new CI (rerun skipped). 1: each lands alone.
+              - name: LAND_TRAIN_MAX
+                value: "4"
               # One row for each repository whose main takes a green ready/ branch.
               #   ci.pipeline     the repository's CI gate
               #   ci.params       params a run of that gate must carry to count as the whole suite
@@ -472,24 +482,34 @@ spec:
                   return found[-1] if found else ''
               # END shared trailer rules
 
+              def git_env(user, token, host):
+                  """(git's environment as the merging account, sending its token to `host` only, the encoded
+                  credentials, which are blanked from anything git says)."""
+                  auth = base64.b64encode(('%s:%s' % (user, token)).encode()).decode()
+                  return dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null', GIT_TERMINAL_PROMPT='0',
+                              GIT_CONFIG_COUNT='2', GIT_CONFIG_KEY_0='http.' + host + '/.extraHeader',
+                              GIT_CONFIG_VALUE_0='Authorization: Basic ' + auth,
+                              GIT_CONFIG_KEY_1='credential.helper', GIT_CONFIG_VALUE_1='',
+                              GIT_COMMITTER_NAME=user, GIT_COMMITTER_EMAIL=user + '@bifrost.lan'), auth
+              
+              def git_in(tmp, env, auth):
+                  """git in `tmp`: its output, or RuntimeError with the last line it said."""
+                  def git(*args):
+                      done = subprocess.run(['git', '-C', tmp] + list(args), env=env, capture_output=True, text=True, timeout=180)
+                      if done.returncode:
+                          said = (done.stdout + done.stderr).replace(auth, '***').strip().splitlines()
+                          raise RuntimeError('git %s: %s' % (args[0], said[-1][:200] if said else done.returncode))
+                      return done.stdout.strip()
+                  return git
+              
               def amend_trailers(user, token, remote, branch, head, commits, fixes, host=GITEA):
                   """(the branch's new head, '') after the commits of `fixes` ({sha: message}) were given those
                   messages and the branch pushed back as `branch`; (None, why) otherwise. The trees stay as they
                   were, so the CI of `head` still judges the change. The push names the head it replaces: a push
                   that came meanwhile is not overwritten."""
-                  auth = base64.b64encode(('%s:%s' % (user, token)).encode()).decode()
-                  env = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null', GIT_TERMINAL_PROMPT='0',
-                             GIT_CONFIG_COUNT='2', GIT_CONFIG_KEY_0='http.' + host + '/.extraHeader',
-                             GIT_CONFIG_VALUE_0='Authorization: Basic ' + auth,
-                             GIT_CONFIG_KEY_1='credential.helper', GIT_CONFIG_VALUE_1='',
-                             GIT_COMMITTER_NAME=user, GIT_COMMITTER_EMAIL=user + '@bifrost.lan')
+                  env, auth = git_env(user, token, host)
                   with tempfile.TemporaryDirectory() as tmp:
-                      def git(*args):
-                          done = subprocess.run(['git', '-C', tmp] + list(args), env=env, capture_output=True, text=True, timeout=180)
-                          if done.returncode:
-                              said = (done.stdout + done.stderr).replace(auth, '***').strip().splitlines()
-                              raise RuntimeError('git %s: %s' % (args[0], said[-1][:200] if said else done.returncode))
-                          return done.stdout.strip()
+                      git = git_in(tmp, env, auth)
                       try:
                           git('init', '-q')
                           git('fetch', '-q', '--depth=%d' % (len(commits) + 1), remote, head)
@@ -862,11 +882,7 @@ spec:
                   head and so cannot see that the push is a fast-forward. Gitea's merge cannot promise that: its rebase style rebases once more when
                   main has moved, and 1.21 has no fast-forward-only style (independent review 2,
                   finding 1). 'closed': this account is not on main's push whitelist for the repository."""
-                  auth = base64.b64encode(('%s:%s' % (user, token)).encode()).decode()
-                  env = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null', GIT_TERMINAL_PROMPT='0',
-                             GIT_CONFIG_COUNT='2', GIT_CONFIG_KEY_0='http.' + host + '/.extraHeader',
-                             GIT_CONFIG_VALUE_0='Authorization: Basic ' + auth,
-                             GIT_CONFIG_KEY_1='credential.helper', GIT_CONFIG_VALUE_1='')
+                  env, auth = git_env(user, token, host)
                   with tempfile.TemporaryDirectory() as tmp:
                       for step in (['init', '-q', tmp], ['-C', tmp, 'fetch', '-q', '--depth=%d' % depth, remote, commit],
                                    ['-C', tmp, 'push', remote, commit + ':refs/heads/main']):
@@ -876,6 +892,10 @@ spec:
                               return 'failed: git %s: %s' % (step[-3] if len(step) > 3 else step[0], type(err).__name__)
                           if done.returncode:
                               break
+                  return push_answer(done, auth)
+              
+              def push_answer(done, auth):
+                  """What a finished git push to main means: 'landed', 'moved', 'closed' or 'failed: why'."""
                   if not done.returncode:
                       return 'landed'
                   said = (done.stdout + done.stderr).replace(auth, '***')
@@ -886,6 +906,123 @@ spec:
                       return 'moved'
                   lines = [line.strip() for line in said.splitlines() if line.strip()]
                   return 'failed: ' + (lines[-1][:200] if lines else 'git exited %d' % done.returncode)
+
+              TRAIN_COMMITS = 20  # the most commits a carried landing may have
+
+              def queued(run, repo, most, runs=cluster_runs):
+                  """[(run name, branch, commit)] of the unfinished landings of `repo` queued behind `run`, in
+                  the order first_in_line gives them their turn, at most most - 1; [] when unreadable."""
+                  try:
+                      waiting = sorted((r for r in runs('bifrost-land') if not r.get('status', {}).get('completionTime')
+                                        and r['metadata'].get('labels', {}).get('bifrost.io/repo') == repo),
+                                       key=lambda r: (r['metadata']['creationTimestamp'], r['metadata']['name']))
+                      names = [r['metadata']['name'] for r in waiting]
+                      behind = waiting[names.index(run) + 1:] if run in names else []
+                      return [(r['metadata']['name'], values(r['spec'].get('params')).get('branch'),
+                               values(r['spec'].get('params')).get('revision')) for r in behind[:most - 1]]
+                  except Exception:
+                      return []
+
+              def member(token, api, policy, repo, ci, branch, commit, base, held_paths, held_ids, runs=cluster_runs):
+                  """(its commits oldest first, their Change-Ids, their paths, '') when the queued landing of
+                  `commit` needs no new CI on top of the train: its branch still points at it; it has 1 to
+                  TRAIN_COMMITS commits main lacks, in one line, that checked() takes; its pushed commit has
+                  a green CI run on the commit it sits on (verdict(), as for rerun skipped, no waiting); and
+                  neither main since then (up to `base`) nor the train touches its directories.
+                  ([], [], set(), why) otherwise."""
+                  out = [], [], set()
+                  found = re.fullmatch(r'refs/heads/(ready/[A-Za-z0-9._/-]{1,100})', branch or '')
+                  if not found or not re.fullmatch(r'[0-9a-f]{40}', commit or ''):
+                      return out + ('its params are not a ready/ branch and a full commit id',)
+                  code, now = call(token, 'GET', api + '/branches/' + urllib.parse.quote(found.group(1), safe=''))
+                  if code != 200 or ((now or {}).get('commit') or {}).get('id') != commit:
+                      return out + ('its branch moved or could not be read (%s)' % code,)
+                  code, rows = call(token, 'GET', api + '/commits?sha=%s&not=main&limit=50&stat=false&files=false' % commit)
+                  if code != 200 or not isinstance(rows, list) or not 0 < len(rows) <= TRAIN_COMMITS:
+                      return out + ('its commits main lacks could not be read or are not 1 to %d (%s)' % (TRAIN_COMMITS, code),)
+                  shas = [str((r or {}).get('sha')) for r in rows]  # newest first
+                  ups = [[p.get('sha') for p in (r or {}).get('parents') or [] if isinstance(p, dict)] for r in rows]
+                  if shas[0] != commit or any(len(p) != 1 for p in ups) or any(ups[i][0] != shas[i + 1] for i in range(len(shas) - 1)):
+                      return out + ('its commits are not one line ending in the pushed commit',)
+                  sat_on, commits, paths = ups[-1][0], shas[::-1], set()
+                  ids, why = checked(token, api, commits, policy, repo, paths)
+                  if why:
+                      return out + (why,)
+                  if set(ids) & held_ids:
+                      return out + ('it holds a Change-Id the train already carries',)
+                  got = verdict(runs(ci['pipeline']), commit, ci, sat_on)
+                  if got != 'green':
+                      return out + ('its pushed commit has no green CI on %s (%s)' % (sat_on[:12], got),)
+                  theirs, why = main_paths(token, api, sat_on, base)
+                  if theirs is None:
+                      return out + (why,)
+                  shared = overlap(paths, theirs | held_paths)
+                  if shared:
+                      return out + ('main since %s or the train touches %s, as it does' % (sat_on[:12], ', '.join(shared[:10])),)
+                  return commits, ids, paths, ''
+
+              def train(user, token, api, remote, run, repo, ci, policy, head, base, head_paths, head_ids, most,
+                        runs=cluster_runs, host=GITEA):
+                  """(the push's answer as fast_forward gives it, the carried runs as name@sha12) after the head's tested
+                  commit, with the queued landings member() takes cherry-picked on top in queue order, was
+                  pushed to main in one fast-forward push; ('', []) when none was taken, so the head pushes
+                  alone. `most` counts the head: 1 reads nothing. A failure is an answer that is not 'landed'
+                  (LANE-CI-TRAIN)."""
+                  most = min(most, 4)  # at most 3 followers: `train` is a Tekton result and stays short
+                  if most <= 1:
+                      return '', []
+                  env, auth = git_env(user, token, host)
+                  paths, ids, taken = set(head_paths), set(head_ids), []
+                  try:
+                      with tempfile.TemporaryDirectory() as tmp:
+                          git = git_in(tmp, env, auth)
+                          git('init', '-q')
+                          git('fetch', '-q', '--depth=%d' % (len(head_ids) + 1), remote, head)
+                          git('checkout', '-q', '--detach', head)
+                          for name, branch, commit in queued(run, repo, most, runs):
+                              commits, its_ids, its_paths, why = member(token, api, policy, repo, ci, branch, commit, base,
+                                                                        paths, ids, runs)
+                              if not why:
+                                  tip = git('rev-parse', 'HEAD')
+                                  try:
+                                      git('fetch', '-q', '--depth=%d' % (len(commits) + 1), remote, commit)
+                                      git('cherry-pick', *commits)  # keeps each message, Change-Id included
+                                  except RuntimeError as err:
+                                      subprocess.run(['git', '-C', tmp, 'cherry-pick', '--abort'], env=env, capture_output=True)
+                                      git('reset', '-q', '--hard', tip)
+                                      why = 'its commits do not apply on the train (%s)' % err
+                              if why:
+                                  print('train: %s left out: %s' % (name, why), flush=True)
+                                  continue
+                              print('train: %s taken (%s, %d commit(s))' % (name, commit[:12], len(commits)), flush=True)
+                              taken.append('%s@%s' % (name, commit[:12]))  # the follower knows itself by both
+                              paths |= its_paths
+                              ids |= set(its_ids)
+                          if not taken:
+                              return '', []
+                          done = subprocess.run(['git', '-C', tmp, 'push', remote, 'HEAD:refs/heads/main'], env=env,
+                                                capture_output=True, text=True, timeout=180)
+                          return push_answer(done, auth), taken
+                  except (Exception, SystemExit) as err:  # SystemExit: cluster_runs on a paged list
+                      return 'failed: the train: %s' % str(err).replace(auth, '***')[:200], []
+
+              def train_landed(token, run, repo, commit, runs=cluster_runs, gitea=GITEA):
+                  """({'outcome': 'landed', ..., 'rerun': 'train'}) when a finished landing of `repo` carried
+                  this run: its train result names `run`@<first 12 of `commit`>, so the commit it carried is
+                  the one this run is for, not an earlier push of the same Change-Id. `commit` of the result
+                  is that landing's commit, under the carried ones on main. None otherwise, or unreadable."""
+                  try:
+                      for r in runs('bifrost-land'):
+                          if (not r.get('status', {}).get('completionTime')
+                                  or r['metadata'].get('labels', {}).get('bifrost.io/repo') != repo):
+                              continue
+                          got = values(r['status'].get('results'))
+                          if '%s@%s' % (run, commit[:12]) in str(got.get('train') or '').split(','):
+                              return {'outcome': 'landed', 'commit': str(got.get('commit') or ''),
+                                      'change-ids': pushed_change_ids(token, repo, commit, gitea), 'rerun': 'train'}
+                  except Exception:
+                      pass
+                  return None
 
               def settled(token, api, pull, branch, commit):
                   """After the push: the pull request is marked merged (or closed) and the branch removed.
@@ -937,11 +1074,14 @@ spec:
                       return ''
 
               def land(token, table, policy, repo, ref, commit, wait=ci_wait, failed=None, gitea=GITEA, tries=24, pause=5,
-                       budget=50 * 60, push=None, turn=lambda: True, tidy=lambda api: None, queue=3 * 60 * 60, rewrite=None):
+                       budget=50 * 60, push=None, turn=lambda: True, tidy=lambda api: None, queue=3 * 60 * 60, rewrite=None,
+                       carry=None, carried=None):
                   """(what landed, refusal): ({'outcome': 'landed', 'commit': ..., 'change-ids': ...}, '') or
                   ({}, why not). One push is one run: a branch behind main is rebased by Gitea and this
                   run goes on with the new commit, as often as main moves, until it is merged or the
-                  time is up. The trigger starts no second run for the merging account's own push."""
+                  time is up. The trigger starts no second run for the merging account's own push.
+                  `carry(commit, base, paths, ids)` pushes the tested commit with queued landings on top
+                  (train); `carried(commit)` says whether a landing ahead carried this one (train_landed)."""
                   found = re.fullmatch(r'refs/heads/(ready/[A-Za-z0-9._/-]{1,100})', ref)
                   if not found or not re.fullmatch(r'[0-9a-f]{40}', commit):
                       return {}, 'refused: not a ready/ branch with a full commit id'
@@ -954,10 +1094,21 @@ spec:
                   # budget starts at the turn (2026-11-19: with eight infra landings queued, one budget
                   # for both refused land-vzmdw before its turn and timed out land-m7wt8 after it,
                   # and each push again went to the back of the queue).
-                  waited = time.time() + queue
-                  while not turn():
+                  waited, polls = time.time() + queue, 0
+                  while True:
+                      mine = turn()
+                      # A queued run asks every fourth wait, and once at its turn, whether the landing ahead
+                      # carried it (train): then its change is on main and it opens no pull request.
+                      if carried and polls and (mine or polls % 4 == 0):
+                          found = carried(commit)
+                          if found:
+                              print('a landing ahead carried this change to main as %s' % found['commit'], flush=True)
+                              return found, ''
+                      if mine:
+                          break
                       if time.time() >= waited:
                           return {}, 'refused: older landings took %d minutes; push ready/ again' % (queue // 60)
+                      polls += 1
                       time.sleep(pause * 3)
                   deadline = time.time() + budget
                   tidy(api)
@@ -1079,11 +1230,19 @@ spec:
                       code, main = call(token, 'GET', api + '/branches/main')
                       still = code == 200 and main.get('commit', {}).get('id') == base
                       if got == 'green' and still:
-                          pushed_as = push(repo, commit, len(ids) + 1) if push else 'closed'
+                          pushed_as, taken = carry(commit, base, seen, ids) if push and carry else ('', [])
+                          if pushed_as and pushed_as != 'landed':
+                              print('the train was not pushed (%s); %s goes alone' % (pushed_as, commit[:12]), flush=True)
+                          if pushed_as != 'landed':
+                              taken, pushed_as = [], push(repo, commit, len(ids) + 1) if push else 'closed'
                           if pushed_as == 'landed':
                               settled(token, api, pull, branch, commit)
-                              print('landed %s on main: pushed as tested (pull request #%d)' % (commit, pull['number']))
-                              return done({'outcome': 'landed', 'commit': commit, 'change-ids': ','.join(ids[:40])})
+                              print('landed %s on main: pushed as tested (pull request #%d)%s' % (
+                                  commit, pull['number'], ', carrying ' + ', '.join(taken) if taken else ''))
+                              result = {'outcome': 'landed', 'commit': commit, 'change-ids': ','.join(ids[:40])}
+                              if taken:
+                                  result['train'] = ','.join(taken)
+                              return done(result)
                           if pushed_as == 'moved':
                               code, main = call(token, 'GET', api + '/branches/main')
                               if code != 200 or main.get('commit', {}).get('id') != base:
@@ -1121,14 +1280,22 @@ spec:
                       sys.exit('refused: Secret cicd/gitea-merger is not installed')
                   with open(TOKEN_FILE) as handle, open(USER_FILE) as name, open(POLICY) as signed:
                       secret, user = handle.read().strip(), name.read().strip()
-                      landed, problem = land(secret, json.loads(os.environ['LANDING_REPOS']), json.load(signed),
+                      table, policy, repo = json.loads(os.environ['LANDING_REPOS']), json.load(signed), os.environ['REPO']
+                      most = os.environ.get('LAND_TRAIN_MAX', '1')
+                      most = int(most) if re.fullmatch(r'[0-9]{1,2}', most) else 1  # anything else: each lands alone
+                      api, remote = GITEA + '/api/v1/repos/bifrost/' + repo, GITEA + '/bifrost/' + repo + '.git'
+                      landed, problem = land(secret, table, policy,
                                              os.environ['REPO'], os.environ['BRANCH'], os.environ['COMMIT'],
                                              push=lambda repo, commit, depth: fast_forward(
                                                  user, secret, GITEA + '/bifrost/' + repo + '.git', commit, depth),
                                              rewrite=lambda repo, branch, head, commits, fixes: amend_trailers(
                                                  user, secret, GITEA + '/bifrost/' + repo + '.git', branch, head, commits, fixes),
                                              turn=lambda: first_in_line(os.environ['RUN'], os.environ['REPO']),
-                                   tidy=lambda api: close_abandoned(secret, api, os.environ['REPO']))
+                                   tidy=lambda api: close_abandoned(secret, api, os.environ['REPO']),
+                                   carry=lambda commit, base, paths, ids: train(
+                                       user, secret, api, remote, os.environ['RUN'], repo, (row(table, repo) or {}).get('ci'),
+                                       policy, commit, base, paths, ids, most),
+                                   carried=(lambda commit: train_landed(secret, os.environ['RUN'], repo, commit)) if most > 1 else None)
                   if problem:
                       ids = pushed_change_ids(secret, os.environ['REPO'], os.environ['COMMIT'])
                       for name, value in (('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),
@@ -1136,7 +1303,7 @@ spec:
                           with open(RESULTS + name, 'w') as handle:
                               handle.write(value)
                       sys.exit(problem)
-                  for name, value in landed.items():
+                  for name, value in dict({'train': ''}, **landed).items():
                       with open(RESULTS + name, 'w') as handle:
                           handle.write(value)
   finally:

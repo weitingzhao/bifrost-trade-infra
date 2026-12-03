@@ -264,6 +264,8 @@ STG 的 `rollout` 引用 `bifrost-rollout-verify-platform`，先重启并等待�
 
 这要求合入账号在这个仓库 main 的推送白名单里。还没加的仓库，流水线退回旧做法：请 Gitea 合并。那种做法保证不了上面这一条（main 在最后一瞬间动了，Gitea 会自己再变基一次），真撞上时结果是 `landed-not-as-tested`，`commit` 是实际在 main 上的提交号；那个提交由 main 自己的那次 CI 来测，红了就 revert。日志里有一行 `NOTICE: the tested commit was not pushed` 就说明走的是旧做法。
 
+**同一仓库同时排着的合入，可能一起进 main（列车，LANE-CI-TRAIN）。** 运行一次只放一个（排在前面的先走）。轮到的那个推 main 时，会把排在它后面、本来就不用重跑 CI 的最多 3 个一起带上：这些提交在自己推上来时的基线上 CI 是绿的，main 后来的提交、车头和前面车厢都没碰它改的目录，摘上去没冲突。它们被摘到车头上面（提交号会变，`Change-Id` 不变），一次快进推进 main。车头的结果里 `train` 写着带走了哪几个运行（`运行名@提交号前 12 位`）；被带走的那个运行看到自己被点名，就以 `outcome=landed`、`rerun=train` 结束。要重跑 CI 的、有冲突的照旧排队。`LAND_TRAIN_MAX`（pipeline-land.yaml 的 land 步骤）设成 1 就退回一个一个合。
+
 它不收的两样：改交易守护路径的提交（签名发布规则里 `no_d10_paths` 那一组）；没有 `Change-Id` 尾注的提交。Secret 清单由 CI 的 statics 段拒。
 
 哪些仓库走这条路只写在一处：`pipeline-land.yaml` 里的 `LANDING_REPOS`。加一个仓库是那里加一行、应用一次这个流水线，再由 Owner 在 Gitea 把合入账号加进那个仓库的合并白名单。
