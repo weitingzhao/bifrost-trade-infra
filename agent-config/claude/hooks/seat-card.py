@@ -146,7 +146,9 @@ def domain_memories(seat):
     with urllib.request.urlopen(req, timeout=3) as resp:
         doc = json.loads(resp.read())
     items = doc.get('memories', doc.get('items', doc if isinstance(doc, list) else []))
-    titles = [m.get('title', '') for m in items if isinstance(m, dict) and m.get('domain') == domain and not m.get('retired')]
+    # The compact titles-only answer carries id, layer and title only; the request already named the domain.
+    titles = [m.get('title', '') for m in items
+              if isinstance(m, dict) and m.get('domain', domain) == domain and not m.get('retired')]
     if not titles:
         return []
     return [f'本领域（{domain}）记忆库 {len(titles)} 条。按标题挑着读：get_memories id=<id> 取单条，'

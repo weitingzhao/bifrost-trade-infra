@@ -126,6 +126,23 @@ class DomainMemories(unittest.TestCase):
         self.assertIn('q=', lines[0])
         self.assertEqual(lines[1], '  - t1')
 
+    def test_compact_answer_without_domain_field(self):
+        # Pair of test_asks_only_its_domain_titles: the compact shape drops domain from each entry.
+        import importlib.util, io
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location('seat_card', HERE / 'seat-card.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        seats = tmp / 'seats.yaml'
+        seats.write_text('seats:\n  - id: 11-station\n    domain_id: station\n')
+        body = {'memories': [{'id': 'mem_1', 'layer': 'domain', 'title': 't1'}]}
+        with mock.patch.object(mod, 'SEATS', seats), mock.patch.object(mod, 'reporter_token', lambda: 'x'), \
+                mock.patch.object(mod.urllib.request, 'urlopen', lambda req, timeout=0: io.BytesIO(json.dumps(body).encode())):
+            lines = mod.domain_memories('11-station')
+        self.assertEqual(lines[1:], ['  - t1'])
+
 
 if __name__ == '__main__':
     unittest.main()
