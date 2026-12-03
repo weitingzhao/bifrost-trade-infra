@@ -1621,7 +1621,7 @@ def test_land_train_max_1_reads_no_follower_and_the_head_pushes_alone(repo):
     (answer, taken), gitea = run_train(repo, boom, most=1)
     assert (answer, taken, gitea.calls) == ("", [], [])
     (env,) = [e for e in land_task()["taskSpec"]["steps"][0]["env"] if e["name"] == "LAND_TRAIN_MAX"]
-    assert env["value"] == "4"
+    assert env["value"] == "9"
     gitea, pushes = Gitea(), []
 
     def push(r, commit, depth):
@@ -1642,6 +1642,26 @@ def test_a_skippable_follower_is_cherry_picked_and_lands_in_the_heads_push(repo)
     assert main_of(server) != f1 and shown(server, "main~1").startswith("head")  # on top of the tested commit
     assert "Change-Id: If1" in shown(server, "main")
     assert subprocess.run(["git", "-C", str(server), "show", "main:b/y.txt"], capture_output=True, text=True).stdout == "b2\n"
+
+
+# 2026-12-03 batch readings: every platform turn read 3 of a queue of 9 to 44 and took 1 or 2;
+# the bound is 8 followers now. Control: at LAND_TRAIN_MAX 4 the same queue gives 3.
+def test_a_train_takes_up_to_eight_followers(repo):
+    tmp_path, server, root, head = repo
+    names = ["g%d" % i for i in range(1, 7)]
+    shas = [change(tmp_path, server, n, root, {"%s/f.txt" % n: n + "\n"}, "refs/heads/ready/" + n) for n in names]
+    runs = queue(*zip(names, shas), green=[(s, root) for s in shas])
+    (answer, taken), _ = run_train(repo, runs, most=9)
+    assert answer == "landed" and taken == ["land-%s@%s" % (n, s[:12]) for n, s in zip(names, shas)]
+    assert len(",".join(taken)) < 300
+    tmp2 = tmp_path / "control"
+    tmp2.mkdir()
+    server2 = bare(tmp2, "server.git")
+    root2 = change(tmp2, server2, "root", None, {"a/x.txt": "a\n"}, "refs/heads/main")
+    head2 = change(tmp2, server2, "head", root2, {"a/x.txt": "a2\n"}, "refs/heads/ready/head")
+    shas2 = [change(tmp2, server2, n, root2, {"%s/f.txt" % n: n + "\n"}, "refs/heads/ready/" + n) for n in names]
+    (answer, taken), _ = run_train((tmp2, server2, root2, head2), queue(*zip(names, shas2), green=[(s, root2) for s in shas2]), most=4)
+    assert answer == "landed" and len(taken) == 3
 
 
 # landing train 2026-12-02: a follower that shares a directory with the train would need new CI.
