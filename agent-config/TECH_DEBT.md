@@ -418,7 +418,7 @@
 
 **P2 · foundation · 事件账本没有读模型，读口按需各加查询、请求里折叠整条流**
 
-- **状态**：未开始。
+- **状态**：未开始。12-03 00:20 CT 量了改前基线（PROD 近 1 小时，临时算，口径未固定）：计划视图 `/agentrt/plan-view` 平均 0.55 s、p95 1.2 s、约 16 次/小时；交付各读口平均 0.01–0.1 s；席位 `/agentrt/seats` 0.014 s。只有计划视图值得做投影，范围收窄为它一处；交付和席位不做。
 - **证据**：`api/internal/agentrt/eventlog/read.go:97-185` 已有 LatestByActor、LatestWithField、DaysWithSubject、LatestByKey、LatestOfStreams、OfType 等一次性查询，被 72 个包引用（2026-12-02）；`k8s/overlays/platform-prod/platform-api-memory.patch.yaml:1-5` 记着「按请求折叠整条流」仍是债；事故 #63（2026-11-11）就是请求里折叠流、事务不关占满连接池。
 - **修法**：加投影层：常用的「最新状态」由投影随写入更新（同一事务里写投影表），请求只读投影；先挑读得最多的三处（计划视图、交付视图、席位新鲜度）。
 - **防线**：codeguard 的账本读写墙已在；加一条「handler 不得在请求里调用整流读取」的只报读数。
