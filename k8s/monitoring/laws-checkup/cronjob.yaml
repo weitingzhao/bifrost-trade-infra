@@ -60,24 +60,33 @@ data:
 
     import datetime as dt
     SINCE = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)).strftime("%Y-%m-%d")
-    universe = call("GET", "/api/v1/catalog/universe")["repos"]
+    import shutil
     root = WORK / "root"
-    names, missed = [], []
-    for u in universe:
-        d = root / u["repo"]
+
+    def universe_now():
+        return {u["repo"]: u["commit"] for u in call("GET", "/api/v1/catalog/universe")["repos"]}
+
+    def clone(repo, commit):
+        d = root / repo
+        shutil.rmtree(d, ignore_errors=True)
+        git("init", "-q", str(d))
+        # The law scans walk the commits of yesterday's Chicago day: three days of history
+        # cover it (a depth-1 clone left them out and origin and label read 0, 12-02).
         try:
-            git("init", "-q", str(d))
-            # The law scans walk the commits of yesterday's Chicago day: three days of history
-            # cover it (a depth-1 clone left them out and origin and label read 0, 12-02).
-            try:
-                git("-C", str(d), "fetch", "-q", f"--shallow-since={SINCE}", f"{GITEA}/{u['repo']}.git", u["commit"])
-            except RuntimeError:  # no commit in the three days: the tip alone (the scans see its date)
-                git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{u['repo']}.git", u["commit"])
-            git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
-            names.append(u["repo"])
+            git("-C", str(d), "fetch", "-q", f"--shallow-since={SINCE}", f"{GITEA}/{repo}.git", commit)
+        except RuntimeError:  # no commit in the three days: the tip alone (the scans see its date)
+            git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{repo}.git", commit)
+        git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
+
+    at = universe_now()
+    names, missed = [], []
+    for repo, commit in at.items():
+        try:
+            clone(repo, commit)
+            names.append(repo)
         except RuntimeError as e:  # one repository that cannot be read must not hide the others
-            missed.append(u["repo"])
-            print(u["repo"], "not read:", e, file=sys.stderr)
+            missed.append(repo)
+            print(repo, "not read:", e, file=sys.stderr)
     if not names:
         sys.exit("no repository of the universe could be read")
     # The scans run from infra main (the rule version they report), the repositories
@@ -88,32 +97,50 @@ data:
     empty = {"laws": "[]", "issues": "{}", "said": "[]"}
     for k, v in empty.items():
         (WORK / f"{k}.json").write_text(v)
-    out = {"residual": WORK / "residual.json", "comments": WORK / "comments.json"}
-    # Coverage only: the scans' findings need the law register, which this job
-    # does not read; the empty inputs leave the file sets unchanged.
-    subprocess.run([sys.executable, str(scans / "residual_scan.py"), "--root", str(root), "--ref", "HEAD",
-                    "--repos", *names, "--checkup", str(out["residual"]), "--json", str(WORK / "residual-report.json"),
-                    "--laws", str(WORK / "laws.json"), "--issues", str(WORK / "issues.json"), "--said", str(WORK / "said.json")],
-                   check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([sys.executable, str(scans / "comment_scan.py"), "--root", str(root), "--ref", "HEAD",
-                    "--repos", *names, "--checkup", str(out["comments"])], check=True, stdout=subprocess.DEVNULL)
-    # The four law scans (debt, origin, label, clause_refs): one raw record per (scan,
-    # repository) to the metrics line's law-scan reading, yesterday's whole Chicago day.
-    laws_file = WORK / "register.json"
-    try:
-        laws_file.write_text(json.dumps(call("GET", "/api/v1/agentrt/laws")["laws"]))
-        laws_arg = ["--laws", str(laws_file)]
-    except Exception as e:  # without the register clause_refs is left out and reads unmeasured
-        print("register not read:", e, file=sys.stderr)
-        laws_arg = []
-    scans_out = WORK / "law-scans.json"
-    law_scans = []
-    try:
-        subprocess.run([sys.executable, str(scans / "law_scan_records.py"), "--root", str(root), "--ref", "HEAD",
-                        "--repos", *names, *laws_arg, "--json", str(scans_out)], check=True, stdout=subprocess.DEVNULL)
-        law_scans = json.loads(scans_out.read_text())
-    except Exception as e:
-        print("law scans did not run:", e, file=sys.stderr)
+    # The platform checks each record against the universe as it stands when the
+    # record arrives; a catalog round (every 10 minutes) that lands during the scans
+    # moves busy repositories and their records read stale (coverage and law_scan
+    # alike). So read the universe again after the
+    # scans; a repository that moved is cloned at its new commit and everything is
+    # scanned again, at most three times, before anything is posted.
+    for _ in range(3):
+        out = {"residual": WORK / "residual.json", "comments": WORK / "comments.json"}
+        # Coverage only: the scans' findings need the law register, which this job
+        # does not read; the empty inputs leave the file sets unchanged.
+        subprocess.run([sys.executable, str(scans / "residual_scan.py"), "--root", str(root), "--ref", "HEAD",
+                        "--repos", *names, "--checkup", str(out["residual"]), "--json", str(WORK / "residual-report.json"),
+                        "--laws", str(WORK / "laws.json"), "--issues", str(WORK / "issues.json"), "--said", str(WORK / "said.json")],
+                       check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([sys.executable, str(scans / "comment_scan.py"), "--root", str(root), "--ref", "HEAD",
+                        "--repos", *names, "--checkup", str(out["comments"])], check=True, stdout=subprocess.DEVNULL)
+        # The four law scans (debt, origin, label, clause_refs): one raw record per (scan,
+        # repository) to the metrics line's law-scan reading, yesterday's whole Chicago day.
+        laws_file = WORK / "register.json"
+        try:
+            laws_file.write_text(json.dumps(call("GET", "/api/v1/agentrt/laws")["laws"]))
+            laws_arg = ["--laws", str(laws_file)]
+        except Exception as e:  # without the register clause_refs is left out and reads unmeasured
+            print("register not read:", e, file=sys.stderr)
+            laws_arg = []
+        scans_out = WORK / "law-scans.json"
+        law_scans = []
+        try:
+            subprocess.run([sys.executable, str(scans / "law_scan_records.py"), "--root", str(root), "--ref", "HEAD",
+                            "--repos", *names, *laws_arg, "--json", str(scans_out)], check=True, stdout=subprocess.DEVNULL)
+            law_scans = json.loads(scans_out.read_text())
+        except Exception as e:
+            print("law scans did not run:", e, file=sys.stderr)
+        now = universe_now()
+        moved = [r for r in names if now.get(r) and now[r] != at[r]]
+        if not moved:
+            break
+        print("universe moved during the scans:", ", ".join(moved), file=sys.stderr)
+        for r in moved:
+            try:
+                clone(r, now[r])
+                at[r] = now[r]
+            except RuntimeError as e:  # its records stay at the old commit and read stale
+                print(r, "not read again:", e, file=sys.stderr)
     failed = 0
     for rec in law_scans:
         try:
