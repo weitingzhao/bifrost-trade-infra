@@ -68,3 +68,16 @@ test('re-arming the doorbell does not count as background work', () => {
   fs.writeFileSync(f, bell)
   assert.strictEqual(startedBackground(turnEntries(f)), false)
 })
+
+// ISSUE-5 (12-02, legislation m_01M8WWXM): the Owner asked four times "do I still have to decide this for you";
+// each time an agent had asked him in reply text whether to do something within its own seat.
+test('asking the Owner whether to do something gets LAW-5.3', () => {
+  assert.match(check('改好了。要不要我顺手把文档也改了？'), /LAW-5\.3/)
+  assert.match(check('这两个方案需要你决定。'), /LAW-5\.3/)
+  assert.match(check('先这样，你看呢'), /LAW-5\.3/)
+})
+test('asking about his own things is quiet', () => { // control for the test above
+  assert.strictEqual(check('额度是花钱的事，需要你决定上限。'), null)
+  assert.strictEqual(check('这是改法，需要你拍板。'), null)
+  assert.strictEqual(check('改好了，已推 ready。'), null)
+})

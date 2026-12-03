@@ -2,10 +2,13 @@
 // lands: LAW-2.3 kind: prompt
 // lands: LAW-7.6 kind: prompt
 // lands: LAW-5.2 kind: prompt
+// lands: LAW-5.3 kind: prompt
 /**
  * Read the last assistant reply of this turn and say what it owes:
  *   LAW-2.3: a "can't do" reason that names the rule or the block instead of the harm it protects against;
  *   LAW-7.6: a reply to the Owner that is mostly English, or that gives a clock time in UTC;
+ *   LAW-5.3: a reply that asks the Owner whether to do something ("要不要我…", "需要你决定", "你看呢") with no sign
+ *     it is one of the things that are his (the six classes, a law change, a cross-domain contract, spending);
  *   LAW-5.2: a reply that stops to wait ("等…", "进了 main 后…") while this turn started no background
  *            task, so nothing will wake the session: name the next piece of work that waits on nobody.
  * Returns the reminder text or null. Code blocks, inline code, URLs and paths are not read.
@@ -26,6 +29,11 @@ const WAITING = /(?<![平相对同均高初])等 ?(待|着|它|他|你|一|这|�
 const WAIT_ANSWERED = /下一件|接着做|叫醒|不靠别人|不依赖(别人|他人)|同时(在)?做|先做|门铃(一直|常|还)?(挂|开)着|后台(等待|任务)?[^。\n]{0,8}(挂着|在跑|在等)|手上(没有|没)[^。\n]{0,6}活|没有能独立做/
 
 // The entries of this turn, newest first, back to the person's last message.
+// Asking the Owner whether to do something: ISSUE-5, said again 4 times on 12-02, each time in reply text, where
+// no PreToolUse hook sees it.
+const ASKS = /要不要我|需不需要我|要我(去|来)?(做|改|推|发|开|继续|先)[^。\n？?]{0,20}[吗？?]|需要你(来)?(决定|定|拍板|点头|确认|批)|你(来)?(定|决定)(吧|一下)?[。？?]|你看(呢|怎么样|行吗|可以吗)|等你(点头|拍板|决定|确认)|可以(吗|不)[？?]?\s*$/m
+const HIS = /六类|交易|钱|额度|花钱|口令|Secret|密钥|有数据的删|删数据|PROD 发布|Trade 的 PROD|签名规则|信任根|auto ?mode|改法|修法|立法|跨领域|改合约|合约变|D10/i
+
 function turnEntries(transcriptPath) {
   if (!transcriptPath) return []
   let lines
@@ -91,6 +99,9 @@ function check(text, opts = {}) {
   const owed = []
   if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !opts.backgroundStarted) {
     owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你。')
+  }
+  if (ASKS.test(unquoted(p)) && !HIS.test(p)) {
+    owed.push('LAW-5.3：权限内的事不拿去问：先对身份卡「我自己定、不用问」，在里面就自己定、做、留记录；只有六类、改法、跨领域改合约、花钱的事才问 Owner。')
   }
   if (INVERTED.test(unquoted(p)) && !PROTECTS.test(p)) {
     owed.push('LAW-2.3：说「不能做」时不写「规则不让」「被拦了」；写三句：这条规则保护什么、这次的事会不会造成那种坏事、所以做或不做。')
