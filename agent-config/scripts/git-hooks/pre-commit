@@ -1,5 +1,5 @@
 #!/bin/sh
-# wall: hook.pre-commit law: CORE-1 二 guards: 口令和 Secret 值、考试答案进公开仓库 revoke: never reviewed: 2026-11-30
+# wall: hook.pre-commit law: CORE-1 二 guards: 口令和 Secret 值、考试答案进公开仓库 revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.2
 # Acts only in bifrost-trade-infra and its worktrees (the repo that ships the
 # checks below); every other repo returns at once.
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
