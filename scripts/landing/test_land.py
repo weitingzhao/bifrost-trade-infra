@@ -1710,6 +1710,18 @@ def test_a_queued_run_is_not_carried_by_its_name_alone_another_repository_or_its
     assert gitea.landed["rerun"] == "none" and gitea.paths("/pulls")
 
 
+# 2026-12-03, land-kbf4c: land-9h9lb's batch carried it to main at 07:58Z while its own run, its pull
+# request already open, waited; at its turn Gitea could not rebase it (500) and the pusher was told to push
+# again what main held. The head's train result is read before a refusal too; the control keeps it.
+def test_a_run_carried_after_its_pull_request_opened_returns_landed_instead_of_a_rebase_refusal():
+    gitea = Gitea(behind=True, conflict=True)
+    assert run_land(gitea, carried=finished("land-me@" + SHA[:12])) == ("landed", "")
+    assert gitea.landed["rerun"] == "train" and gitea.merges()[-1][2]["Do"] == "manually-merged"
+    plain = Gitea(behind=True, conflict=True)
+    outcome, problem = run_land(plain, carried=finished(""))
+    assert outcome == "" and "behind main" in problem
+
+
 # --- the batch (LANE-CI-BATCH) ------------------------------------------------------------
 # landing batch 2026-12-02: 26 platform landings queued one at a time (land-jx9cr waited 1.5 hours):
 # console/domain-inventory.json, config/domain-ownership.json and mcp/platform/src/index.ts are in

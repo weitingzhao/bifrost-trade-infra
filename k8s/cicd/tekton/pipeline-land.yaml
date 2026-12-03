@@ -1205,7 +1205,18 @@ spec:
                       skip = commit  # only the messages changed: the pushed commit's CI on `on` is the check
                   while time.time() < deadline:
                       base, problem = up_to_date(token, api, pull['number'], on, turn)
+                      # A batch or train ahead may carry this change to main after its pull request was
+                      # opened; Gitea then cannot rebase it (500). Asked every fourth wait and before
+                      # any refusal, so the pusher is not told to push again what main already holds
+                      # (2026-12-03, land-kbf4c: carried by land-9h9lb at 07:58Z, refused at 08:12Z).
+                      if carried and problem not in ('', 'rebased') and (problem != 'waiting' or polls % 4 == 0):
+                          found = carried(first)
+                          if found:
+                              print('a landing ahead carried this change to main as %s' % found['commit'], flush=True)
+                              settled(token, api, pull, branch, found['commit'])
+                              return found, ''
                       if problem == 'waiting':
+                          polls += 1
                           time.sleep(pause * 3)
                           continue
                       if problem == 'rebased':
