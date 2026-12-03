@@ -143,9 +143,19 @@ spec:
       taskSpec:
         workspaces:
           - name: source
+        # npm's download cache on the shared CI build cache (pvc-ci-build-cache.yaml),
+        # as bifrost-ci-platform's test-console uses it: a Task volume, so nothing
+        # that creates a run changes.
+        volumes:
+          - name: build-cache
+            persistentVolumeClaim:
+              claimName: ci-build-cache
         steps:
           - name: npm-ci-lint-build
             image: node:20-slim
+            volumeMounts:
+              - name: build-cache
+                mountPath: /ci-cache
             computeResources:
               requests:
                 cpu: 500m
@@ -158,13 +168,28 @@ spec:
               set -euo pipefail
               ws="$(workspaces.source.path)"
 
+              # 2026-12-03: npm ci fetched all 852 packages from the registry every
+              # run (about 60 s). It takes them from the shared cache now, the same
+              # month directories test-console uses (--prefer-offline: the lockfile
+              # pins every version and integrity). Removing old months is
+              # test-console's; this step only reads and adds.
+              export npm_config_cache="/ci-cache/npm/$(date -u +%Y-%m)"
+              mkdir -p "${npm_config_cache}"
+              # A failed install on the shared NFS cache (ESTALE, 2026-11-30) is
+              # tried once more with a cache of this run's own, then as before.
+              npm_ci() {
+                npm ci --prefer-offline --no-audit --no-fund "$@" && return 0
+                echo "==> npm ci failed on the shared cache; once more with a cache of this run's own"
+                npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund "$@" 2>/dev/null || npm install "$@"
+              }
+
               echo "==> Installing bifrost-ui"
               cd "${ws}/bifrost-ui"
-              npm ci --ignore-scripts 2>/dev/null || npm install --ignore-scripts
+              npm_ci --ignore-scripts
 
               echo "==> Installing bifrost-trade-frontend"
               cd "${ws}/bifrost-trade-frontend"
-              npm ci 2>/dev/null || npm install
+              npm_ci
 
               echo "==> Lint"
               npm run lint || {
