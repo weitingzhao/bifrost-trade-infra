@@ -1,0 +1,35 @@
+# GPU readings of the 4090 (node gpu-server, host ubt-ai-4090, 192.168.10.60):
+# bifrost-gpu-metrics.service on the host answers :9835 by running nvidia-smi
+# on each scrape (bifrost_gpu_up, bifrost_gpu_memory_used_mib,
+# bifrost_gpu_memory_total_mib, bifrost_gpu_utilization_percent,
+# bifrost_gpu_temperature_celsius, bifrost_gpu_power_watts; all but the first
+# carry gpu="0"). The compute line owns the service and what the readings mean.
+#
+# The 4090 is powered on only when it is used, so the target is down most of
+# the time. The job name carries "node-exporter" so Alertmanager's standby
+# inhibit (scripts/k3s/values-kube-prometheus.yaml, TargetDown by job regex
+# while BifrostElasticStandbyMarker fires) mutes its TargetDown the same way it
+# mutes the node's node-exporter. No scope="external": BifrostHostDown must not
+# read it as an external host.
+#
+# Static target, like bifrost-hosts-external.yaml. Rollback: delete this object.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: bifrost-gpu-4090
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: bifrost
+    release: kube-prometheus-stack
+    app.kubernetes.io/component: hosts
+spec:
+  jobName: node-exporter-gpu
+  scrapeInterval: 30s
+  scrapeTimeout: 10s
+  staticConfigs:
+    - targets:
+        - 192.168.10.60:9835
+      labels:
+        host: ubt-ai-4090
+        node: gpu-server

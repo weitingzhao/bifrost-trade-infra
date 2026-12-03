@@ -17,6 +17,7 @@ resources:
   - bifrost-minio-nas.yaml
   # W-68 B4 ①: hosts outside the cluster, and the Gitea probe.
   - bifrost-hosts-external.yaml
+  - bifrost-gpu-4090.yaml
   - bifrost-blackbox.yaml
   - bifrost-host-rules.yaml
   - bifrost-nas-rollup-rules.yaml
