@@ -109,6 +109,7 @@ spec:
             type: string
         workspaces:
           - name: source
+          # wall: tekton.ci-python.lint-test law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: a Python repository change that does not lint or pass its tests reaching main revoke: when its tests run as units blocks_as: ci_red:lint-test basis: wall_blocks
         steps:
           - name: install-and-test
             # The interpreter every gated repo ships: research's image is

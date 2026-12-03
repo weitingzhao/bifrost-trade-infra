@@ -142,6 +142,7 @@ spec:
         exec:
           command: [redis-cli, -h, 127.0.0.1, ping]
         periodSeconds: 2
+  # wall: tekton.ci-platform.api law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an api change that does not build or pass its tests with the throwaway Postgres and Redis reaching main revoke: when api tests run as units blocks_as: ci_red:test-api basis: wall_blocks
   steps:
     - name: go-test
       # api/go.mod says go 1.25.0; the image's GOTOOLCHAIN=local refused to

@@ -33,6 +33,7 @@ spec:
         (bifrost-ci-python clones into `repo/`). Linked to `repo` before scanning.
   workspaces:
     - name: source
+  # wall: tekton.code-health law: LAW-9 四 owner: verification reviewed: 2026-12-03 guards: a change that raises a code-health metric over its baseline reaching main revoke: when every baseline is zero blocks_as: ci_red:code-health basis: wall_blocks
   steps:
     - name: ratchet
       image: alpine:3.20

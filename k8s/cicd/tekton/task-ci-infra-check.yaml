@@ -25,6 +25,7 @@ spec:
   - name: purpose
   workspaces:
   - name: source
+  # wall: tekton.ci-infra.check law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an infra change whose statics, landing, release or manifest checks fail reaching main revoke: when infra checks run as units blocks_as: ci_red:check basis: wall_blocks
   steps:
   - name: tools
     image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617

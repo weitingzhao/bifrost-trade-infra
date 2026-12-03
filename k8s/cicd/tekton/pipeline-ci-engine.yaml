@@ -73,6 +73,7 @@ spec:
         results:
           - name: version
             description: package.json's version, for the image's ENGINE_VERSION.
+          # wall: tekton.ci-engine.test law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an engine change that does not pass its tests reaching main revoke: when engine tests run as units blocks_as: ci_red:test basis: wall_blocks
         steps:
           - name: test
             # node:22-alpine on 2026-11-24 (the engine wants Node >= 22.18 for its type stripping).
