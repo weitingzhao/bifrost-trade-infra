@@ -1,0 +1,67 @@
+# promtool unit test for BifrostEtcdSpaceNearQuota.
+# Origin: compute line ev-307625 (2026-12-03): the fragmentation alert fired with the
+# file at 1.1 GB of a 2 GB quota and only 444 MB in use; bbolt reuses the free pages,
+# so that was no space risk. Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # The 12-03 state: heavily fragmented, live data at 21% of quota.
+  - name: fragmented file with little live data does not fire
+    interval: 1m
+    input_series:
+      - series: 'etcd_mvcc_db_total_size_in_use_in_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '444000000x20'
+      - series: 'etcd_mvcc_db_total_size_in_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '1115000000x20'
+      - series: 'etcd_server_quota_backend_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '2147483648x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BifrostEtcdSpaceNearQuota
+        exp_alerts: []
+
+  # Live data at 65% of quota: warning after 10 minutes, no critical.
+  - name: live data past 60 percent warns
+    interval: 1m
+    input_series:
+      - series: 'etcd_mvcc_db_total_size_in_use_in_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '1395864371x20'
+      - series: 'etcd_server_quota_backend_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '2147483648x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BifrostEtcdSpaceNearQuota
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BifrostEtcdSpaceNearQuota
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: kube-etcd
+              instance: 192.168.10.73:2381
+            exp_annotations:
+              summary: "etcd data in use is past 60% of its quota"
+              description: "etcd on 192.168.10.73:2381 holds 65% of its backend quota in live data. At the quota etcd stops taking writes (NOSPACE). Find what grows (PipelineRuns, Events, Leases) and prune it; a defrag does not lower live data."
+
+  # Live data at 85%: only the critical fires (the warning steps aside).
+  - name: live data past 80 percent is critical only
+    interval: 1m
+    input_series:
+      - series: 'etcd_mvcc_db_total_size_in_use_in_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '1825361100x20'
+      - series: 'etcd_server_quota_backend_bytes{job="kube-etcd",instance="192.168.10.73:2381"}'
+        values: '2147483648x20'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: BifrostEtcdSpaceNearQuota
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: kube-etcd
+              instance: 192.168.10.73:2381
+            exp_annotations:
+              summary: "etcd data in use is past 80% of its quota"
+              description: "etcd on 192.168.10.73:2381 holds 85% of its backend quota in live data. At the quota etcd stops taking writes (NOSPACE) and the cluster can no longer change. Prune the growing objects now."

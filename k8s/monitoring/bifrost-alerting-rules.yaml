@@ -588,27 +588,33 @@ spec:
     # label so a sleeping WOL node stays quiet.
     - name: bifrost-infrastructure
       rules:
-        # 2026-11-30 (compute line, ev-227031): replaces the chart's etcdDatabaseHighFragmentationRatio,
-        # disabled in scripts/k3s/values-kube-prometheus.yaml. Fragmentation only costs quota headroom,
-        # and on 11-30 the single-member etcd file was 768 MB of a 2 GB quota (35% in use), about 36
-        # weeks from the quota at the 7-day growth; a defrag pauses writes on the only control plane.
-        # So the chart's condition holds only once the file has passed half the quota, and then this
-        # warns that a defrag card is due.
-        - alert: BifrostEtcdFragmentationNearQuota
+        # Replaces the chart's etcdDatabaseHighFragmentationRatio (disabled in
+        # scripts/k3s/values-kube-prometheus.yaml). bbolt reuses free pages, so the
+        # file grows only once the data in use outgrows it: the space risk is the
+        # in-use size against the quota, not fragmentation. A defrag pauses writes
+        # on the single control plane, so fragmentation alone pages nobody.
+        # Origin: compute line ev-227031 (11-30) and ev-307625 (12-03, file 1.1 GB,
+        # 444 MB in use, 2 GB quota, after a TTL sweep deleted 1,845 PipelineRuns).
+        - alert: BifrostEtcdSpaceNearQuota
           expr: |
-            (
-              last_over_time(etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"}[5m])
-                / last_over_time(etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"}[5m])
-            ) < 0.5
-            and etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"} > 104857600
-            and on (job, instance)
-            (etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"} / etcd_server_quota_backend_bytes{job=~".*etcd.*"}) > 0.5
+            (etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"} / on (job, instance) etcd_server_quota_backend_bytes{job=~".*etcd.*"}) > 0.6
+            unless on (job, instance)
+            (etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"} / on (job, instance) etcd_server_quota_backend_bytes{job=~".*etcd.*"}) > 0.8
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "etcd is fragmented and its file is past half the quota"
-            description: "etcd on {{ $labels.instance }} uses under half of its database file, and the file is over half of the backend quota. Defragment before the quota is reached (a write pause on the single control plane): plan it as an owner card."
+            summary: "etcd data in use is past 60% of its quota"
+            description: "etcd on {{ $labels.instance }} holds {{ $value | humanizePercentage }} of its backend quota in live data. At the quota etcd stops taking writes (NOSPACE). Find what grows (PipelineRuns, Events, Leases) and prune it; a defrag does not lower live data."
+        - alert: BifrostEtcdSpaceNearQuota
+          expr: |
+            (etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"} / on (job, instance) etcd_server_quota_backend_bytes{job=~".*etcd.*"}) > 0.8
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "etcd data in use is past 80% of its quota"
+            description: "etcd on {{ $labels.instance }} holds {{ $value | humanizePercentage }} of its backend quota in live data. At the quota etcd stops taking writes (NOSPACE) and the cluster can no longer change. Prune the growing objects now."
 
         # Replaces the chart's NodeDiskIOSaturation (disabled in scripts/k3s/values-kube-prometheus.yaml).
         # On the NAS, md (RAID 5) and dm devices count the time requests wait in their own queue as
