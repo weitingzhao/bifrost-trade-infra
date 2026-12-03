@@ -64,6 +64,36 @@ class Queue(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in work.iterdir()), ['codex-q-td-9'])
             self.assertFalse((work / 'codex-q-td-9' / 'BRIEF.md').exists())
 
+    # Origin: 2026-12-02 quota (11-station/I22): each seat at most 5 Codex runs started in 7 days; older runs
+    # do not count (its control).
+    def test_seat_over_its_weekly_quota_waits(self):
+        import os
+        import time
+        with tempfile.TemporaryDirectory() as t:
+            debt = pathlib.Path(t) / 'TECH_DEBT.md'
+            debt.write_text(DEBT)
+            work = pathlib.Path(t) / 'work'
+            for i in range(6):
+                d = work / f'codex-q-td-{100 + i}'
+                d.mkdir(parents=True)
+                (d / 'BRIEF.md').write_text('invited_by: 11-station\n')
+            old = work / 'codex-q-td-105' / 'BRIEF.md'
+            os.utime(old, (time.time() - 8 * 86400,) * 2)
+            self.assertEqual(cq.started_this_week(work), {'11-station': 5})
+            cq.seat_sessions = lambda p: SEATS
+            cq.running = lambda: 0
+            import io
+            import contextlib
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                cq.main(['--debt', str(debt), '--work', str(work)])
+            self.assertIn('quota 5', buf.getvalue())
+            os.utime(work / 'codex-q-td-104' / 'BRIEF.md', (time.time() - 8 * 86400,) * 2)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                cq.main(['--debt', str(debt), '--work', str(work)])
+            self.assertIn('TD-9: would start', buf.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()

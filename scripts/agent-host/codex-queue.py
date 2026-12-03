@@ -10,7 +10,10 @@ The seat is the one the run hands back to (reply_to = that seat's thread). Each 
 is started with dispatch.sh, while fewer than --max Codex runs are going. An entry whose run dir exists is not
 dispatched again (delete the dir to retry). Without --go it only prints what it would start.
 
-Usage: codex-queue.py [--go] [--max N] [--debt <TECH_DEBT.md>] [--work <dir>]
+Each seat gets at most --per-seat-week runs started in any 7 days (counted from the run dirs' BRIEF.md);
+over it the entry waits. Defaults (--max 2, --per-seat-week 5) are the quota set 2026-12-02 (11-station/I22).
+
+Usage: codex-queue.py [--go] [--max N] [--per-seat-week N] [--debt <TECH_DEBT.md>] [--work <dir>]
 Each run registers on the platform under its debt's work id (TD-n; platform 1d96a2f5), not a plan node.
 """
 import argparse
@@ -18,6 +21,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 import yaml
 
@@ -95,6 +99,22 @@ def seat_sessions(path):
     return {r['id']: r['session'] for r in rows if r.get('session')}
 
 
+WEEK_S = 7 * 24 * 3600
+
+
+def started_this_week(work, now=None):
+    """{seat: runs started in the last 7 days}, from each codex-q-* dir's BRIEF.md (invited_by, mtime)."""
+    now = time.time() if now is None else now
+    out = {}
+    for b in pathlib.Path(work).glob('codex-q-*/BRIEF.md'):
+        if now - b.stat().st_mtime > WEEK_S:
+            continue
+        m = re.match(r'invited_by:\s*(\S+)', b.read_text())
+        if m:
+            out[m.group(1)] = out.get(m.group(1), 0) + 1
+    return out
+
+
 def running():
     r = subprocess.run(['pgrep', '-f', 'codex exec'], capture_output=True, text=True)
     return len([x for x in r.stdout.split() if x.strip()])
@@ -104,11 +124,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--go', action='store_true')
     ap.add_argument('--max', type=int, default=2)
+    ap.add_argument('--per-seat-week', type=int, default=5)
     ap.add_argument('--debt', default=str(INFRA / 'agent-config/TECH_DEBT.md'))
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)
     todo = marked(pathlib.Path(a.debt).read_text(), seat_sessions(INFRA / 'agent-config/charters/seats.yaml'))
     free = max(0, a.max - running())
+    week = started_this_week(a.work)
     for td, brief, seat in todo:
         d = pathlib.Path(a.work) / f'codex-q-{td.lower()}'
         if d.exists():
@@ -116,7 +138,11 @@ def main(argv=None):
         if free <= 0:
             print(f'{td}: waiting (Codex runs at --max {a.max})')
             continue
+        if week.get(seat, 0) >= a.per_seat_week:
+            print(f'{td}: waiting ({seat} started {week[seat]} runs in 7 days, quota {a.per_seat_week})')
+            continue
         print(f'{td}: {"start" if a.go else "would start"} in {d}, hands back to {seat}')
+        week[seat] = week.get(seat, 0) + 1
         if not a.go:
             free -= 1
             continue
@@ -125,7 +151,7 @@ def main(argv=None):
         log = open(d / 'dispatch.log', 'w')
         subprocess.Popen(['bash', str(INFRA / 'scripts/agent-host/dispatch.sh'), str(d), td,
                           f'{td}（Codex 队列，{seat} 标记）', 'bifrost-trade-infra', f'ready/codex-{td.lower()}'],
-                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         free -= 1
     return 0
 
