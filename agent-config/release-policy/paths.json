@@ -81,6 +81,9 @@
         "repo": "bifrost-research",
         "paths": [
           "k8s/jobs/ddl-apply.yaml"
+        ],
+        "lines_ignored": [
+          "^\\s*image:\\s*\\S+$"
         ]
       }
     ],
@@ -182,6 +185,22 @@
           "k8s/cicd/release-policy/**",
           "k8s/cicd/tekton/task-release-window.yaml",
           "k8s/platform-rbac/**"
+        ],
+        "mirrors": [
+          {
+            "path": "k8s/cicd/tekton/apply-manifest/actuation-policy.yaml",
+            "of": {
+              "repo": "bifrost-platform",
+              "path": "config/actuation-policy.yaml"
+            }
+          },
+          {
+            "path": "k8s/components/platform-config/config/actuation-policy.yaml",
+            "of": {
+              "repo": "bifrost-platform",
+              "path": "config/actuation-policy.yaml"
+            }
+          }
         ]
       }
     ]
