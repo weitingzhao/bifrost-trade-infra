@@ -356,12 +356,12 @@
 
 ### TD-617
 
-**P2 · approvals（ledger）· 每次 platform 发版后第一个打开账本的人要等 30–50 秒**
+**P2 · approvals（ledger）· platform 发版后第一次打开账本，90 天窗口仍要等约 20 秒**
 
-- **状态**：开（审批线，2026-12-03）。
-- **证据**：账本读血缘窗口（`api/internal/lineage` 的 `Handler.Commits`，singleflight，`buildTimeout` 90 秒），冷启动时整窗约 60 秒才建好。a316fdc6 起 Pod 一启动就后台预热（`server/agentrt_wire.go`），PROD 首开从 47–82 秒降到 32–53 秒，之后约 0.5 秒。platform-api 在 STG、PROD 都是单副本 Recreate（`k8s/overlays/platform-{stg,prod}/platform-api-recreate.patch.yaml`），新旧 Pod 不重叠，所以「热好再就绪」只会把慢变成整段不可用，不可行。head-release 每次至少隔 20 分钟就可能发一次，首开等待跟着发版次数走。
-- **修法**：血缘窗口建好后把结果写进 `/app/data`（已挂的 platform-data 卷），带构建时间；新 Pod 启动先读这份快照立刻回答（响应里标出快照时间），后台照常重建，建好再替换。快照坏了或读不到就照现在的路走。
-- **防线**：lineage 加一条测试：有快照时冷启动的第一次 Commits 不等构建；快照损坏时回落到构建。
+- **状态**：开（审批线，2026-12-03 改写）。14 天窗口已基本解决，90 天窗口还剩 Gitea 本身的耗时。
+- **证据**：账本读血缘窗口（`api/internal/lineage` 的 `Handler.Commits`，singleflight，`buildTimeout` 90 秒）。Pod 一启动就后台预热（a316fdc6）。12-03 按仓库计时（f0f9ceae 起构建日志带 `slowest`），发现大头是逐条分支串行读提交；c8b59027 改成一个仓库一次读 8 条分支，5adb6d4a 上了 PROD。PROD 冷启动实测：14 天窗口 32.8 → 7.6 秒，90 天 24 → 21.7 秒。剩下的时间是 Gitea 在并发时单个请求变慢：bifrost-ui 124 个请求 19.3 秒，单个最长 7.4 秒（17:16 CT 构建日志的 `slowest=`）。platform-api 单副本 Recreate，「热好再就绪」只会把慢变成不可用，不可行。原来写的修法（快照写进 `/app/data`）不成立：那个卷在 STG、PROD 都是 emptyDir，Pod 重建就清空。
+- **修法**：二选一，先量再定。① 少发请求：90 天窗口里，已经并进 main 的分支只读 main 一次，其余分支用 Gitea 的 compare 接口只取 main 之外的提交，不再逐页翻每条分支的全历史。② 存快照：要一个跨 Pod 的存处（agentrt 库加表，或 ConfigMap 但大小有上限）；加表要先问统筹。
+- **防线**：lineage 的构建日志带 `slowest`，每次发版的冷启动耗时都可读；修完后加测试：90 天窗口的请求数不随分支数线性增长。
 
 ### TD-616
 
