@@ -333,6 +333,8 @@ spec:
         runAsGroup: 11211
         runAsNonRoot: true
         runAsUser: 11211
+      nodeSelector:
+        bifrost.io/workload-pool: general
       terminationGracePeriodSeconds: 60
       containers:
       - name: memcached

@@ -43,6 +43,12 @@ chunksCache:
   nodeSelector:
     bifrost.io/workload-pool: general
 
+# Same pool: unpinned, it was rescheduled onto ubt-k3s-01 (no pool label, the
+# control plane) on 12-03 and took a 1.2 GiB request there.
+resultsCache:
+  nodeSelector:
+    bifrost.io/workload-pool: general
+
 singleBinary:
   replicas: 1
   # 512Mi / 500m sat at the memory ceiling: GC pegged the CPU limit, /ready (1s timeout) failed and the

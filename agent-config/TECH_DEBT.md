@@ -347,7 +347,7 @@
 
 **P2 · metrics（monitoring）· 监控栈是手工 helm 装的，不在仓库渲染路径上：改它的资源、调度只能出执行卡**
 
-- **状态**：在做（指标线，2026-12-03）。Loki 已改成仓库渲染：`scripts/k3s/render-loki.sh` → `k8s/monitoring/loki/`（11 个对象，与集群现状逐字段一致；集群级的 ClusterRole/Binding 不渲染，留在原处），`install-loki.sh` 不再 helm 装 Loki。第一次 plan 被 `bifrost-applier-pod-spec` 拦下（ServiceAccount loki 能读全集群 Secret，没登记）；没用的 rules sidecar 已关、改用 default 不挂令牌。剩：kube-prometheus-stack 和 Promtail；没人用了的 SA loki、`loki-clusterrole`/`-binding` 等一张 Owner 的 RBAC 执行卡删。
+- **状态**：在做（指标线）。Loki 已完成（12-03）：`scripts/k3s/render-loki.sh` → `k8s/monitoring/loki/`，平台 applier 管（#885 清了 helm 的字段归属，两步接管 65449198、1aeebf61），rules sidecar 和能读全集群 Secret 的身份已去掉；之后 results 缓存调离 01 只走了 plan/apply，验收那条做到了。剩：kube-prometheus-stack 和 Promtail（各要一张接管卡）；没人用的 SA loki、`loki-clusterrole`/`-binding` 等一张 RBAC 执行卡删。
 - **证据**：`scripts/k3s/install-loki.sh`、`scripts/k3s/install-kube-prometheus-stack.sh` 在 Owner 电脑上跑 `helm upgrade`，渲染结果不进仓库；执行口没有 helm（`agent-config/OWNER_EXEC.md:30`），`plan_manifest` 只渲染仓库里的清单。所以监控栈里 workload 的改动全走 `owner_run_command`：12-01 两张 helm 升级卡（appr_4de3197b、appr_96164ddd，都 failed），12-03 #877（`loki-chunks-cache` 调离 01、缩到 1 GiB，平台判为 daily 卡）。审批线量过：69 张卡里同类 3 张。
 - **影响**：值得当天做的稳定性修复（01 卡死那天的缓存挪走）要等 Owner 批卡；每次改 values 都要人在电脑或手机上过一遍；helm 升级失败两次没有自动回退。
 - **修法**：把 Loki（至少两个 memcached 缓存）和 kube-prometheus-stack 的 workload 用 `helm template` 渲染进 `k8s/monitoring/`（钉 chart 版本，渲染脚本和 values 同目录），由 applier 接管字段归属，以后改资源、调度走 `plan_manifest` / `apply_manifest`。CRD 和集群级对象仍按现有路走。
