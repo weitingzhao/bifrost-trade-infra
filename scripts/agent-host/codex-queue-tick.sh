@@ -9,4 +9,10 @@ trap 'rm -rf "$tmp"' EXIT
 git -C "$infra" fetch -q origin main
 git -C "$infra" show origin/main:agent-config/TECH_DEBT.md > "$tmp/TECH_DEBT.md"
 echo "$(date -u +%FT%TZ) tick at $(git -C "$infra" rev-parse --short origin/main)"
-exec python3 "$infra/scripts/agent-host/codex-queue.py" --go --debt "$tmp/TECH_DEBT.md" "$@"
+# launchd's PATH may put a python3 without PyYAML first; take the first that has it.
+py=
+for p in python3 /usr/bin/python3 /opt/anaconda3/bin/python3; do
+  if command -v "$p" >/dev/null && "$p" -c 'import yaml' 2>/dev/null; then py=$p; break; fi
+done
+[ -n "$py" ] || { echo "no python3 with PyYAML" >&2; exit 1; }
+exec "$py" "$infra/scripts/agent-host/codex-queue.py" --go --debt "$tmp/TECH_DEBT.md" "$@"
