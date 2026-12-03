@@ -380,7 +380,7 @@ spec:
               - name: build-cache
                 mountPath: /ci-cache
             computeResources:
-              # The CPU request equals the limit: with a smaller share than it
+              # The CPU request equaled the limit until 2026-12-03: with a smaller share than it
               # was measured with, the same tests time out (2026-10-11).
               # Four CPUs since 2026-11-13: over 24 hours this step was held
               # back by its two-CPU limit in 82% of its CPU periods and used at
@@ -392,8 +392,14 @@ spec:
               # while its node of sixteen was 5-17% used; the tests are 110 s of
               # the step's 172 s, and the step is what makes a run of everything
               # 202 s against 74 s for the Go side alone.
+              # Request 3, limit 6 since 2026-12-03: the pod is pinned to the
+              # node of its workspace PVC, and a six-CPU request waited 242 s at
+              # p90 to be scheduled (216 "Insufficient cpu" events in cicd);
+              # three is the midpoint between that queue and the 2026-10-11
+              # timeouts under a smaller share. Re-measure queue p90 and test
+              # timeouts before moving it again.
               requests:
-                cpu: "6"
+                cpu: "3"
                 memory: 1Gi
               limits:
                 cpu: "6"
