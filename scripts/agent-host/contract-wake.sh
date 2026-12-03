@@ -13,8 +13,10 @@ dir=${1:?usage: contract-wake.sh <work dir> <codex thread id> [--once]}
 tid=${2:?usage: contract-wake.sh <work dir> <codex thread id> [--once]}
 once=${3:-}
 ws=${BIFROST_WORKSPACE:-$HOME/Desktop/stocks}
+self=${0:A}
 if [ "$once" = --plist ]; then
-  # Print a user LaunchAgent for this seat, paths resolved on the machine it runs on. Install:
+  # Print a user LaunchAgent for this seat, paths resolved on the machine it runs on; it runs this very copy
+  # of the script, so a separate checkout works when the shared one cannot be fast-forwarded. Install:
   #   contract-wake.sh <dir> <tid> --plist > ~/Library/LaunchAgents/<label>.plist
   #   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist
   # Undo: launchctl bootout gui/$(id -u)/<label>; rm the plist.
@@ -28,7 +30,7 @@ if [ "$once" = --plist ]; then
   <key>ProgramArguments</key>
   <array>
     <string>/bin/zsh</string><string>-l</string>
-    <string>$ws/bifrost-trade-infra/scripts/agent-host/contract-wake.sh</string>
+    <string>$self</string>
     <string>${dir:A}</string><string>$tid</string>
   </array>
   <key>EnvironmentVariables</key><dict><key>BIFROST_WORKSPACE</key><string>$ws</string></dict>

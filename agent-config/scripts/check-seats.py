@@ -15,7 +15,7 @@ ids = {r['id'] for r in rows} | {h['id'] for h in t.get('humans', [])} | {o['id'
 for r in rows:
     d = r.get('domain_id')
     if d is not None and d not in t['domain_ids']: bad.append(f"{r['id']}: unknown domain_id {d}")
-    if r['kind'] not in ('owner',): bad.append(f"{r['id']}: kind must be owner here")
+    if r['kind'] not in ('owner', 'contract'): bad.append(f"{r['id']}: kind must be owner or contract here")
 for x in t.get('temporary') or []:
     who = x.get('id') or x.get('run_key')
     if x.get('invited_by') not in ids: bad.append(f"temporary {who}: invited_by not a seat or human")
