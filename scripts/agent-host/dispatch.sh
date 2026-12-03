@@ -58,6 +58,22 @@ profile=()
 if [[ -f "$HOME/.codex/bifrost-seat.config.toml" && " $* " != *" -p "* && " $* " != *" --profile "* ]]; then
   profile=(-p bifrost-seat)
 fi
+# Explicit model/config options win. Otherwise the desk can select a grade's model through these
+# environment variables; manual and debt dispatches keep the established defaults.
+model_args=()
+effort_args=()
+has_model=false
+has_effort=false
+for arg in "$@"; do
+  case "$arg" in -m|--model|--model=*|-m?*) has_model=true ;; esac
+  case "$arg" in model_reasoning_effort=*|--config=model_reasoning_effort=*|-cmodel_reasoning_effort=*) has_effort=true ;; esac
+done
+if ! "$has_model"; then
+  model_args=(-m "${BIFROST_CODEX_MODEL:-gpt-6-astra}")
+fi
+if ! "$has_effort"; then
+  effort_args=(-c "model_reasoning_effort=${BIFROST_CODEX_EFFORT:-high}")
+fi
 # codex exec reads stdin when it is not a terminal: started in the background without </dev/null it waits
 # there forever (2026-12-02, a World dispatch hung 2 h 45 min). Resuming a run: codex -p bifrost-seat … exec resume
 # (exec resume does not take -p after it).
@@ -66,4 +82,4 @@ python3 "$wrapper" \
   --url http://192.168.10.100:30876 --session local_accccb4e-dispatch --run-key "$run_key" \
   --root "${node%%:*}" --node "$node" --description "$dir/desc.json" --report "$dir/REPORT.md" \
   --state-dir "$dir/.dispatch-$run_key" --repo "$dir" \
-  -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true -m gpt-6-astra -c model_reasoning_effort="high" ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says." </dev/null
+  -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true ${model_args[@]+"${model_args[@]}"} ${effort_args[@]+"${effort_args[@]}"} ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says." </dev/null

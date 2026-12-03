@@ -21,6 +21,11 @@ to the ordering line under its own identity. The ordering line accepts or return
 
 Usage: work-desk.py [--go] [--max N] [--per-seat-week N] [--work DIR]
 Without --go it prints what it would do and sends, acknowledges and starts nothing.
+
+Per-grade model selection: BIFROST_CODEX_SLICE_MODEL / BIFROST_CODEX_PIECE_MODEL and corresponding
+_EFFORT variables override BIFROST_CODEX_MODEL / BIFROST_CODEX_EFFORT. Unset values keep gpt-6-astra/high.
+These are operator-selected model ids, not availability or price claims. The selected pair is printed
+in dry-run output and saved in the brief; changing a host's configuration affects only future runs.
 """
 import argparse
 import importlib.util
@@ -131,7 +136,14 @@ def seat_of(sender, sessions):
     return sender
 
 
-def brief(order, seat, reply_to, slug, task_id='', questions_to=None):
+def model_choice(grade, environ=None):
+    env = os.environ if environ is None else environ
+    prefix = f'BIFROST_CODEX_{grade.upper()}'
+    return (env.get(prefix + '_MODEL') or env.get('BIFROST_CODEX_MODEL') or 'gpt-6-astra',
+            env.get(prefix + '_EFFORT') or env.get('BIFROST_CODEX_EFFORT') or 'high')
+
+
+def brief(order, seat, reply_to, slug, task_id='', questions_to=None, model=None):
     work = order.get('work') or 'LANE-DESK'
     ctx = order.get('context') or ''
     if isinstance(ctx, list):
@@ -140,6 +152,8 @@ def brief(order, seat, reply_to, slug, task_id='', questions_to=None):
     constraints = {k: order[k] for k in ('need_by', 'priority', 'needs', 'budget') if order.get(k)}
     if constraints:
         ctx += '\n工单约束：' + json.dumps(constraints, ensure_ascii=False)
+    if model:
+        ctx += f'\n执行配置：model={model[0]}，reasoning_effort={model[1]}。'
     return BRIEF.format(seat=seat, reply_to=reply_to, title=order['task'].splitlines()[0][:80], task=order['task'].strip(),
                         context=(ctx + '\n\n') if ctx else '', repo=order['repo'], grade=order['grade'], work=work,
                         acceptance='\n'.join(f'- {a}' for a in order['acceptance']), slug=slug, task_id=task_id,
@@ -256,16 +270,19 @@ def main(argv=None):
             if not (d / 'dispatch.started').exists():
                 raise RuntimeError(f'{d}: launch unconfirmed; inspect dispatch.log before retrying')
             continue  # retry an unacknowledged start without launching the same order twice
+        model = model_choice(order['grade'])
+        print(f'{mid}: model={model[0]}, reasoning_effort={model[1]}')
         week[seat] = week.get(seat, 0) + 1
         running += 1
         if a.go:
             d.mkdir(parents=True, exist_ok=True)
             reply = f'thread:{session}' if m.get('task_id') else sender
-            (d / 'BRIEF.md').write_text(brief(order, seat, reply, slug, m.get('task_id', ''), sender))
+            (d / 'BRIEF.md').write_text(brief(order, seat, reply, slug, m.get('task_id', ''), sender, model))
             with open(d / 'dispatch.log', 'w') as log:
                 process = subprocess.Popen(['bash', str(HERE / 'dispatch.sh'), str(d), order.get('work') or 'LANE-DESK',
                                             f"{order['task'].splitlines()[0][:60]}（派工台，{seat} 下单）", order['repo'], f'ready/codex-w-{slug}'],
-                                           stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                                           stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                                           env={**os.environ, 'BIFROST_CODEX_MODEL': model[0], 'BIFROST_CODEX_EFFORT': model[1]})
             (d / 'dispatch.started').write_text(str(process.pid) + '\n')
         follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
                        'summary': f'work order taken by Codex: run dir {d.name}, lands on ready/codex-w-{slug}, hands back to you'}})

@@ -25,6 +25,13 @@ ORDER = {'v': 1, 'kind': 'bifrost.work_order/v1', 'task': 'Drop descriptions fro
 
 
 class Desk(unittest.TestCase):
+    # ISSUE-121, 2026-12-03: every grade was pinned to the same model in dispatch.sh.
+    def test_grade_model_selection_and_default(self):
+        self.assertEqual(wd.model_choice('slice', {}), ('gpt-6-astra', 'high'))
+        env = {'BIFROST_CODEX_MODEL': 'general-model', 'BIFROST_CODEX_EFFORT': 'medium',
+               'BIFROST_CODEX_SLICE_MODEL': 'slice-model', 'BIFROST_CODEX_SLICE_EFFORT': 'low'}
+        self.assertEqual(wd.model_choice('slice', env), ('slice-model', 'low'))
+        self.assertEqual(wd.model_choice('piece', env), ('general-model', 'medium'))
     def test_parse(self):
         o, why = wd.parse_order(letter(ORDER))
         self.assertIsNone(why)
@@ -139,6 +146,7 @@ class Desk(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
              patch.object(wd, 'desk_session', return_value='desk'), \
              patch.object(wd.cq, 'running', return_value=0), \
+             patch.dict(wd.os.environ, {'BIFROST_CODEX_PIECE_MODEL': 'piece-model', 'BIFROST_CODEX_PIECE_EFFORT': 'medium'}), \
              patch.object(wd.subprocess, 'Popen', return_value=Mock(pid=42)) as launch:
             wd.main(['--go', '--work', t, '--max', '0'])
             self.assertFalse(any(c['tool'] == 'ack_messages' for c in calls))
@@ -147,6 +155,9 @@ class Desk(unittest.TestCase):
             brief = (wd.run_dir(t, mid) / 'BRIEF.md').read_text()
             self.assertIn('reply_to: thread:desk', brief)
             self.assertIn('task_id: ' + mid, brief)
+            self.assertIn('model=piece-model', brief)
+            self.assertEqual(launch.call_args.kwargs['env']['BIFROST_CODEX_MODEL'], 'piece-model')
+            self.assertEqual(launch.call_args.kwargs['env']['BIFROST_CODEX_EFFORT'], 'medium')
             wd.main(['--go', '--work', t])
             self.assertEqual(launch.call_count, 1)
             task['state'] = 'claimed'
