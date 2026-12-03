@@ -1,4 +1,4 @@
-# Loki for the whole K3s cluster (SingleBinary + Promtail). Chart pinned in install-loki.sh.
+# Loki for the whole K3s cluster (SingleBinary). Rendered into k8s/monitoring/loki by render-loki.sh (chart pinned there); run it after editing this file.
 deploymentMode: SingleBinary
 
 loki:

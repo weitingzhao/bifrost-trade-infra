@@ -538,6 +538,11 @@ k3s-verify-phase4-observability:
 	@chmod +x scripts/k3s/verify-phase4-observability.sh
 	KUBECONFIG=$(KUBECONFIG) PLATFORM_API=$(PLATFORM_API) ./scripts/k3s/verify-phase4-observability.sh
 
+# Loki: render, commit, then plan_manifest k8s/monitoring/loki (TD-618).
+k3s-render-loki:
+	./scripts/k3s/render-loki.sh
+
+# Promtail only; Loki is rendered (k3s-render-loki).
 k3s-install-loki:
 	@chmod +x scripts/k3s/install-loki.sh
 	KUBECONFIG=$(KUBECONFIG) ./scripts/k3s/install-loki.sh
