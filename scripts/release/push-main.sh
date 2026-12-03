@@ -636,7 +636,7 @@ fi
 if $gated; then
   rc=0
   bash "$SCAN" --root "$tmp" --repo "$repo" || rc=$?
-  # wall: script.push_main.code_health law: LAW-9 四 owner: verification reviewed: 2026-12-03 guards: a commit that raises a code-health metric over its baseline reaching main of a repository pushed by this script (no in-cluster CI before main) revoke: when every repository lands through ready/ with code-health in its CI
+  # wall: script.push_main.code_health law: LAW-9 四 owner: verification reviewed: 2026-12-03 guards: a commit that raises a code-health metric over its baseline reaching main of a repository pushed by this script (no in-cluster CI before main) revoke: when every repository lands through ready/ with code-health in its CI basis: incident:2026-10-06
   [[ "$rc" -eq 0 ]] || die "code-health refused $commit of $repo (exit $rc); nothing pushed"
 elif ! $CI_JUDGED; then
   echo "push-main: $repo has no code-health task in CI; not scanned (scan.sh is not CI's judgment of this repository: a run of it by hand says nothing about $commit)"
