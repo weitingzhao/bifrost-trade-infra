@@ -15,13 +15,11 @@
 # assessment of a card or an approval reads its items from, as
 # <repository>/<path> at main through the Gitea mirror; only the workers run
 # the assessments.
-# UNIT_SCOPE_SHADOW (main coordinator 2026-11-14: backend skip by package goes
-# shadow first): on makes the workers log, for each finished CI run of the
-# platform repository, which units the declaration says would have run and
-# whether a failing package was among those it would have skipped ("unit
-# scope shadow" in the workers' log). Nothing is skipped. Watched after the
-# sync: the workers' memory (it computes two plans for a run). Off: remove
-# the variable and sync.
+# UNIT_SCOPE_SHADOW is off (removed 2026-12-02, LANE-CI-SHADOW): STG workers
+# were OOMKilled about 60 times a day, and of the shadow's 10 "missed" in four
+# hours 7 were runs that ran every unit (a failed test-console with no failing
+# test named), so its reading was noise. To turn it back on, add
+# UNIT_SCOPE_SHADOW=on to platform-workers below and sync.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -57,8 +55,6 @@ spec:
           env:
             - name: AGENTRT_LEDGER
               value: bifrost-trade-infra/agent-config/TECH_DEBT.md
-            - name: UNIT_SCOPE_SHADOW
-              value: "on"
             - name: AGENTRT_ENV
               value: stg
             - name: AGENTRT_DSN
