@@ -81,10 +81,16 @@ def clip(text, limit):
     return text if len(b) <= limit else b[:limit].decode(errors="ignore")
 
 
-def record(scan, rule, repo, commit, now, items):
+def record(scan, rule, repo, commit, now, items, span=None):
+    """span is (since, until) for scans that read the commits of a window (origin, label);
+    the readings put the record in a window by it rather than guessing from checked_at.
+    Scans of what is on the tree now (debt, clause_refs, words) leave it out."""
     items = [{k: clip(v, MAX_BYTES[k]) if k in MAX_BYTES and isinstance(v, str) else v for k, v in it.items()} for it in items]
-    return {"scan": scan, "rule": str(rule), "repo": repo, "commit": commit, "checked_at": now,
-            "count": len(items), "records": items[:MAX_RECORDS], "truncated": len(items) > MAX_RECORDS}
+    out = {"scan": scan, "rule": str(rule), "repo": repo, "commit": commit, "checked_at": now,
+           "count": len(items), "records": items[:MAX_RECORDS], "truncated": len(items) > MAX_RECORDS}
+    if span:
+        out["since"], out["until"] = span
+    return out
 
 
 def trigger_file(rule, repo, r):
@@ -133,13 +139,13 @@ def build(names, laws, days, end, now):
         items = [attribute(repo, {"file": t["file"], "clause": "LAW-9.5", "kind": "dated_no_number" if t["dated_no_number"] else "no_origin",
                                   "ref": t["test"]}, t["commit"])
                  for t in tests if not t["s3"]]
-        out.append(record("origin", origin_scan.RULE, name, head(repo), now, items))
+        out.append(record("origin", origin_scan.RULE, name, head(repo), now, items, (since, until)))
         _, recs = label_scan.scan_repo(rule, repo, since, until)
         items = [attribute(repo, {"file": trigger_file(rule, repo, r), "clause": c, "kind": r["trigger"],
                                   "ref": f"{r['commit'][:12]} " + (f"卡#{r['card']}" if r.get("card") else "missing " + ",".join(r["missing"]))},
                            r["commit"])
                  for r in recs if r["missing"] or r["trigger"] == "referee-change" for c in r["clauses"]]
-        out.append(record("label", rule["version"], name, head(repo), now, items))
+        out.append(record("label", rule["version"], name, head(repo), now, items, (since, until)))
     if laws is not None:
         by = {}
         for r in clause_refs.scan(laws):

@@ -61,3 +61,14 @@ def test_a_shallow_clone_short_of_the_window_does_not_reach_it(tmp_path):
     law_scan_records.rs.REF = "HEAD"
     assert law_scan_records.reaches(shallow, "2026-12-01T00:00:00-06:00") is False
     assert law_scan_records.reaches(src, "2026-12-01T00:00:00-06:00") is True
+
+
+def test_window_scans_carry_the_span_they_read():
+    # 2026-12-03 audit: origin/label records had only checked_at, so a manual rerun with another
+    # --end was put in the wrong window by the readings.
+    r = law_scan_records.record("origin", 2, "bifrost-platform", "a" * 40, "2026-12-03T06:30:00Z", [],
+                                ("2026-12-02T00:00:00-06:00", "2026-12-03T00:00:00-06:00"))
+    assert (r["since"], r["until"]) == ("2026-12-02T00:00:00-06:00", "2026-12-03T00:00:00-06:00")
+    # positive control for the line above: a tree scan has no span
+    d = law_scan_records.record("debt", 2, "bifrost-trade-infra", "b" * 40, "2026-12-03T06:30:00Z", [])
+    assert "since" not in d and "until" not in d
