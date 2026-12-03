@@ -175,6 +175,21 @@ class Janitor(unittest.TestCase):
                                     self.pr("bad", None) | {"status": {"completionTime": "not-a-time"}}], [], [])
         self.assertEqual(deleted, [("pipelinerun", "old", False), ("pipelinerun", "three-days", False)])
 
+    def test_a_succeeded_gate_run_goes_after_an_hour(self) -> None:
+        # 事故 2026-12-03 (6-compute/I24): a day of land and ci-* runs was 22,438 TaskRuns and
+        # k3s-server held 14 GB of 01's 22 GB. A green gate run now goes with its pods, after 1h;
+        # a red or cancelled one, and every other pipeline, keep the day.
+        def run(name: str, ref: str, hours: float, ok: bool) -> dict:
+            return self.pr(name, hours / 24, ok) | {"spec": {"pipelineRef": {"name": ref}}}
+        deleted = self.run_janitor([run("land-ok-2h", "bifrost-land", 2, True),
+                                    run("ci-ok-2h", "bifrost-ci-platform", 2, True),
+                                    run("ci-ok-30m", "bifrost-ci-infra", 0.5, True),
+                                    run("land-red-2h", "bifrost-land", 2, False),
+                                    run("deliver-ok-2h", "bifrost-deliver-platform-prod", 2, True),
+                                    run("apply-ok-2h", "bifrost-apply-manifest", 2, True),
+                                    run("ci-red-25h", "bifrost-ci-platform", 25, False)], [], [])
+        self.assertEqual(sorted(n for _, n, _ in deleted), ["ci-ok-2h", "ci-red-25h", "land-ok-2h"])
+
     def test_pods_keep_failures_a_day(self) -> None:
         deleted = self.run_janitor([], [self.pod("ok-2h", "Succeeded", 2 / 24), self.pod("ok-30m", "Succeeded", 0.5 / 24),
                                         self.pod("bad-12h", "Failed", 0.5), self.pod("bad-2d", "Failed", 2),
@@ -230,10 +245,14 @@ class Janitor(unittest.TestCase):
         env = env_defaults()
         self.assertEqual({k: env[k] for k in ("MAX_AGE_SECONDS", "WORKSPACE_MAX_AGE_SECONDS",
                                               "WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS", "POD_MAX_AGE_SECONDS",
-                                              "FAILED_POD_MAX_AGE_SECONDS", "KEEP_PER_TASK")},
+                                              "FAILED_POD_MAX_AGE_SECONDS", "KEEP_PER_TASK",
+                                              "GATE_SUCCEEDED_MAX_AGE_SECONDS", "GATE_PIPELINES")},
                          {"MAX_AGE_SECONDS": str(DAY), "WORKSPACE_MAX_AGE_SECONDS": str(DAY),
                           "WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS": str(3 * 3600),
-                          "POD_MAX_AGE_SECONDS": "3600", "FAILED_POD_MAX_AGE_SECONDS": str(DAY), "KEEP_PER_TASK": "5"})
+                          "POD_MAX_AGE_SECONDS": "3600", "FAILED_POD_MAX_AGE_SECONDS": str(DAY), "KEEP_PER_TASK": "5",
+                          "GATE_SUCCEEDED_MAX_AGE_SECONDS": "3600", "GATE_PIPELINES": "^bifrost-(land|ci-.+)$"})
+        # a green gate run and its pods go together: no TaskRun is left walking a missing pod
+        self.assertEqual(env["GATE_SUCCEEDED_MAX_AGE_SECONDS"], env["POD_MAX_AGE_SECONDS"])
         self.assertLessEqual(int(env["WORKSPACE_MAX_AGE_SECONDS"]), int(env["MAX_AGE_SECONDS"]))
         self.assertGreaterEqual(int(env["WORKSPACE_MAX_AGE_SECONDS"]), int(env["FAILED_POD_MAX_AGE_SECONDS"]))
         role = next(d for d in yaml.safe_load_all(manifest_text()) if d and d.get("kind") == "Role")

@@ -12,6 +12,12 @@
 #     release.sh's CI gate to find: run its CI again before releasing it. The run objects are the
 #     record the Promote gate, release.sh's CI gate (TD-357), the Console run list and the
 #     wave review (scripts/release/wave_review.py) read; their workspace PVCs go in pass 4;
+#     A Succeeded run of a gate pipeline (GATE_PIPELINES: bifrost-land, bifrost-ci-*) goes after
+#     1h (GATE_SUCCEEDED_MAX_AGE_SECONDS), with its pods (事故 2026-12-03, 6-compute/I24: about
+#     2,300 runs a day kept 22,438 TaskRuns; k3s-server held 14 GB of 01's 22 GB, etcd reads
+#     took 4-6 s and the control plane stopped for 1h40m; 8,341 "pod not found" events in 3h).
+#     Their verdicts are in the evidence ledger, which release.sh's CI gate reads first. Failed
+#     and cancelled gate runs, and every other pipeline, keep MAX_AGE_SECONDS.
 #  2. deletes the pods of finished TaskRuns: a Succeeded pod after 1h (POD_MAX_AGE_SECONDS),
 #     a Failed pod after 1d (FAILED_POD_MAX_AGE_SECONDS: kept to debug a failure; Loki keeps
 #     the step logs 30d). On 2026-10-03 there were 3,248 such pods: kube-state-metrics emitted
@@ -76,6 +82,10 @@ spec:
                   value: cicd
                 - name: MAX_AGE_SECONDS
                   value: "86400"
+                - name: GATE_SUCCEEDED_MAX_AGE_SECONDS
+                  value: "3600"
+                - name: GATE_PIPELINES
+                  value: "^bifrost-(land|ci-.+)$"
                 - name: POD_MAX_AGE_SECONDS
                   value: "3600"
                 - name: FAILED_POD_MAX_AGE_SECONDS
@@ -104,6 +114,8 @@ spec:
                   [ -n "${SKIP_APK:-}" ] || apk add --no-cache kubectl jq curl >/dev/null
                   NS="${NAMESPACE:-cicd}"
                   MAX_AGE_SECONDS="${MAX_AGE_SECONDS:-86400}"
+                  GATE_SUCCEEDED_MAX_AGE_SECONDS="${GATE_SUCCEEDED_MAX_AGE_SECONDS:-${MAX_AGE_SECONDS}}"
+                  GATE_PIPELINES="${GATE_PIPELINES:-a^}"   # unset: matches no pipeline
                   POD_MAX_AGE_SECONDS="${POD_MAX_AGE_SECONDS:-3600}"
                   FAILED_POD_MAX_AGE_SECONDS="${FAILED_POD_MAX_AGE_SECONDS:-86400}"
                   WORKSPACE_MAX_AGE_SECONDS="${WORKSPACE_MAX_AGE_SECONDS:-86400}"
@@ -141,11 +153,15 @@ spec:
                     url="/apis/tekton.dev/v1/namespaces/${NS}/pipelineruns?limit=${PR_PAGE:-100}"
                     [ -n "${cont}" ] && url="${url}&continue=${cont}"
                     api_get "${url}" >"${work}/page.json"
-                    jq -r --argjson now "${NOW}" --argjson max "${MAX_AGE_SECONDS}" '
+                    jq -r --argjson now "${NOW}" --argjson max "${MAX_AGE_SECONDS}" \
+                      --argjson gmax "${GATE_SUCCEEDED_MAX_AGE_SECONDS}" --arg gate "${GATE_PIPELINES}" '
                       .items[]
                       | select(.status.completionTime != null)
                       | (try (.status.completionTime | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $done
-                      | if $done != null and ($now - $done) >= $max then "D " + .metadata.name else "K" end
+                      | ([.status.conditions[]? | select(.type == "Succeeded") | .status] == ["True"]) as $ok
+                      | ((.spec.pipelineRef.name // "") | test($gate)) as $isgate
+                      | (if $ok and $isgate then $gmax else $max end) as $lim
+                      | if $done != null and ($now - $done) >= $lim then "D " + .metadata.name else "K" end
                     ' "${work}/page.json" >>"${work}/pr.sel"
                     jq -c '.items[]
                       | select(.status.completionTime != null and .metadata.uid != null)
