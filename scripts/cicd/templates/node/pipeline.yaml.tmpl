@@ -72,6 +72,7 @@ spec:
         results:
           - name: version
             description: package.json's version, for the image's {{SHORT}}_VERSION.
+          # wall: tekton.ci-{{short}}.test law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an {{short}} change that does not pass its tests reaching main revoke: when {{short}} tests run as units blocks_as: ci_red:test basis: wall_blocks
         steps:
           - name: test
             # node:22-alpine by digest (Node >= 22.18 runs TypeScript by stripping its types).
