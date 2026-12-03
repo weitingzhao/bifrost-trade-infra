@@ -128,11 +128,14 @@ spec:
     - name: GENERATION
       value: $(params.generation)
     computeResources:
+      # Limit 4 since 2026-12-03: the platform's infracheck runs the quick
+      # tests as 4 pytest processes (INFRA_CHECK_JOBS) and used ~3.8 CPUs
+      # locally; under 2 the step was throttled 25% of its periods in 6 h.
       requests:
         cpu: 1000m
         memory: 512Mi
       limits:
-        cpu: '2'
+        cpu: '4'
         memory: 2Gi
     script: |
       #!/usr/bin/env bash
