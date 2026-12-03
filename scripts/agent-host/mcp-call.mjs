@@ -19,7 +19,7 @@ const transport = new StdioClientTransport({
   command: 'npx',
   args: ['tsx', path.join(mcp, 'src', 'index.ts')],
   cwd: mcp,
-  env: { ...process.env, PLATFORM_API_URL: process.env.PLATFORM_API_URL || 'http://192.168.10.100:30876', MCP_LAW_BRIEF: 'off' },
+  env: { ...process.env, BIFROST_WORKSPACE: ws, PLATFORM_API_URL: process.env.PLATFORM_API_URL || 'http://192.168.10.100:30876', MCP_LAW_BRIEF: 'off' },
   stderr: 'ignore',
 })
 const client = new Client({ name: 'station-script', version: '1' })
