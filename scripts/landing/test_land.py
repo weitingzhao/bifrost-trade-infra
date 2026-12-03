@@ -448,6 +448,9 @@ class Gitea:
             kw["behind"] = False  # Gitea put the branch on main: a new commit, the same change
             old, self.head = self.head, "%040x" % (int(self.head, 16) + 1)
             self.commits[self.head] = dict(self.commits[old], parent=self.main)
+            if self.older and kw.get("dropped"):  # main has the older commit's change: Gitea leaves it out
+                self.older = None
+                self.commits[self.main] = {"message": "fix: main's own\n\nChange-Id: Imain", "files": ["docs/m.md"]}
             if self.older:  # both commits get new ids, in the same order
                 was, self.older = self.older, "%040x" % (int(self.older, 16) + 1)
                 self.commits[self.older] = dict(self.commits[was], parent=self.main)
@@ -859,6 +862,19 @@ def test_a_branch_of_two_commits_is_followed_through_its_rebase():
     assert gitea.landed["change-ids"] == "Ifirst,I" + "1" * 40  # oldest first, before and after a rebase
     gitea = Gitea(two=True)
     assert run_land(gitea) == ("landed", "") and gitea.landed["change-ids"] == "Ifirst,I" + "1" * 40
+
+
+def test_a_rebase_that_drops_a_commit_main_already_has_lands_the_rest():
+    """Why: land-stbvx, 2026-12-03. ready/world-same-name-devices was cut on top of another thread's
+    change (I20de2add…) that landed first; Gitea left that commit out of the rebase, the walk of two
+    commits counted main's head as part of the change, and the run refused the branch as pushed to
+    meanwhile, though no push and no run of its own followed. Control: the same rebase while main
+    does not have the dropped change is still refused."""
+    gitea = Gitea(behind=True, two=True, dropped=True, stacked=True)
+    assert run_land(gitea) == ("landed", "")
+    assert gitea.landed["commit"] == NEXT and gitea.landed["change-ids"] == "I" + "1" * 40
+    outcome, problem = run_land(Gitea(behind=True, two=True, dropped=True))
+    assert outcome == "" and "does not hold the same changes" in problem
 
 
 def test_the_rebase_landing_on_a_newer_main_than_this_run_read_is_not_a_changed_branch():

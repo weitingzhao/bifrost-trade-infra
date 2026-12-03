@@ -570,6 +570,44 @@ spec:
                       sha = parents[0]['sha']
                   return commits[::-1], sha, ''
 
+              def without_landed(token, api, commit, ids, pages=4):
+                  """(the commits Gitea's rebase kept, oldest first, the commit they sit on, their
+                  Change-Ids) when the rebase dropped commits of the change whose Change-Ids main
+                  already has; None otherwise. A branch cut on top of another thread's change that
+                  landed first holds that change too, and Gitea leaves it out of the rebase, so the
+                  walk of len(ids) commits counted one of main's (land-stbvx, 2026-12-03). Walks
+                  down from the new head while each commit is one of the change's; main's
+                  Change-Ids are read 50 commits a page, at most `pages` pages."""
+                  want, commits, kept, sha = set(ids), [], [], commit
+                  while len(commits) < len(ids):
+                      code, row = call(token, 'GET', api + '/git/commits/' + sha)
+                      if code != 200 or not isinstance(row, dict):
+                          return None
+                      cid = change_id(((row.get('commit') or {}).get('message')) or '')
+                      if cid not in want or cid in kept:
+                          break
+                      parents = row.get('parents')
+                      if not isinstance(parents, list) or len(parents) != 1 or not re.fullmatch(
+                              r'[0-9a-f]{40}', str(parents[0].get('sha'))):
+                          return None
+                      commits.append(sha)
+                      kept.append(cid)
+                      sha = parents[0]['sha']
+                  gone = want - set(kept)
+                  if not commits or not gone:
+                      return None
+                  landed = set()
+                  for page in range(1, pages + 1):
+                      code, rows = call(token, 'GET', api + '/commits?sha=main&limit=50&page=%d&stat=false&files=false' % page)
+                      if code != 200 or not isinstance(rows, list):
+                          return None
+                      landed |= {change_id(((r.get('commit') or {}).get('message')) or '') for r in rows if isinstance(r, dict)}
+                      if gone <= landed:
+                          return commits[::-1], sha, kept[::-1]
+                      if len(rows) < 50:
+                          break
+                  return None
+
               SHARED_FILES = ('go.mod', 'go.sum', 'package.json', 'package-lock.json')
 
               def messages(token, api, shas):
@@ -1234,8 +1272,17 @@ spec:
                           if not problem:
                               again, problem = checked(token, api, commits, policy, repo, seen)
                           if not problem and sorted(again) != sorted(ids):
-                              problem = ('refused: after its rebase the branch does not hold the same changes: someone '
-                                         'pushed to it meanwhile, and that push has its own run')
+                              left = without_landed(token, api, commit, ids)
+                              if left:
+                                  commits, on, kept = left
+                                  again, problem = checked(token, api, commits, policy, repo, seen)
+                              if not problem and left and sorted(again) == sorted(kept):
+                                  print('Gitea\'s rebase dropped %s: main already has them; the run goes on with %s'
+                                        % (', '.join(i for i in ids if i not in kept), ', '.join(kept)), flush=True)
+                                  ids = [i for i in ids if i in kept]
+                              elif not problem:
+                                  problem = ('refused: after its rebase the branch does not hold the same changes: someone '
+                                             'pushed to it meanwhile, and that push has its own run')
                           if problem:
                               return {}, problem
                           skip, own = None, False
