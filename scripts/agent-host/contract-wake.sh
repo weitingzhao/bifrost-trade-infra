@@ -49,6 +49,7 @@ prompt="你的信箱有新信。读信（wait_for_messages timeout 0），处理
 unset CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_SESSION_ID CURSOR_CONVERSATION_ID CURSOR_SESSION_ID
 export CODEX_THREAD_ID=$tid
 log=$dir/wake.log
+api=${PLATFORM_API_URL:-http://192.168.10.100:30876}
 # After a turn, letters it left unread (platform away, model failed) ring the next doorbell
 # (--ring-waiting) a minute later, up to 3 turns in a row; then the doorbell waits for new mail only,
 # so a letter the seat chose not to acknowledge cannot keep waking it. A fresh start counts as after a turn.
@@ -60,6 +61,10 @@ while true; do
   rang=$?
   [ $again -gt 3 ] && again=0
   if [ $rang -eq 0 ] && mkdir "$dir/.wake.lock" 2>/dev/null; then
+    # The MCP connects once, when the turn starts; a turn started while platform-api is restarting
+    # (Recreate, one replica: ~10-20 s with no backend) spends the whole turn unable to reach it.
+    # Wait for /health (up to 3 minutes) before resuming.
+    for _ in {1..36}; do /usr/bin/curl -fsS -m 4 -o /dev/null "$api/health" && break; sleep 5; done
     echo "contract-wake: resume $tid at $(date -u +%FT%TZ)" >> "$log"
     (cd "$dir" && "$C" --profile bifrost-seat exec resume "${opts[@]}" "$tid" "$prompt") >> "$log" 2>&1 < /dev/null
     echo "contract-wake: run ended $? at $(date -u +%FT%TZ)" >> "$log"
