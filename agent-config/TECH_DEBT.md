@@ -343,6 +343,16 @@
 
 ## 条目
 
+### TD-614
+
+**P3 · plan（auto mode payload）· auto mode 规则的 environment 段节点和写入范围过时**
+
+- **状态**：开（2026-12-03，立法线；主统筹核 #855 时发现）。
+- **证据**：`agent-config/claude/auto-mode/project.autoMode.json` 的 environment 段：第 10 条 K3s 节点清单没有 ubt-k3s-07（.80）、ubt-k3s-08（.81），仍写 ubt-k3s-06（.79）2026-10-17 离开集群、是 agentd 主机（11-24 已重装重新入群，agentd 已退役）；第 18 条把 PROD 落点写成 mini-pc-a，实际首选 ubt-k3s-07、后备 prod-pool；第 22 条 Research 只写 dw_stock/features，缺 research、journal（D-Journal-Stores）；第 4 条仍写 agentd 推 attempt 分支、main 只经 push-main.sh（infra、platform 已改走 ready/）。对照 AGENT_FACTS 节点表（node_table.py 生成）。分类器拿这段当环境事实，旧内容可能误拦 journal 写入、误判节点。
+- **修法**：照 AGENT_FACTS 节点表和根 CLAUDE.md §2、§5 改这四条，和下一次装规则的执行卡一起装（改这个目录在 auto mode 开着时会被拦，要 Owner 临时切模式；单为这四条不另起一轮）。
+- **认领条件**：下次有 auto mode 规则要改、要装时一并做。
+- **防线**：environment 段的节点清单改成从 node_table.py 的输出生成，或在 check-governance-consistency.sh 里比对节点名单；装规则时一起做。
+
 ### TD-613
 
 **P3 · research（无人认领）· 回测表有几行 path_hit=false，命中计数却是 6/6**
