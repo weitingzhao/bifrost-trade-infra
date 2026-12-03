@@ -264,7 +264,7 @@ Owner **2026-08-31** 签批 D-14GF.1–6（R1）；同日 GitHub Archive + 授�
 | 闸门 | 状态 |
 |------|------|
 | `bifrost-trade-frontend/.husky/pre-commit` | ✅ legacy-css + code-health |
-| `bifrost-platform/.husky/pre-commit` | ✅ code-health（console npm prepare → husky） |
+| `bifrost-platform` | code-health 在 ready/ 合入的集群 CI 里判（本地 pre-commit 2026-12-03 删，githook.platform.code-health） |
 | `bifrost-research/.githooks/pre-commit` | ✅ `make install-hooks` |
 | Tekton `bifrost-ci-{frontend,platform,python}` | ✅ Triggers + EventListener + Gitea push webhooks |
 | python-ci CEL | ✅ 含 `bifrost-research`；code-health Task 对 research + trade-api/core/worker 跑棘轮 |

@@ -134,7 +134,7 @@ Live Re-scan 环境（可选）：`BIFROST_WORKSPACE_ROOT`（stocks 根）、`PL
 | 位置 | 状态 |
 |------|------|
 | `bifrost-trade-frontend/.husky/pre-commit` | ✅ `check:legacy-css` + `check:code-health` |
-| `bifrost-platform/.husky/pre-commit` | ✅ `check:code-health`（console `npm install` → husky） |
+| `bifrost-platform` | ready/ 合入的集群 CI 跑 code-health；本地 pre-commit 2026-12-03 删 |
 | `bifrost-research/.githooks/pre-commit` | ✅ `make install-hooks` / `make install-dev` |
 | `bifrost-ci-{frontend,platform,python}` Tekton | ✅ Triggers + Gitea push webhook；**python-ci 含 research + trade-api/core/worker** |
 
