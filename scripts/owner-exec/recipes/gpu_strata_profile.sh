@@ -37,8 +37,13 @@ systemctl restart --no-block bifrost-strata-iq3.service
 ok=0
 for i in $(seq 1 46); do
   sleep 5
-  c=$(curl -s -m 3 http://127.0.0.1:8082/props 2>/dev/null | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("n_ctx",""))
+  # Strata's /health carries max_context; /props keeps n_ctx under default_generation_settings
+  # (card #873 2026-12-03: the old top-level props.n_ctx read was always empty, so a good 256K load was rolled back).
+  c=$(curl -s -m 3 http://127.0.0.1:8082/health 2>/dev/null | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("max_context",""))
+except Exception: print("")' || true)
+  [ -n "$c" ] || c=$(curl -s -m 3 http://127.0.0.1:8082/props 2>/dev/null | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("default_generation_settings",{}).get("n_ctx",""))
 except Exception: print("")' || true)
   [ "$c" = "$CTX" ] && { ok=1; echo "serving $MODEL ctx $CTX after ~$((i*5))s"; break; }
 done
