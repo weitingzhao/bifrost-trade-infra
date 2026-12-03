@@ -16,10 +16,10 @@
 | action.gitops_sync_app.c | 影响面、可撤性 | 同步 PROD 应用 | 同上 | 0 | 签名规则覆盖 sync_apps 里列的那些应用 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.apply_manifest | 影响面、可撤性、阶段 | 执行策略里列为 C 的命名空间（PROD、data 等），以及读不到计划时兜底 | 把清单写进 PROD 或生产数据所在的命名空间 | 108 / 101 / 3 / 2 / 2，7 分钟；cicd 68、monitoring 35 | plan_manifest 先渲染；集群写身份只有平台 | 30 天 108 次介入，其中 cicd 和 monitoring 占 103 | CORE-1 不动。monitoring 改 B（决定 2026-11-30 #819 B1）；cicd 要先把裁判步骤和普通构建拆开 | 2026-11-30 |
 | action.apply_manifest.prod | 影响面、可撤性 | PROD 两个命名空间和 data（CORE-1 三、四） | 把清单写进 PROD 或生产数据所在的命名空间 | 0（另有 2 张卡没记命名空间） | plan_manifest 先渲染 | 0 | CORE-1 不动 | 2026-11-30 |
-| action.apply_manifest.undoable | 影响面、可撤性 | research、两个插件、cicd（LAW-6 一） | 研究和插件的清单写坏；cicd 里还有发布的裁判步骤（冻结、窗口检查） | cicd 68，research 和插件 0 | plan_manifest 先渲染 | cicd 30 天 68 次介入 | cicd 留到裁判步骤和普通构建拆开，再按可撤性定级；research 和插件 30 天 0 次，留到下一轮看读数 | 2026-11-30 |
+| action.apply_manifest.undoable | 影响面、可撤性 | research、两个插件、cicd（LAW-6 一） | 研究和插件的清单写坏；cicd 里还有发布的裁判步骤（冻结、窗口检查） | cicd 68，research 和插件 0 | plan_manifest 先渲染 | cicd 30 天 68 次介入 | 留 C。12-03 降过 B 又撤回：B 级不要求提交在 main（只有 C、D 传 requireOnMain），推上去的任意提交不过 CI 就能应用，cicd 里还有 apply 流水线自身，降级不满足 LAW-17 四（审计 12-03）。要降先让这几个命名空间在 B 也只认 main，那是改裁判，另提 | 2026-12-03 |
 | action.apply_manifest.x | 影响面、可撤性 | daemon Deployment，或策略外的命名空间和种类，一律拒 | 给 daemon 扩容（D10）；写进不该写的地方 | 拒在建卡时；没量 | 集群准入策略 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.create_job_from_cronjob.c | 影响面、可撤性 | Trade 的 PROD 命名空间和 data 里跑一次作业（CORE-1 三、四） | 在生产数据旁边执行写入 | 1（#842，在 platform 的 PROD） | 无 | 立法线手动重跑法巡检改等次日定时 | 删 platform PROD 那一段：CORE-1 三说 Trade 的 PROD、四说 data，都不是 platform 的 PROD；那里跑一次作业是日程已在跑的同一份模板，数据库在 data。Trade PROD 和 data 两段不动 | 2026-12-02 |
-| action.create_job_from_cronjob.undoable | 影响面、可撤性 | research 和两个插件里跑一次作业（LAW-6 一） | 一次多余的入库或构建写进研究库、行情库 | 0 | 作业是 CronJob 的同一份模板 | 0 | 留：30 天 0 次，没有代价，也就没有放松的回报；下一轮看读数 | 2026-11-30 |
+| action.create_job_from_cronjob.undoable | 影响面、可撤性 | research 和两个插件里跑一次作业（LAW-6 一） | 一次多余的入库或构建写进研究库、行情库 | 0（44 天 0 张卡；插件命名空间没有 CronJob，research 只有 research-harness） | 作业是 CronJob 的同一份模板，平台自己判级别，不经 apply 流水线 | 0 | 降成只记录、B 级（LAW-17 四：没有设它的事故，记录里没拦过；审计 12-03 判达到） | 2026-12-03 |
 | action.create_job_from_cronjob.x | 影响面 | 策略拒的命名空间，或读不到策略时 | 在不该跑作业的命名空间里跑 | 拒在建卡时；没量 | 集群 RBAC | 0 | 留（LAW-6） | 2026-11-30 |
 | action.run_probe_pod.c | 影响面、可撤性 | bifrost-stg、bifrost-prod 的探针能碰到 Monitor /control/* | 绕过审批武装实盘 | 0 | 无 | 0 | CORE-1 不动 | 2026-11-30 |
 | action.run_probe_pod.x | 影响面 | 不在允许名单里的镜像、命名空间或 env_from | 探针带着凭证去登录 | 拒在建卡时；没量 | 准入策略 | 0 | 留（LAW-6） | 2026-11-30 |
