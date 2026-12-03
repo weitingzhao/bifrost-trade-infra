@@ -55,12 +55,15 @@ spec:
               readOnly: true
             - name: platform-data
               mountPath: /app/data
+          # Recreate (platform-prod overlay) leaves no backend from the old pod's
+          # stop until this probe passes; the process answers /health about 3s
+          # after start, so a 10s period held the Service empty for ~11s more.
           readinessProbe:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
+            initialDelaySeconds: 2
+            periodSeconds: 3
           livenessProbe:
             httpGet:
               path: /health
