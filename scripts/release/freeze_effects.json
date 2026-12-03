@@ -35,7 +35,7 @@
     {
       "pipeline": "bifrost-ci-frontend",
       "task": "lint-build",
-      "taskspec_sha256": "262fcf9dbafcf18d26a39b477e5f82dbd91bd1a0baa272ae7435536a9d510d90"
+      "taskspec_sha256": "82a77eeea1b6147a4dd967d24d2646f8edbdf7c0cd30711f86322fc46069e26c"
     },
     {
       "pipeline": "bifrost-ci-platform",
