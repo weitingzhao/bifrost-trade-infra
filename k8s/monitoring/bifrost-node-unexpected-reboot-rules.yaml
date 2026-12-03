@@ -12,8 +12,11 @@
 # the wall clock, so it can move by a second without a reboot, and the series
 # has a gap while the node is down. 3600 seconds still catches a reboot when
 # Prometheus or kube-state-metrics was on that node and came back with it.
-# If kube-state-metrics has no series for the node, `unless` removes nothing
-# and the alert fires.
+# The cordon is matched to the boot by the node's IP (node-exporter's
+# instance, kube_node_info's internal_ip), not by name: the host name
+# node-exporter reports can differ from the Kubernetes node name (ubt-ai-4090
+# is the node gpu-server). If kube-state-metrics has no series for the node,
+# `unless` removes nothing and the alert fires.
 #
 # critical pages the Owner through ntfy (ADR §7): the cause can only be read
 # on the node with the Owner's key. Rule test: k8s/monitoring/rule-tests/,
@@ -35,13 +38,20 @@ spec:
         - alert: BifrostNodeUnexpectedReboot
           expr: |
             label_replace(
-              (time() - node_boot_time_seconds{job="node-exporter"} < 3600)
-                * on (instance) group_left (nodename)
-              node_uname_info{job="node-exporter"},
-              "node", "$1", "nodename", "(.+)"
+              label_replace(
+                (time() - node_boot_time_seconds{job="node-exporter"} < 3600)
+                  * on (instance) group_left (nodename)
+                node_uname_info{job="node-exporter"},
+                "node", "$1", "nodename", "(.+)"
+              ),
+              "internal_ip", "$1", "instance", "(.+):[0-9]+"
             )
-            unless on (node)
-            (max_over_time(kube_node_spec_unschedulable{job="kube-state-metrics"}[90m]) > 0)
+            unless on (internal_ip)
+            (
+              (max_over_time(kube_node_spec_unschedulable{job="kube-state-metrics"}[90m]) > 0)
+                * on (node) group_left (internal_ip)
+              max by (node, internal_ip) (max_over_time(kube_node_info{job="kube-state-metrics"}[90m]))
+            )
           for: 2m
           labels:
             severity: critical
