@@ -443,7 +443,7 @@ spec:
         app.kubernetes.io/part-of: memberlist
     spec:
       serviceAccountName: default
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       enableServiceLinks: true
       securityContext:
         fsGroup: 10001
@@ -494,8 +494,6 @@ spec:
           mountPath: /etc/loki/config
         - name: runtime-config
           mountPath: /etc/loki/runtime-config
-        - name: sc-rules-volume
-          mountPath: /rules
         - mountPath: /var/loki
           name: data
         resources:
@@ -505,35 +503,6 @@ spec:
           requests:
             cpu: 200m
             memory: 512Mi
-      - name: loki-sc-rules
-        image: docker.io/kiwigrid/k8s-sidecar:2.5.0
-        imagePullPolicy: IfNotPresent
-        env:
-        - name: METHOD
-          value: WATCH
-        - name: LABEL
-          value: loki_rule
-        - name: FOLDER
-          value: /rules
-        - name: RESOURCE
-          value: both
-        - name: WATCH_SERVER_TIMEOUT
-          value: '60'
-        - name: WATCH_CLIENT_TIMEOUT
-          value: '60'
-        - name: LOG_LEVEL
-          value: INFO
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-          readOnlyRootFilesystem: true
-        volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        - name: sc-rules-volume
-          mountPath: /rules
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -557,8 +526,6 @@ spec:
       - name: runtime-config
         configMap:
           name: loki-runtime
-      - name: sc-rules-volume
-        emptyDir: {}
       - name: data
         persistentVolumeClaim:
           claimName: loki-data-nfs

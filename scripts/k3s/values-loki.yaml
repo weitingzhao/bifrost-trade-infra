@@ -114,8 +114,8 @@ test:
 # also what the applier's admission policy allows in monitoring (TD-618).
 sidecar:
   rules:
-    enabled: true
+    enabled: false
 serviceAccount:
   create: false
   name: default
-  automountServiceAccountToken: true
+  automountServiceAccountToken: false
