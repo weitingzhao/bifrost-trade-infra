@@ -21,10 +21,10 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: ui-engine
-          # bifrost-engine:9d5b5fca9b6995980e25d36ec1adb5ade8ed3d07 (the image STG runs and step0 passed on, 2026-12-02),
+          # bifrost-engine:9fadb265998226b71b67b6f96affff14e8de5cbc (the image STG runs and step0 passed on, 2026-12-02),
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:7e083ebe487621d72a2edaa74abd57f4ae8e154b0a3800b3f2f1fe6fc08791e5
+          image: 192.168.10.73:30500/bifrost-engine@sha256:f8a6c302562e896f1ea834df682183dc71ccd373be174b644cd027d1a42aab12
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
@@ -58,3 +58,19 @@ spec:
   type: ClusterIP
   selector: {app.kubernetes.io/name: ui-engine}
   ports: [{name: http, port: 8796, targetPort: http}]
+---
+# The engine's request counts (GET /metrics: http_requests_total{handler,method,status}) for the map's interface light
+# of the ui domain, which reads that series in this namespace. Prometheus selects ServiceMonitors in every namespace by
+# the release label.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ui-engine
+  labels: {app.kubernetes.io/name: ui-engine, release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: ui-engine}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 60s
