@@ -1,7 +1,8 @@
 #!/bin/bash
 # One tick of the Codex work queue (Station, 11-station/I22), run by the LaunchAgent com.bifrost.codex-queue.
 # Reads the debts and seats as they stand on infra origin/main, not the checkout's working tree, then lets
-# codex-queue.py start what the quota allows (--max 2 at once, 5 per seat in 7 days).
+# codex-queue.py start what the quota allows (--max 2 at once, 5 per seat in 7 days), then lets work-desk.py take
+# the orders in the desk's mailbox under the same quota.
 set -euo pipefail
 infra=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
@@ -15,4 +16,6 @@ for p in python3 /usr/bin/python3 /opt/anaconda3/bin/python3; do
   if command -v "$p" >/dev/null && "$p" -c 'import yaml' 2>/dev/null; then py=$p; break; fi
 done
 [ -n "$py" ] || { echo "no python3 with PyYAML" >&2; exit 1; }
-exec "$py" "$infra/scripts/agent-host/codex-queue.py" --go --debt "$tmp/TECH_DEBT.md" "$@"
+"$py" "$infra/scripts/agent-host/codex-queue.py" --go --debt "$tmp/TECH_DEBT.md" "$@" || echo "codex-queue exited $?"
+# Then the work desk: orders sent with request_work, under the same quota (work-desk.py).
+"$py" "$infra/scripts/agent-host/work-desk.py" --go || echo "work-desk exited $?"

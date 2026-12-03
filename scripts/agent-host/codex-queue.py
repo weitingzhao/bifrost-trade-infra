@@ -103,10 +103,10 @@ WEEK_S = 7 * 24 * 3600
 
 
 def started_this_week(work, now=None):
-    """{seat: runs started in the last 7 days}, from each codex-q-* dir's BRIEF.md (invited_by, mtime)."""
+    """{seat: runs started in the last 7 days}, from each codex-q-* and codex-w-* dir's BRIEF.md (invited_by, mtime)."""
     now = time.time() if now is None else now
     out = {}
-    for b in pathlib.Path(work).glob('codex-q-*/BRIEF.md'):
+    for b in pathlib.Path(work).glob('codex-[qw]-*/BRIEF.md'):
         if now - b.stat().st_mtime > WEEK_S:
             continue
         m = re.match(r'invited_by:\s*(\S+)', b.read_text())
