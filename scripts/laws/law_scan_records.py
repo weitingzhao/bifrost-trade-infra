@@ -40,6 +40,41 @@ MAX_RECORDS = 2000
 MAX_BYTES = {"file": 300, "kind": 60, "ref": 120}
 
 
+# Each place names the commit that added it and that commit's session (Claude-Session, else
+# Claude-Transcript), so the metrics line can split a reading by line. Off until the law-scan route
+# accepts commit and session on a place: today it refuses unknown fields with 400.
+ATTRIBUTE = False
+_SESSIONS = {}
+
+
+def session_of(repo, sha):
+    """The session a commit names ("" for one made outside an agent session)."""
+    key = (str(repo), sha)
+    if key not in _SESSIONS:
+        q = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%(trailers:key=Claude-Session,valueonly,separator=%x2C)%n"
+                            "%(trailers:key=Claude-Transcript,valueonly,separator=%x2C)", sha], capture_output=True, text=True).stdout.split("\n")
+        q += ["", ""]
+        _SESSIONS[key] = (q[0] or q[1]).strip()
+    return _SESSIONS[key]
+
+
+def blamed(repo, path, line):
+    """The commit that last wrote this line at the scanned ref, or ""."""
+    if not line:
+        return ""
+    p = subprocess.run(["git", "-C", str(repo), "blame", "--porcelain", "-L", f"{line},{line}", rs.REF, "--", path],
+                       capture_output=True, text=True)
+    sha = p.stdout.split(" ", 1)[0] if p.stdout else ""
+    return sha if len(sha) == 40 else ""
+
+
+def attribute(repo, item, sha):
+    """item with commit and session added when attribution is on and the commit is known."""
+    if ATTRIBUTE and sha:
+        item = {**item, "commit": sha, "session": session_of(repo, sha)}
+    return item
+
+
 def clip(text, limit):
     """text cut to at most limit UTF-8 bytes, never inside a character."""
     b = text.encode()
@@ -81,12 +116,14 @@ def build(names, laws, days, end, now):
     rule = label_scan.load_rule()
     for name, repo in repos.items():
         tests = origin_scan.scan_repo(repo, since, until)
-        items = [{"file": t["file"], "clause": "LAW-9.5", "kind": "dated_no_number" if t["dated_no_number"] else "no_origin", "ref": t["test"]}
+        items = [attribute(repo, {"file": t["file"], "clause": "LAW-9.5", "kind": "dated_no_number" if t["dated_no_number"] else "no_origin",
+                                  "ref": t["test"]}, t["commit"])
                  for t in tests if not t["s3"]]
         out.append(record("origin", origin_scan.RULE, name, head(repo), now, items))
         _, recs = label_scan.scan_repo(rule, repo, since, until)
-        items = [{"file": trigger_file(rule, repo, r), "clause": c, "kind": r["trigger"],
-                  "ref": f"{r['commit'][:12]} " + (f"卡#{r['card']}" if r.get("card") else "missing " + ",".join(r["missing"]))}
+        items = [attribute(repo, {"file": trigger_file(rule, repo, r), "clause": c, "kind": r["trigger"],
+                                  "ref": f"{r['commit'][:12]} " + (f"卡#{r['card']}" if r.get("card") else "missing " + ",".join(r["missing"]))},
+                           r["commit"])
                  for r in recs if r["missing"] or r["trigger"] == "referee-change" for c in r["clauses"]]
         out.append(record("label", rule["version"], name, head(repo), now, items))
     if laws is not None:
@@ -99,7 +136,8 @@ def build(names, laws, days, end, now):
             by.setdefault(repo, []).append({"file": f or "register/" + r["where"].split(" ")[0], "line": int(ln) if ln.isdigit() else 0,
                                             "clause": f"{r['code']}.{r['clause']}", "kind": r["why"], "ref": r["ref"]})
         for name, repo in repos.items():
-            out.append(record("clause_refs", rs.RULE_SHA, name, head(repo), now, by.get(name, [])))
+            items = [attribute(repo, it, blamed(repo, it["file"], it["line"]) if ATTRIBUTE else "") for it in by.get(name, [])]
+            out.append(record("clause_refs", rs.RULE_SHA, name, head(repo), now, items))
     return out
 
 
