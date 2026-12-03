@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -139,14 +140,17 @@ def domain_memories(seat):
     if not domain or not tok:
         return []
     headers = {'Authorization': f'Bearer {tok}', 'X-Bifrost-Session': os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', '')}
-    req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/agentrt/memories', headers=headers)
+    # titles_only keeps the answer to the domain's index; without domain the store returns every domain's index.
+    q = urllib.parse.urlencode({'domain': domain, 'titles_only': '1'})
+    req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/agentrt/memories?{q}', headers=headers)
     with urllib.request.urlopen(req, timeout=3) as resp:
         doc = json.loads(resp.read())
     items = doc.get('memories', doc.get('items', doc if isinstance(doc, list) else []))
     titles = [m.get('title', '') for m in items if isinstance(m, dict) and m.get('domain') == domain and not m.get('retired')]
     if not titles:
         return []
-    return [f'本领域（{domain}）记忆库 {len(titles)} 条，开工前读：get_memories domain={domain}。标题：'] + ['  - ' + t for t in titles[:10]] + (['  …'] if len(titles) > 10 else [])
+    return [f'本领域（{domain}）记忆库 {len(titles)} 条。按标题挑着读：get_memories id=<id> 取单条，'
+            f'或 get_memories domain={domain} q=<关键词>；不带 q 会返回整个领域的正文。标题：'] + ['  - ' + t for t in titles[:10]] + (['  …'] if len(titles) > 10 else [])
 
 
 def extras(payload, seat):

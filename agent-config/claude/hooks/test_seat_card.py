@@ -97,6 +97,36 @@ class SeatCard(unittest.TestCase):
         self.assertIsNone(self.run_hook('not json'))
 
 
+class DomainMemories(unittest.TestCase):
+    """Origin: 2026-12-03, the local memories moved into the store (about 600 entries); the card fetched the whole
+    store index at every session start and pointed agents at a read that returns a whole domain's text."""
+
+    def test_asks_only_its_domain_titles(self):
+        import importlib.util, io
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location('seat_card', HERE / 'seat-card.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        seats = tmp / 'seats.yaml'
+        seats.write_text('seats:\n  - id: 11-station\n    domain_id: station\n')
+        seen = []
+
+        def fake_open(req, timeout=0):
+            seen.append(req.full_url)
+            body = {'memories': [{'id': 'mem_1', 'domain': 'station', 'title': 't1'}]}
+            return io.BytesIO(json.dumps(body).encode())
+
+        with mock.patch.object(mod, 'SEATS', seats), mock.patch.object(mod, 'reporter_token', lambda: 'x'), \
+                mock.patch.object(mod.urllib.request, 'urlopen', fake_open):
+            lines = mod.domain_memories('11-station')
+        self.assertIn('domain=station', seen[0])
+        self.assertIn('titles_only=1', seen[0])
+        self.assertIn('q=', lines[0])
+        self.assertEqual(lines[1], '  - t1')
+
+
 if __name__ == '__main__':
     unittest.main()
 

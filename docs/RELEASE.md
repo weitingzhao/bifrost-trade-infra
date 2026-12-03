@@ -302,6 +302,7 @@ scripts/release/push-main.sh <checkout> <sha>
 或**起任何 `bifrost-deliver-*` run** 之前都先跑它：窗口开着就等它关，或者问 Owner。窗口 ttl 5 分钟，
 持有期间每分钟续期；进程退出或到期后自然放开。只有持有者能放开窗口；清掉别人的窗口这一项已删掉
 （墙复审 wall:104）：持有者不在了，窗口到期自己放开。
+deliver-research、build-research-dagster、build-market-data、build-ib-gateway 四条流水线在 freeze-check 之后有一步 release-window 读它，窗口不是这个仓库的就拒绝；deliver-stg / prod / platform / platform-prod 没有这一步，窗口靠起 run 的一方守（platform-api `start_pipeline_run` 要求 `who` 等于持有者，`push-main.sh` 与 `release.sh` 自己查）。哪些流水线受约束以 `bifrost-platform/api/internal/delivery/release_window.go` 的 `windowPipelines` 为准。
 
 窗口在 `release.sh` 运行期间存在（`hold` 一直占到进程退出，并续期）。Research 与插件用同一个
 ConfigMap `cicd/bifrost-release-window`，`what` 写仓库名。对应流水线的第一个 task

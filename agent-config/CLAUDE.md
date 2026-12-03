@@ -235,37 +235,13 @@ git commit                      # 不带 -a
 > 35 个提交之后才发现。git 不认为整树暂存是破坏性操作（什么都没丢），所以 auto mode 的
 > [Git Destructive] 分类器不管它 —— 这条闸门补的就是这个缺口。
 
-**提交血缘（Work 尾注 2026-10-07；RULE，执行 LAW-10）**：每个提交由 git hook 自动带四个尾注，不用手写，也不要删：
-`Claude-Session`（侧栏线程 id `local_…`）、`Claude-Transcript`（CLI 会话 id = scratchpad 目录名）、
-`Change-Id`（rebase / cherry-pick / amend 都不变，按它判断「这个 lane 落地了没有」，不要按标题判断）、
-`Work`（从标题和正文提取 `TD-n` / `W-n` / `LANE-…`，多个去重，写成 `Work: TD-253, LANE-C`；一个都没有就写 `Work: unassigned`）。
-已有的 `Work:` 不改。rebase 和 cherry-pick 不改已有尾注。实现与接线：`scripts/git-hooks/`（`sh scripts/git-hooks/install.sh --check`）。
-查某个线程碰过的提交：`git log --all --format='%h %s' --grep='Claude-Session: local_…'`。
-husky 仓库（frontend、platform）新开的 worktree 不执行任何钩子，在那里提交时自己补 `--trailer`。
-线程标题（Commit Lineage 显示用）由 Stop hook `claude/hooks/report-thread-title.js` 上报（TD-197）：令牌只放
-`~/.config/bifrost/lineage-reporter.token`（600）或 `PLATFORM_REPORTER_TOKEN`，不进仓库；没有令牌就不发。
+**提交血缘（Work 尾注 2026-10-07；RULE，执行 LAW-10）**：每个提交由 git hook 自动带 `Claude-Session`、`Claude-Transcript`、`Change-Id`、`Work` 四个尾注，不手写，也不删。判断一个 lane 落没落地，按 `Change-Id`，不按标题。husky 仓库新开的 worktree 不跑钩子，在那里提交要自己补 `--trailer`。各尾注怎么取值、怎么接线，见 `scripts/git-hooks/`（`lineage.sh`；`sh scripts/git-hooks/install.sh --check`）。
 
 ### 发布窗口 — 推 main 或起 deliver 之前先看
 
-任何会话在**推 Trade 任一仓库的 `main`**、或**起任何 `bifrost-deliver-*` run** 之前，先跑：
-
-```bash
-bifrost-trade-infra/scripts/release/release.sh window   # 没有窗口 exit 0；有窗口打印持有者并 exit 1
-```
-
-Research 与插件发布用**同一个**窗口：ConfigMap `cicd/bifrost-release-window`，由 `PUT /api/v1/delivery/release-window` 写入（ttl 5 分钟，持有期间每分钟续期）。`what` 是仓库名（逗号分隔）。
-先 `release.sh hold --what <repo>`，起 run 时 `who` 用它打印的值（每个进程不同）。
-deliver-research、build-research-dagster、build-market-data、build-ib-gateway 四条流水线在 freeze-check 之后有一步 release-window 读它：窗口不是这个仓库的就拒绝。
-deliver-stg / prod / platform / platform-prod 没有这一步，窗口靠起 run 的一方守：platform-api `start_pipeline_run` 要求请求里的 `who` 等于窗口持有者
-（Owner 在 Console 批卡发版时由平台替这次 run 占窗口），`push-main.sh` 与 `release.sh` 自己查窗口。
-`release.sh stg|prod` 会先 `POST /api/v1/delivery/mirrors/sync`，再要求该 SHA 有 Succeeded 的 `ci-*`（Owner 用 `--allow-red <原因>` 放行，原因写进日志）。
-
-- **窗口开着：等它关，或者问 Owner**，不推、不起 run。进程退出或 ttl 到期后窗口自然放开；只有持有者能放开窗口，没有强清。
-- **一次发布只由一个会话执行**：窗口在 `release.sh` 运行期间由它持有（平台起的 run 由平台持有）；别的会话不并行发同一批，也不替它续跑。
-  哪些流水线受窗口约束以代码为准：`bifrost-platform/api/internal/delivery/release_window.go` 的 `windowPipelines`。
-- **Agent 进 infra 和 platform 的 main 走 `ready/<名字>`**（2026-11-13 起，`bifrost-trade-infra/docs/RELEASE.md`「怎么进 main」）：从最新的 main 牵分支，推到 `ready/<名字>`（refspec 写全），CI 在集群里跑，绿了自动进 main。这一步不读发布窗口，所以先推、进了 main 之后再持窗口。推之前先读 `bifrost-trade-infra/scripts/landing/admission.yaml`（要带什么、每一种被拒怎么办），再跑 `python3 bifrost-trade-infra/scripts/station/precheck.py <检出目录>`。
-- **别的仓库和 Owner 手推用 `bifrost-trade-infra/scripts/release/push-main.sh <checkout> [<commit>]`**（TD-341）：它查窗口（窗口开着一律不推，不分持有者），在这个提交的干净 checkout 上跑 CI 里的 code-health 扫描（CI 有这一步的仓库才扫，infra 没有），过了才推，只接受快进；推之前再查一次窗口。直接 `git push` 到 main、以及看不出推到哪个分支的 `git push`（目标里有读不出的变量、`--all`，或不写 refspec 而检出停在 main 上）由 `preflight.js` 拦截。go test 与 lint 照旧在推之前自己跑。
-- 细则见 `bifrost-trade-infra/docs/RELEASE.md`「发布窗口」。
+- 推 Trade 任一仓库的 `main`、起任何 `bifrost-deliver-*` run 之前，先跑 `bifrost-trade-infra/scripts/release/release.sh window`（没有窗口 exit 0）。**窗口开着：等它关，或者问 Owner**，不推、不起 run。**一次发布只由一个会话执行**，别的会话不并行发同一批，也不替它续跑。
+- 怎么持窗口（`release.sh hold`，起 run 时 `who` 用它打印的值）、哪些流水线受约束、`release.sh stg|prod` 先做哪些检查：`bifrost-trade-infra/docs/RELEASE.md`「发布窗口」。
+- **Agent 进 infra、platform、engine 的 main 走 `ready/<名字>`**：推之前读 `bifrost-trade-infra/scripts/landing/admission.yaml`，跑 `python3 bifrost-trade-infra/scripts/station/precheck.py <检出目录>`。这一步不读窗口，进了 main 之后再持窗口发布。**别的仓库**用 `bifrost-trade-infra/scripts/release/push-main.sh <checkout> [<commit>]`。直接 `git push` 到 main 由 `preflight.js` 拦截。细则见 RELEASE.md「怎么进 main」。
 
 > 事故：2026-09-27 两个会话同时发 core 0.24.0；2026-09-28 插件 0.61.0 的 registry tag 被另一会话覆盖。
 
