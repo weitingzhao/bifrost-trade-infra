@@ -420,7 +420,7 @@ function shellCommands(cmd) {
       }
     } else if (c === '$' && s[i + 1] === '(') {
       // A command substitution stays inside its word: `$(git rev-parse HEAD):refs/heads/ready/x` is one
-      // refspec, not a `$` and a subshell (walls review 2026-11-30, LAW-17 two). A cd in it moves nothing
+      // refspec, not a `$` and a subshell (walls review 2026-11-30, LAW-17 three). A cd in it moves nothing
       // after it, and a git push in it is still seen by the wrapped-push check (the word holds `git … push`).
       begin(false)
       let d = 0
@@ -555,7 +555,7 @@ const MAIN_REF = /^(refs\/heads\/)?main$/
 // A command substitution split into words is one refspec part: `$(git rev-parse HEAD):refs/heads/ready/x`
 // arrives as `$(git`, `rev-parse`, `HEAD):refs/heads/ready/x`. Rejoin them so the destination after the
 // colon is read; a substitution in the destination is still unclear.
-// Origin: walls review 2026-11-25 [17] (LAW-17 two): on 11-24 a push of a rev-parse sha to a ready/ branch
+// Origin: walls review 2026-11-25 [17] (LAW-17 three): on 11-24 a push of a rev-parse sha to a ready/ branch
 // was refused as unclear.
 function joinSubstitutions(tokens) {
   const out = []
@@ -900,11 +900,11 @@ function githubPushRule(cmd, cwd) {
   if (!ok) return null
   // Follow `cd <literal dir>` so the push is checked in the checkout it runs in; a cd whose target is not
   // a literal (variable, `-`, no argument, popd) leaves the directory unknown and the push unclear.
-  // Origin: walls review 2026-11-25 [19] (LAW-17 two): `cd <checkout> && git push origin …` was refused
+  // Origin: walls review 2026-11-25 [19] (LAW-17 three): `cd <checkout> && git push origin …` was refused
   // although the remote resolves the same way as with git -C.
   let dir = cwd || process.cwd()
   // `W=/abs/path; git -C $W push …`: a variable assigned a literal earlier in this same shell, at depth 0,
-  // is read by its value (walls review 2026-11-30, LAW-17 two). Anything else with a $ stays unclear.
+  // is read by its value (walls review 2026-11-30, LAW-17 three). Anything else with a $ stays unclear.
   const vars = new Map()
   const expand = text => text.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (vars.has(n) ? vars.get(n) : m))
   for (const words of commands) {
@@ -1089,7 +1089,7 @@ function kubeconfigValueAllowed(raw) {
 // A kubeconfig value written through a variable is read by what the variable holds: an assignment with a literal
 // value earlier in the same command (`KC=$HOME/.kube/bifrost-k3s.yaml; kubectl --kubeconfig $KC`), or the default
 // of `${KUBECONFIG:-…}`. The allow-list is unchanged: only ~/.kube/bifrost-k3s.yaml passes, anything unresolved is
-// still refused (walls review 2026-11-30, LAW-17 two; system guard records 11-21..11-30: 5 refusals of the
+// still refused (walls review 2026-11-30, LAW-17 three; system guard records 11-21..11-30: 5 refusals of the
 // allowed file written this way).
 function resolveKubeVars(value, text) {
   const vars = new Map()
@@ -1115,7 +1115,7 @@ function foreignKubeconfig(cmd) {
   // A value is one shell word, and a word can mix quoted and bare parts:
   // `"$HOME"/.kube/bifrost-k3s.yaml` is the allowed file. Quotes are removed
   // before the allow-list is checked; the allow-list itself is unchanged.
-  // Origin: walls review 2026-11-25 (LAW-17 two): the earlier pattern took
+  // Origin: walls review 2026-11-25 (LAW-17 three): the earlier pattern took
   // `"$HOME"` alone as the value and refused the allowed file.
   const re = /(?:^|[\s;&|`(])(?:export\s+)?KUBECONFIG=((?:"[^"]*"|'[^']*'|[^\s;&|`()<>"'])+|"[^"]*"|'[^']*')|--kubeconfig(?:=|\s+)((?:"[^"]*"|'[^']*'|[^\s;&|`()<>"'])+|"[^"]*"|'[^']*')/g
   let match

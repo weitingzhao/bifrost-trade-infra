@@ -285,14 +285,14 @@ const cases = [
   ['own', 'ALLOW', '变量里的 --kubeconfig $HOME 只读 kubeconfig', bash('K="--kubeconfig $HOME/' + KUBE_OK + '"; $K get pods')],
   ['own', 'ALLOW', '变量里的 kubectl --kubeconfig ~ 只读 kubeconfig', bash('K="kubectl --kubeconfig ~/' + KUBE_OK + '"; $K -n cicd get pvc')],
   ['own', 'ALLOW', '单引号变量里的 --kubeconfig 绝对路径', bash("K='--kubeconfig /Users/x/" + KUBE_OK + "'; $K get pods")],
-  // walls review 2026-11-30 (LAW-17 two, system guard records 11-21..11-30): the allowed file through a variable;
+  // walls review 2026-11-30 (LAW-17 three, system guard records 11-21..11-30): the allowed file through a variable;
   // the DENY rows are the controls.
   ['own', 'ALLOW', '变量赋值后 --kubeconfig $KC', bash('KC=$HOME/' + KUBE_OK + '; kubectl --kubeconfig $KC get pods')],
   ['own', 'ALLOW', '${KUBECONFIG:-默认} 是只读 kubeconfig', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/' + KUBE_OK + '}" get pods')],
   ['own', 'DENY', '变量赋值后 --kubeconfig $KC 指向别的文件', bash('KC=$HOME/.kube/admin.yaml; kubectl --kubeconfig $KC get pods')],
   ['own', 'DENY', '${KUBECONFIG:-默认} 默认是别的文件', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/.kube/admin.yaml}" get pods')],
   ['own', 'DENY', '没赋值的变量', bash('kubectl --kubeconfig $KC get pods')],
-  // walls review 2026-11-25 (LAW-17 two): a word that mixes quoted and bare parts is one value; the DENY rows are the controls.
+  // walls review 2026-11-25 (LAW-17 three): a word that mixes quoted and bare parts is one value; the DENY rows are the controls.
   ['own', 'ALLOW', 'KUBECONFIG="$HOME"/ 拼接写法只读 kubeconfig', bash('KUBECONFIG="$HOME"/' + KUBE_OK + ' kubectl get pods')],
   ['own', 'ALLOW', '--kubeconfig "${HOME}"/ 拼接写法只读 kubeconfig', bash('kubectl --kubeconfig "${HOME}"/' + KUBE_OK + ' get pods')],
   ['own', 'DENY', 'KUBECONFIG="$HOME"/ 拼接写法指向别的文件', bash('KUBECONFIG="$HOME"/.kube/admin.yaml kubectl get pods')],
@@ -355,12 +355,12 @@ const cases = [
 
   // ── 推 main 只经 push-main.sh（TD-341）──
   ['push', 'DENY', '窗口检查后直接推 main', bash('bifrost-trade-infra/scripts/release/release.sh window && git push origin abc123:refs/heads/main')],
-  // walls review 2026-11-25 [17] (LAW-17 two): a rev-parse sha pushed to a named non-main branch is clear; the main and
+  // walls review 2026-11-25 [17] (LAW-17 three): a rev-parse sha pushed to a named non-main branch is clear; the main and
   // substitution-in-destination rows are the controls.
   ['push', 'ALLOW', 'rev-parse 的 sha 推到 ready/ 分支', bash('git push origin $(git rev-parse HEAD):refs/heads/ready/x')],
   ['push', 'DENY', 'rev-parse 的 sha 推到 main', bash('git push origin $(git rev-parse HEAD):refs/heads/main')],
   ['push', 'DENY', '目标里有命令替换', bash('git push origin HEAD:$(git branch --show-current)')],
-  // walls review 2026-11-30 (LAW-17 two, system guard records 11-21..11-30): misfires on pushes to ready/ branches;
+  // walls review 2026-11-30 (LAW-17 three, system guard records 11-21..11-30): misfires on pushes to ready/ branches;
   // the main and branch-is-variable rows are the controls.
   ['push', 'ALLOW', 'heredoc 提交后 rev-parse 推 ready/', bash("git commit -q -F - <<'EOF'\nmsg\nEOF\ngit push origin $(git rev-parse HEAD):refs/heads/ready/x")],
   ['push', 'ALLOW', 'sha 前缀拼命令替换推 ready/', bash('git push origin 772a78fc$(git rev-parse HEAD | cut -c9-40):refs/heads/ready/x')],
@@ -437,11 +437,11 @@ const cases = [
   ['gitea-primary', 'ALLOW', '--git-dir 推 origin（Gitea）', bashIn(`git --git-dir ${PRIMARY.repo}/.git push origin x:refs/heads/x`, PRIMARY.outside)],
   // 同一类：看不出在哪个检出、推哪个远端时拒绝
   ['gitea-primary', 'DENY', '先 cd 再推', bashIn(`cd ${PRIMARY.repo} && git push backup v1:refs/tags/v1`, PRIMARY.outside)],
-  // walls review 2026-11-25 [19] (LAW-17 two): after a literal cd the push is checked in that checkout; the backup row above
+  // walls review 2026-11-25 [19] (LAW-17 three): after a literal cd the push is checked in that checkout; the backup row above
   // (GitHub) and the variable-cd row are the controls.
   ['gitea-primary', 'ALLOW', '先 cd 到检出再推 Gitea', bashIn(`cd ${PRIMARY.repo} && git push origin x:refs/heads/x`, PRIMARY.outside)],
   ['gitea-primary', 'ALLOW', 'cd 到变量目录再推', bashIn('cd $REPO && git push origin x:refs/heads/x', PRIMARY.outside)],
-  // walls review 2026-11-30 (LAW-17 two): a directory held in a variable assigned a literal in the same command; the
+  // walls review 2026-11-30 (LAW-17 three): a directory held in a variable assigned a literal in the same command; the
   // GitHub-remote row and the unassigned-variable row above are the controls.
   ['gitea-primary', 'ALLOW', '同一条命令里给目录变量赋值再 -C 推 Gitea', bashIn(`W=${PRIMARY.repo}; git -C $W push origin x:refs/heads/x`, PRIMARY.outside)],
   ['gitea-primary', 'DENY', '同一条命令里给目录变量赋值再推 GitHub 远端', bashIn(`W=${PRIMARY.repo}; git -C $W push backup x:refs/heads/x`, PRIMARY.outside)],
