@@ -357,6 +357,13 @@ spec:
                   rc=0
                   "$KUBECTL" diff --server-side --field-manager=bifrost-applier "$@" -f "$work/object.json" || rc=$?
                   [ "$rc" -le 1 ] || exit "$rc"
+                  # changed: kubectl diff's answer (0 same as live, 1 differs). It leaves out
+                  # managedFields, so a migration of an unchanged object reads false.
+                  jq --arg ns "$ns" --arg kind "$kind" --arg name "$name" --argjson changed "$([ "$rc" -eq 1 ] && echo true || echo false)" '
+                    map(if .namespace == $ns and .kind == $kind and .name == $name
+                      then . + {changed:$changed} else . end)
+                  ' "$objects" > "$work/objects.json"
+                  cp "$work/objects.json" "$objects"
                 else
                   "$KUBECTL" apply --server-side --field-manager=bifrost-applier "$@" -f "$work/object.json"
                   if [ "$planned" = migrate ]; then

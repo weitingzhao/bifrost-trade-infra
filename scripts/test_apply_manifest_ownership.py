@@ -22,17 +22,19 @@ elif '--dry-run=server' in a:
  if m:
   for manager in m.split(','): print(os.environ.get('CONFLICT_PREFIX', 'conflict with')+' "'+manager+'": .spec',file=sys.stderr)
   sys.exit(1)
+elif a[0]=='diff':
+ sys.exit(int(os.environ.get('DIFF_RC','0')))
 '''
 
 class Ownership(unittest.TestCase):
-    def run_case(self, manager, ns='cicd', kind='Task', op='Update', annotation=True, later=None, plural=False, mode='apply'):
+    def run_case(self, manager, ns='cicd', kind='Task', op='Update', annotation=True, later=None, plural=False, mode='apply', diff_rc=0):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)
             (p/'kubectl').write_text(FAKE)
             (p/'kubectl').chmod(0o755)
             (p/'render').write_text(json.dumps({'kind':'List','items':[{'apiVersion':'tekton.dev/v1','kind':kind,'metadata':{'name':'probe','namespace':ns}}]}))
             (p/'objects').write_text(json.dumps([{'namespace':ns,'kind':kind,'name':'probe','tier':'C'}]))
-            env=dict(os.environ, PROBE=d, MANAGER=manager, OP=op, ANNOTATIONS=json.dumps({'kubectl.kubernetes.io/last-applied-configuration':'{}'} if annotation else {}), KUBECTL=str(p/'kubectl'))
+            env=dict(os.environ, PROBE=d, MANAGER=manager, OP=op, ANNOTATIONS=json.dumps({'kubectl.kubernetes.io/last-applied-configuration':'{}'} if annotation else {}), KUBECTL=str(p/'kubectl'), DIFF_RC=str(diff_rc))
             if later is not None: env['LATER']=later
             if plural: env['CONFLICT_PREFIX']='error: Apply failed with 2 conflicts: conflicts with'
             r=subprocess.run(['sh',str(HELPER),mode,str(p/'render'),str(p/'objects')],env=env,capture_output=True,text=True)
@@ -105,3 +107,18 @@ class Ownership(unittest.TestCase):
         self.assertTrue(any(call[0] == 'diff' and '--force-conflicts' in call for call in calls))
         self.assertFalse(any(call[0] == 'annotate' for call in calls))
         self.assertFalse(any(call[0] == 'apply' and '--dry-run=server' not in call for call in calls))
+
+    def test_plan_records_whether_each_object_changes(self):
+        """2026-12-03, #880: the plan diffed every object against live but kept only the log, so a
+        takeover of 14 unchanged Tekton objects could not be told from a real change and went to a
+        card. changed carries kubectl diff's answer; apply leaves objects as planned (control)."""
+        for rc, want in ((0, False), (1, True)):
+            for manager in ('kubectl-client-side-apply', ''):
+                r, calls, objects = self.run_case(manager, mode='plan', diff_rc=rc)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIs(objects[0]['changed'], want)
+        r, _, _ = self.run_case('', mode='plan', diff_rc=2)
+        self.assertNotEqual(r.returncode, 0)
+        r, _, objects = self.run_case('', mode='apply')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('changed', objects[0])
