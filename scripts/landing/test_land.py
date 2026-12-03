@@ -1375,6 +1375,33 @@ def test_a_request_that_never_left_is_tried_again():
         m["urllib"].request.urlopen, m["time"].sleep = saved, saved_sleep
 
 
+def test_a_gitea_that_does_not_answer_is_a_refusal_not_a_crash():
+    # 事故 2026-12-03, land-2jr69: Gitea timed out on the pull request POST while 01's disk was
+    # stuck, and the run died with a TimeoutError traceback instead of refusing. call answers code
+    # 0, which pull_request turns into a refusal the admission table reads as gitea-read-failed.
+    # Positive control: an HTTP error still answers its own code.
+    import io
+    import urllib.error
+    m = module()
+
+    def stuck(req, **kw):
+        raise TimeoutError("timed out")
+
+    def gone(req, **kw):
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, io.BytesIO(b'{"message": "no"}'))
+
+    saved = m["urllib"].request.urlopen
+    try:
+        m["urllib"].request.urlopen = stuck
+        code, body = m["call"]("t", "POST", "http://example.invalid/api/v1/repos/x/pulls", {})
+        assert code == 0 and "timed out" in body["message"]
+        m["urllib"].request.urlopen = gone
+        assert m["call"]("t", "GET", "http://example.invalid/x")[0] == 404
+    finally:
+        m["urllib"].request.urlopen = saved
+    assert m["refusal_id"]("refused: could not open the pull request (0 Gitea did not answer: timed out)") == "gitea-read-failed"
+
+
 def test_a_refused_run_names_the_change_it_refused():
     """2026-11-24, the delivery lanes (箭10): a refused run carried no Change-Id, so 18 of 21
     refusals stood as sha:<revision> on a lane of their own. The pushed commit's Change-Id is read

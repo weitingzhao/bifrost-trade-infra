@@ -331,6 +331,12 @@ spec:
                       except Exception:
                           message = ''
                       return err.code, {'message': message}
+                  except (urllib.error.URLError, OSError) as err:
+                      # Gitea did not answer (a timeout, a reset, a name opened gave up on): code 0,
+                      # which every caller reads as not done, so the run refuses with "could not ..."
+                      # (gitea-read-failed) instead of dying with a traceback (事故 2026-12-03,
+                      # land-2jr69: the pull request POST timed out while 01's disk was stuck).
+                      return 0, {'message': ('Gitea did not answer: %s' % getattr(err, 'reason', err))[:300]}
 
               def values(rows):
                   return {r.get('name'): r.get('value') for r in rows or [] if isinstance(r, dict)}
