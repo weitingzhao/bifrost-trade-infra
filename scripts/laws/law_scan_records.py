@@ -98,6 +98,16 @@ def trigger_file(rule, repo, r):
     return next(iter(files), "unknown")
 
 
+def reaches(repo, since):
+    """Whether the checkout's history goes back to since: false for a shallow clone whose oldest
+    commit is newer, where the window's commits are missing and a count of 0 would be false."""
+    shallow = subprocess.run(["git", "-C", str(repo), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True).stdout.strip()
+    if shallow != "true":
+        return True
+    stamps = subprocess.run(["git", "-C", str(repo), "log", "--format=%ct", rs.REF], capture_output=True, text=True).stdout.split()
+    return bool(stamps) and int(stamps[-1]) <= dt.datetime.fromisoformat(since).timestamp()
+
+
 def head(repo):
     return subprocess.run(["git", "-C", str(repo), "rev-parse", rs.REF], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -115,6 +125,10 @@ def build(names, laws, days, end, now):
         out.append(record("debt", debt_scan.RULE, infra.name, head(infra), now, items))
     rule = label_scan.load_rule()
     for name, repo in repos.items():
+        if not reaches(repo, since):
+            # Unmeasured, not 0: no record is sent, and the reading stays unmeasured for this repository.
+            print(f"origin, label {name}: unmeasured (the checkout's history does not reach {since})", file=sys.stderr)
+            continue
         tests = origin_scan.scan_repo(repo, since, until)
         items = [attribute(repo, {"file": t["file"], "clause": "LAW-9.5", "kind": "dated_no_number" if t["dated_no_number"] else "no_origin",
                                   "ref": t["test"]}, t["commit"])

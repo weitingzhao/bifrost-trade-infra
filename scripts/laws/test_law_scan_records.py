@@ -42,3 +42,20 @@ def test_attribution_names_commit_and_session(monkeypatch):
     got = law_scan_records.attribute(".", {"file": "x.go"}, "b" * 40)
     assert got == {"file": "x.go", "commit": "b" * 40, "session": "local_x"}
     assert law_scan_records.attribute(".", {"file": "x.go"}, "") == {"file": "x.go"}
+
+# 2026-12-02 audit finding (sha256:38c8793c): the checkup clones at depth 1, the window's commits were
+# missing and origin and label posted 0 for every repository (platform had 194 places). A shallow
+# clone that does not reach the window start is unmeasured, not 0.
+def test_a_shallow_clone_short_of_the_window_does_not_reach_it(tmp_path):
+    import subprocess as sp
+    src = tmp_path / "src"
+    sp.run(["git", "init", "-q", str(src)], check=True)
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x", "PATH": "/usr/bin:/bin:/opt/homebrew/bin"}
+    for day in ("2026-11-28T12:00:00+00:00", "2026-12-02T12:00:00+00:00"):
+        sp.run(["git", "-C", str(src), "commit", "-q", "--allow-empty", "-m", day], check=True,
+               env={**env, "GIT_AUTHOR_DATE": day, "GIT_COMMITTER_DATE": day})
+    shallow = tmp_path / "shallow"
+    sp.run(["git", "clone", "-q", "--depth", "1", "file://" + str(src), str(shallow)], check=True)
+    law_scan_records.rs.REF = "HEAD"
+    assert law_scan_records.reaches(shallow, "2026-12-01T00:00:00-06:00") is False
+    assert law_scan_records.reaches(src, "2026-12-01T00:00:00-06:00") is True
