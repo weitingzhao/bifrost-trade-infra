@@ -1,7 +1,8 @@
 #!/bin/sh
 # Bifrost commit lineage trailers.
 #
-#   Claude-Session:    sidebar thread id (CLAUDE_CODE_HOST_SESSION_ID, e.g. local_…);
+#   Claude-Session:    sidebar thread id (CLAUDE_CODE_HOST_SESSION_ID, e.g. local_…), or a Codex's own
+#                      thread (CODEX_THREAD_ID) when set;
 #                      falls back to the CLI session id when there is no desktop host
 #   Claude-Transcript: CLI session id (CLAUDE_CODE_SESSION_ID) — names the transcript
 #                      file and the scratchpad directory; only when it differs from the above
@@ -38,7 +39,12 @@ add() {
 
 host=${CLAUDE_CODE_HOST_SESSION_ID-}
 cli=${CLAUDE_CODE_SESSION_ID-}
-if [ -n "$host" ]; then
+codex=${CODEX_THREAD_ID-}
+# A Codex sets CODEX_THREAD_ID for its own shell. Started from a Claude shell it also inherits that
+# session's ids, so its own thread wins; the commit is then the Codex's, not the session that started it.
+if [ -n "$codex" ]; then
+  add Claude-Session "$codex"
+elif [ -n "$host" ]; then
   add Claude-Session "$host"
   [ -n "$cli" ] && [ "$cli" != "$host" ] && add Claude-Transcript "$cli"
 elif [ -n "$cli" ]; then

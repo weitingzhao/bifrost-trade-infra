@@ -5,7 +5,7 @@
 set -eu
 hooks=$(cd "$(dirname "$0")" && pwd)
 lineage=$hooks/lineage.sh
-unset CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_SESSION_ID || true
+unset CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID || true
 
 fail=0
 say() { printf '%s\n' "$*"; }
@@ -36,6 +36,14 @@ got=$(work_of)
 want='LANE-C, TD-253, W-4, LANE-A6R'
 [ "$got" = "$want" ] || bad "multi: got [$got] want [$want]"
 git -C "$workdir" interpret-trailers --parse "$workdir/msg" | grep -q '^Change-Id: I' || bad "multi: missing Change-Id"
+
+# Origin: 2026-12-03 the 11-station-tools Codex, started from a Claude shell, first stamped the
+# starting Claude session as its Claude-Session. Its own thread must win.
+printf '%s\n' 'codex commit' > "$workdir/msg"
+(cd "$workdir" && CLAUDE_CODE_HOST_SESSION_ID=local_parent CLAUDE_CODE_SESSION_ID=cli_parent CODEX_THREAD_ID=codex-own sh "$lineage" commit-msg "$workdir/msg")
+got=$(git -C "$workdir" interpret-trailers --parse "$workdir/msg" | awk -F': ' '$1=="Claude-Session" { print $2; exit }')
+[ "$got" = "codex-own" ] || bad "codex: got Claude-Session [$got] want [codex-own]"
+git -C "$workdir" interpret-trailers --parse "$workdir/msg" | grep -q '^Claude-Transcript:' && bad "codex: parent transcript must not be stamped"
 
 # No ids.
 run none "$(printf '%s\n' 'fix a typo' '' 'nothing to track')"
