@@ -1120,10 +1120,40 @@ function foreignKubeconfig(cmd) {
   const re = /(?:^|[\s;&|`(])(?:export\s+)?KUBECONFIG=((?:"[^"]*"|'[^']*'|[^\s;&|`()<>"'])+|"[^"]*"|'[^']*')|--kubeconfig(?:=|\s+)((?:"[^"]*"|'[^']*'|[^\s;&|`()<>"'])+|"[^"]*"|'[^']*')/g
   let match
   while ((match = re.exec(text))) {
-    const value = match[1] || match[2]
+    let value = match[1] || match[2]
+    const valueStart = match.index + match[0].length - value.length
+    const inQuote = quoteAt(text, valueStart)
+    if (inQuote) {
+      // The flag sits inside a quoted string (`K="kubectl --kubeconfig <file>"`), so its value ends at that
+      // string's closing quote, not at whatever quote comes next in the command. A word that goes on right
+      // after the closing quote is still part of the value: `"…--kubeconfig <file>"x` yields `<file>x`.
+      const inner = text.slice(valueStart).match(inQuote === '"' ? /^[^\s"]*/ : /^[^\s']*/)[0]
+      let end = valueStart + inner.length
+      value = inner
+      if (text[end] === inQuote) {
+        const tail = text.slice(end + 1).match(/^(?:"[^"]*"|'[^']*'|[^\s;&|`()<>"'])*/)[0]
+        value += tail.replace(/["']/g, '')
+        end += 1 + tail.length
+      }
+      re.lastIndex = end
+    }
     if (!kubeconfigValueAllowed(resolveKubeVars(value, text))) return value
   }
   return null
+}
+
+// quoteAt reports which quote is open at index i of a shell command: '"', "'" or '' (none).
+// A backslash escapes the next character outside quotes and inside double quotes; nothing escapes inside single quotes.
+function quoteAt(text, i) {
+  let q = ''
+  for (let k = 0; k < i && k < text.length; k++) {
+    const c = text[k]
+    if (q === "'") { if (c === "'") q = ''; continue }
+    if (c === '\\') { k++; continue }
+    if (q === '"') { if (c === '"') q = ''; continue }
+    if (c === '"' || c === "'") q = c
+  }
+  return q
 }
 
 // Scripts that read the Owner's credentials (owner.env, the admin kubeconfig,

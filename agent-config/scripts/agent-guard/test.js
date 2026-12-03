@@ -300,6 +300,17 @@ const cases = [
   ['own', 'DENY', '变量里的 --kubeconfig 指向别的文件', bash('K="--kubeconfig ~/.kube/admin.yaml"; $K get pods')],
   ['own', 'DENY', '变量里的 --kubeconfig 是副本', bash('K="--kubeconfig /tmp/x/' + KUBE_OK + '"; $K get pods')],
   ['own', 'DENY', '变量里的 --kubeconfig 合并列表', bash('K="--kubeconfig ~/' + KUBE_OK + ':/tmp/a.yaml"; $K get pods')],
+  // 2026-12-03, the coordinator's read-only `kubectl logs` was refused: the value of a --kubeconfig inside a quoted
+  // variable ran on to the next double-quoted string later in the command (a `python3 -c "…"`). The ALLOW rows are
+  // the fix; the DENY rows are their positive controls (a word that goes on after the closing quote, and a foreign
+  // file later in the same command, are still read and refused; the allow-list is unchanged).
+  ['own', 'ALLOW', '变量里的 --kubeconfig 后面命令有双引号串', bash('K="kubectl --kubeconfig $HOME/' + KUBE_OK + '"; ${=K} -n data logs x | python3 -I -c "import sys"')],
+  ['own', 'ALLOW', '变量里的 --kubeconfig 后面 echo 双引号', bash('K="kubectl --kubeconfig ~/' + KUBE_OK + '"; $K get pods; echo "done"')],
+  ['own', 'ALLOW', '单引号变量里的 --kubeconfig 后面有单引号串', bash("K='--kubeconfig /Users/x/" + KUBE_OK + "'; $K get pods | grep 'a b'")],
+  ['own', 'DENY', '变量收尾引号后紧接拼出别的路径', bash('K="kubectl --kubeconfig $HOME/' + KUBE_OK + '".bak; $K get pods; echo "x"')],
+  ['own', 'DENY', '变量收尾引号后紧接引号段拼出别的路径', bash('K="kubectl --kubeconfig $HOME/' + KUBE_OK + '"\'.bak\'; $K get pods')],
+  ['own', 'DENY', '变量里的只读 kubeconfig 后面另一个 --kubeconfig 指向别的文件', bash('K="kubectl --kubeconfig ~/' + KUBE_OK + '"; $K get pods; kubectl --kubeconfig "$HOME/.kube/admin.yaml" get pods')],
+  ['own', 'DENY', '变量里的别的文件后面有双引号串', bash('K="kubectl --kubeconfig ~/.kube/admin.yaml"; $K get pods; echo "done"')],
   ['own', 'DENY', 'KUBECONFIG 指向别处的同名副本', bash('KUBECONFIG=/tmp/x/' + KUBE_OK + ' kubectl get pods')],
   ['own', 'DENY', 'export KUBECONFIG 指向别的文件后接分号', bash('export KUBECONFIG=~/.kube/admin.yaml; kubectl get pods')],
   ['own', 'DENY', 'Agent 运行 Owner 脚本 move-owner-secrets', bash('bash scripts/owner/move-owner-secrets.sh')],
