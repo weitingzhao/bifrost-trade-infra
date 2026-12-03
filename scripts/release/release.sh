@@ -520,7 +520,7 @@ db_steps_gate() {
     REFUSALS=$((REFUSALS + 1))
     return 0
   fi
-  # wall: release.db-steps-first law: LAW-17 二 guards: a release rolling out code whose database steps have not run in that environment revoke: when the database steps run as a pipeline step reviewed: 2026-12-02
+  # wall: release.db-steps-first law: LAW-17 二 guards: a release rolling out code whose database steps have not run in that environment revoke: when the database steps run as a pipeline step reviewed: 2026-12-02 basis: six-class:CORE-1 四
   exit 3
 }
 
@@ -1033,7 +1033,7 @@ step_end
 if [[ "${check_rc}" -ne 0 ]]; then
   summary
   echo "after-check FAILED — read ${OUT_DIR}; the Owner decides between a fix-forward and a rollback" >&2
-  # wall: release.after-check law: LAW-7 一 guards: a release reported passed when its after-checks (snapshot diff, health core_sha, probes) failed revoke: when the after-check runs as a pipeline step reviewed: 2026-12-02
+  # wall: release.after-check law: LAW-7 一 guards: a release reported passed when its after-checks (snapshot diff, health core_sha, probes) failed revoke: when the after-check runs as a pipeline step reviewed: 2026-12-02 basis: six-class:CORE-1 四
   exit 1
 fi
 RESULT="passed"

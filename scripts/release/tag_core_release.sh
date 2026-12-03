@@ -104,7 +104,7 @@ for pair in "local:${local_at}" "${remote}:${remote_at}"; do
     echo "REFUSED: ${tag} already exists (${where}) at ${at}, not ${sha}." >&2
     echo "Version ${version} names two different contents. Do not move the tag:" >&2
     echo "bump core's pyproject version for the newer content and release that." >&2
-    # wall: script.tag_core.one_version_one_commit law: LAW-10 三 guards: a core version tag moved to, or made for, a commit other than the one it already names, so one version would name two contents for downstreams revoke: when core's PROD tags are written by the delivery pipeline itself reviewed: 2026-12-02
+    # wall: script.tag_core.one_version_one_commit law: LAW-10 三 guards: a core version tag moved to, or made for, a commit other than the one it already names, so one version would name two contents for downstreams revoke: when core's PROD tags are written by the delivery pipeline itself reviewed: 2026-12-02 basis: irreversible
     exit 2
   fi
 done

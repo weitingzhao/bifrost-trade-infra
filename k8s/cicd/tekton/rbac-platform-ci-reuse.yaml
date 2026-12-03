@@ -4,7 +4,7 @@ metadata:
   name: tekton-platform-ci-reuse
   namespace: cicd
 ---
-# wall: rbac.tekton_platform_ci_reuse.read_only law: LAW-7 二 guards: the CI-reuse step creating, changing or deleting the runs whose verdicts it reuses, so a reused verdict is always one CI produced revoke: when CI verdicts are read from the evidence ledger instead of PipelineRuns reviewed: 2026-12-02
+# wall: rbac.tekton_platform_ci_reuse.read_only law: LAW-7 二 guards: the CI-reuse step creating, changing or deleting the runs whose verdicts it reuses, so a reused verdict is always one CI produced revoke: when CI verdicts are read from the evidence ledger instead of PipelineRuns reviewed: 2026-12-02 basis: irreversible
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

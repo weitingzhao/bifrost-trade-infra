@@ -42,7 +42,7 @@ done
 if [[ "$stage" == tools ]]; then
   exec python3 -I "$(dirname "${BASH_SOURCE[0]}")/coverage_infra.py" "${args[@]}"
 fi
-# wall: script.ci_infra.exact_inputs law: LAW-7 二 guards: a CI verdict recorded against a commit or base it did not check: a short, zero or missing SHA, or an unknown purpose, would let the evidence name nothing revoke: when the landing pipeline types and checks these params before the script runs reviewed: 2026-12-02
+# wall: script.ci_infra.exact_inputs law: LAW-7 二 guards: a CI verdict recorded against a commit or base it did not check: a short, zero or missing SHA, or an unknown purpose, would let the evidence name nothing revoke: when the landing pipeline types and checks these params before the script runs reviewed: 2026-12-02 basis: irreversible
 [[ "$revision" =~ ^[0-9a-f]{40}$ && "$revision" != 0000000000000000000000000000000000000000 ]] || exit 2
 # wall: script.ci_infra.exact_inputs.purpose dup-of: script.ci_infra.exact_inputs
 [[ "$purpose" == landing || "$purpose" == push ]] || exit 2

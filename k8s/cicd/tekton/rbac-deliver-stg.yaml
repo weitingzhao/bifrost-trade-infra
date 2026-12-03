@@ -6,7 +6,7 @@ metadata:
   labels:
     bifrost.io/purpose: stg-deliver
 ---
-# wall: rbac.tekton_deliver.scope law: LAW-6 一 guards: the delivery identity (tekton-deliver) doing what a rollout cannot undo: creating or deleting workloads, touching Secrets, or writing outside the namespaces and objects it delivers to (this Role and its dup-of Roles are its whole reach) revoke: when delivery runs as the platform action and needs no identity of its own reviewed: 2026-12-02
+# wall: rbac.tekton_deliver.scope law: LAW-6 一 guards: the delivery identity (tekton-deliver) doing what a rollout cannot undo: creating or deleting workloads, touching Secrets, or writing outside the namespaces and objects it delivers to (this Role and its dup-of Roles are its whole reach) revoke: when delivery runs as the platform action and needs no identity of its own reviewed: 2026-12-02 basis: six-class:CORE-1 二, six-class:CORE-1 三
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
