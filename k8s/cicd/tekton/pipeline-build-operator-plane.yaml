@@ -1,0 +1,148 @@
+# Build, sign and publish the operator plane for the Mac minis (L-1).
+#
+# The minis pull what an approved deploy_host_binary card desires
+# (bifrost-platform bus/hostdeploy, internal/hostupdate): a single-layer OCI
+# artifact bifrost-operator-plane:<sha12> whose manifest carries an ed25519
+# signature over "operator-plane <sha12> <digest>". This pipeline makes that
+# artifact; it deploys nothing. Its results are the values the card names.
+#
+# The signing key is the cicd Secret bifrost-build-signing (key ed25519, a
+# base64 seed); its public half is pinned on each mini as
+# ~/bifrost-agent/config/build.pub. Without the Secret the run fails at publish.
+#
+# Go's module and build caches live on ci-build-cache (NFS, kept between runs,
+# as the unit tasks use them): a run does not fetch every module from the
+# internet, which is what hung bifrost-deliver-platform-prod-1796312870's
+# install for 16 minutes.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: bifrost-build-operator-plane
+  namespace: cicd
+  labels:
+    bifrost.io/payload: platform
+    bifrost.io/purpose: operator-plane-build
+spec:
+  description: >-
+    Clone one bifrost-platform SHA from Gitea, build api/cmd/operator-plane for
+    darwin/arm64 and publish it signed to the registry.
+  params:
+    - name: revision
+      type: string
+      description: 40-character lowercase git SHA. Branch names, including main, are refused.
+    - name: giteaBase
+      type: string
+      default: http://gitea.cicd.svc.cluster.local:3000/bifrost
+    - name: registry
+      type: string
+      default: http://registry.cicd.svc.cluster.local:5000
+  results:
+    - name: version
+      value: $(tasks.publish.results.version)
+    - name: digest
+      value: $(tasks.publish.results.digest)
+    - name: public_key
+      value: $(tasks.publish.results.public_key)
+  workspaces:
+    - name: build-context
+  tasks:
+    - name: freeze-check
+      taskRef:
+        name: bifrost-release-freeze-check
+    - name: validate-revision
+      runAfter: [freeze-check]
+      taskRef:
+        name: bifrost-validate-git-sha
+      params:
+        - name: revision
+          value: $(params.revision)
+    - name: mirror-sync
+      runAfter: [validate-revision]
+      taskRef:
+        name: bifrost-gitea-mirror-sync
+      params:
+        - name: giteaBase
+          value: $(params.giteaBase)
+        - name: mirrorRepos
+          value: "bifrost-platform"
+        - name: expectSha
+          value: $(params.revision)
+        - name: expectRepo
+          value: bifrost-platform
+    - name: clone-platform
+      runAfter: [mirror-sync]
+      taskRef:
+        kind: Task
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/bifrost-platform.git
+        - name: revision
+          value: $(params.revision)
+        - name: subdir
+          value: platform
+      workspaces:
+        - name: output
+          workspace: build-context
+    - name: publish
+      runAfter: [clone-platform]
+      params:
+        - name: registry
+          value: $(params.registry)
+      workspaces:
+        - name: source
+          workspace: build-context
+      taskSpec:
+        params:
+          - name: registry
+            type: string
+        results:
+          - name: version
+          - name: digest
+          - name: public_key
+        workspaces:
+          - name: source
+        volumes:
+          - name: signing
+            secret:
+              secretName: bifrost-build-signing
+              items:
+                - key: ed25519
+                  path: ed25519
+          - name: build-cache
+            persistentVolumeClaim:
+              claimName: ci-build-cache
+        steps:
+          - name: build-sign-push
+            image: golang:1.25-bookworm
+            workingDir: $(workspaces.source.path)/platform/api
+            volumeMounts:
+              - name: signing
+                mountPath: /signing
+                readOnly: true
+              - name: build-cache
+                mountPath: /ci-cache
+            env:
+              - name: CGO_ENABLED
+                value: "0"
+              - name: GOCACHE
+                value: /ci-cache/go/build
+              - name: GOFLAGS
+                value: -mod=readonly
+            computeResources:
+              requests:
+                cpu: "1"
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+            script: |
+              #!/usr/bin/env bash
+              set -euo pipefail
+              # A module directory a month, as scripts/ci/unit-go-test in bifrost-platform.
+              export GOMODCACHE="/ci-cache/go/mod/$(date -u +%Y-%m)"
+              git config --global --add safe.directory "$(workspaces.source.path)/platform"
+              version="$(git rev-parse --short=12 HEAD)"
+              GOOS=darwin GOARCH=arm64 go build -ldflags "-X main.version=${version}" -o /tmp/operator-plane ./cmd/operator-plane
+              go run ./cmd/plane-publish -binary /tmp/operator-plane -version "${version}" \
+                -registry "$(params.registry)" -key /signing/ed25519 \
+                -results /tekton/results
