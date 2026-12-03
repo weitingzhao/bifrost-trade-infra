@@ -7,7 +7,7 @@
 # monitoring: 8222 and the exporter 7777 only; Prometheus has no reason to be a
 # NATS client.
 apiVersion: networking.k8s.io/v1
-# wall: foundation.nats-ingress law: LAW-6 一 reviewed: 2026-12-02 guards: pods outside the platform reaching the bus revoke: never while the bus carries the ledger's events
+# wall: foundation.nats-ingress law: LAW-6 一 reviewed: 2026-12-02 guards: pods outside the platform reaching the bus revoke: never while the bus carries the ledger's events basis: irreversible
 kind: NetworkPolicy
 metadata:
   name: nats-ingress

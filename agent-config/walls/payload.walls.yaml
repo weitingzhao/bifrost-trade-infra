@@ -9,6 +9,7 @@
   revoke: when the Trade API reads the cluster through the platform instead
   reviewed: 2026-12-02
   owner: foundation
+  basis: six-class:CORE-1 一
 - file: k8s/base/worker/daemon-rbac.yaml
   match: Role/daemon-lease
   wall: payload.daemon-lease
@@ -17,6 +18,7 @@
   revoke: never while D10 is BLOCKED
   reviewed: 2026-12-02
   owner: foundation
+  basis: six-class:CORE-1 一
 - file: k8s/overlays/dev/api-monitor-platform-audit-egress.yaml
   match: NetworkPolicy/api-monitor-platform-audit-egress
   wall: payload.api-monitor-audit-egress-dev
