@@ -36,7 +36,7 @@ spec:
   # wall: tekton.code-health law: LAW-9 四 owner: verification reviewed: 2026-12-03 guards: a change that raises a code-health metric over its baseline reaching main revoke: when every baseline is zero blocks_as: ci_red:code-health basis: wall_blocks
   steps:
     - name: ratchet
-      image: alpine:3.20
+      image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
       computeResources:
         requests:
           cpu: 100m
@@ -66,8 +66,10 @@ spec:
         src="${TASK_SOURCE_DIR}"
 
         # scan.sh needs bash (arrays, indirection) and git (git ls-files defines
-        # what counts as source, so gitignored vendor trees are excluded for free).
-        apk add --no-cache bash git >/dev/null 2>&1
+        # what counts as source, so gitignored vendor trees are excluded for free);
+        # the ci-infra tools image carries both. Its awk is mawk, which gave the
+        # same report as busybox awk for all ten repositories (LANE-CI-NODEWRITES).
+        command -v bash >/dev/null && command -v git >/dev/null || { echo "image lacks bash or git" >&2; exit 1; }
 
         scan="${ws}/bifrost-trade-infra/agent-config/scripts/code-health/scan.sh"
         if [ ! -f "${scan}" ]; then
