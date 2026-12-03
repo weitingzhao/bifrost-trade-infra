@@ -2,7 +2,11 @@
 # installed with kubectl client-side apply and match main; applying them once
 # through the applier hands their fields to bifrost-applier. Named
 # Kustomization (no .yaml) so the scripts that glob *.yaml here skip it.
-# Deleted again once applied.
+# Deleted again once applied. Applied in two batches: one plan's objects
+# result must stay under Tekton's 4096-byte termination message (34 objects
+# at once did not). Left out: the three deliver pipelines,
+# task-research-lint-test.yaml and task-deliver-research.yaml, whose live
+# objects differ from main; their owners apply those changes.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -12,28 +16,9 @@ resources:
   - pipeline-build-research-dagster.yaml
   - pipeline-build-research-pine.yaml
   - pipeline-build-stg.yaml
-  - pipeline-deliver-prod.yaml
-  - pipeline-deliver-research.yaml
-  - pipeline-deliver-stg.yaml
   - pipeline-smoke.yaml
   - task-code-health.yaml
   - task-deliver-platform.yaml
-  - task-deliver-research.yaml
   - task-deliver-stg.yaml
   - task-git-clone-gitea.yaml
   - task-gitea-mirror-sync.yaml
-  - task-kaniko-all-apis-stg.yaml
-  - task-kaniko-api-monitor.yaml
-  - task-kaniko-frontend-real.yaml
-  - task-kaniko-frontend.yaml
-  - task-kaniko-worker-stg.yaml
-  - task-prepare-deliver-stg.yaml
-  - task-promote-platform-images.yaml
-  - task-refresh-dockerfile-cms.yaml
-  - task-release-window.yaml
-  - task-research-lint-test.yaml
-  - task-rollout-verify-platform.yaml
-  - task-smoke.yaml
-  - task-validate-git-sha.yaml
-  - task-verify-prod-deliver.yaml
-  - task-verify-stg-deliver.yaml
