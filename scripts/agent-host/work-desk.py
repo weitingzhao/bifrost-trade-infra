@@ -9,6 +9,9 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
   --max runs at once, --per-seat-week per seat in 7 days (Owner 2026-12-02: 2 and 5). An order over quota
   stays unread and is tried again next tick.
 - segment orders, and executor local or claude, are not taken yet: the desk says so to the sender.
+- Hard needs must fit this dispatch path: network and mcp_write are wired by dispatch.sh and its seat
+  profile. Multi-repository and long-running service work have no desk contract yet; unsupported needs
+  are reported before consuming quota. Budget and deadline text still travel with the brief.
 - a letter that is not an order is acknowledged and logged.
 
 A taken order gets a run dir ~/agent-work/codex-w-<id>/ with a BRIEF.md built from the order, started with
@@ -34,6 +37,8 @@ INFRA = HERE.parents[1]
 ORDER_KIND = 'bifrost.work_order/v1'
 WORK_ID = re.compile(r'^(TD-\d+|W-\d+|LANE-[A-Z0-9]+)$')
 REPO = re.compile(r'^[a-z0-9][a-z0-9-]{1,63}$')
+# dispatch.sh enables network and forwards the executor session to its platform MCP profile.
+CODEX_NEEDS = frozenset({'network', 'mcp_write'})
 
 _spec = importlib.util.spec_from_file_location('codex_queue', HERE / 'codex-queue.py')
 cq = importlib.util.module_from_spec(_spec)
@@ -83,6 +88,9 @@ def parse_order(msg):
             return None, 'not a work order'
     if not str(o.get('task', '')).strip() or not REPO.match(str(o.get('repo', ''))):
         return None, 'an order needs task and repo'
+    needs = o.get('needs', [])
+    if not isinstance(needs, list) or any(not isinstance(n, str) or not n.strip() for n in needs):
+        return None, 'needs must be a list of non-empty capability names'
     for item in o.get('context') or []:
         if isinstance(item, str) and item.startswith('work: '):
             o['work'] = item.removeprefix('work: ').strip()
@@ -104,6 +112,9 @@ def decide(order, seat, week, running, max_runs, per_seat_week):
         return 'decline', 'segment orders go to Claude, which the desk does not take yet (quota 2026-12-02)'
     if order.get('executor', 'any') not in ('any', 'codex'):
         return 'decline', f"executor {order.get('executor')} is not taken yet; codex is"
+    missing = sorted(set(order.get('needs') or []) - CODEX_NEEDS)
+    if missing:
+        return 'decline', f"Codex desk cannot provide required capabilities: {', '.join(missing)}; supported: {', '.join(sorted(CODEX_NEEDS))}"
     if running >= max_runs:
         return 'wait', f'{running} Codex runs going, max {max_runs}'
     if week.get(seat, 0) >= per_seat_week:

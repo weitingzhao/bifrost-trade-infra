@@ -40,6 +40,46 @@ class Desk(unittest.TestCase):
         self.assertEqual(wd.decide({**ORDER, 'grade': 'segment'}, 's', {}, 0, 2, 5)[0], 'decline')
         self.assertEqual(wd.decide({**ORDER, 'executor': 'local'}, 's', {}, 0, 2, 5)[0], 'decline')
 
+    # ISSUE-121, 2026-12-03: multi_repo and even an unknown hard need were accepted by the single-repo desk.
+    def test_hard_needs_match_dispatch_capabilities_before_quota(self):
+        for needs in ([], ['network'], ['network', 'mcp_write', 'network']):
+            self.assertEqual(wd.decide({**ORDER, 'needs': needs}, 's', {}, 0, 2, 5)[0], 'take')
+        for need in ('multi_repo', 'long_running', 'unknown_capability'):
+            verdict, reason = wd.decide({**ORDER, 'needs': ['network', need]}, 's', {}, 2, 2, 5)
+            self.assertEqual(verdict, 'decline')
+            self.assertIn(need, reason)
+
+    # Same finding's input controls: invalid needs must not crash a tick or become character-by-character needs.
+    def test_malformed_needs_are_reported(self):
+        for needs in ('network', [None], [''], {}):
+            with self.subTest(needs=needs):
+                order, error = wd.parse_order({'spec': {**ORDER, 'needs': needs}})
+                self.assertIsNone(order)
+                self.assertIn('needs', error)
+
+    # ISSUE-121: a declined typed order returns a result but starts no process and spends no slot.
+    def test_unsupported_task_returns_reason_without_starting_executor(self):
+        task = {'task_id': 'm_01M8XJPVHHQ5P28BDAGZMAVRDE', 'from': 'thread:owner',
+                'to': 'thread:desk', 'state': 'queued', 'position': 1,
+                'spec': {**ORDER, 'needs': ['multi_repo']}}
+        calls = []
+        def fake(c, s):
+            call = c[0]
+            calls.append(call)
+            value = {'tasks': [task]} if call['tool'] == 'list_tasks' else {'messages': []}
+            return [{'tool': call['tool'], 'text': json.dumps(value)}]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
+             patch.object(wd, 'desk_session', return_value='desk'), \
+             patch.object(wd.cq, 'running', return_value=0), patch.object(wd.subprocess, 'Popen') as launch:
+            wd.main(['--go', '--work', t])
+            launch.assert_not_called()
+            self.assertFalse(list(pathlib.Path(t).glob('codex-w-*')))
+            sent = next(c['args'] for c in calls if c['tool'] == 'send_message')
+            self.assertEqual(sent['type'], 'deliver')
+            self.assertEqual(sent['task_id'], task['task_id'])
+            self.assertIn('multi_repo', sent['deliver']['done'])
+            self.assertEqual(calls[-1]['tool'], 'ack_messages')
+
     def test_seat_and_brief(self):
         self.assertEqual(wd.seat_of('thread:local_f6f0', {'11-station': 'local_f6f0'}), '11-station')
         self.assertEqual(wd.seat_of('thread:local_x', {'11-station': 'local_f6f0'}), 'thread:local_x')
