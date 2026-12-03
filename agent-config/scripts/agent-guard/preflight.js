@@ -214,12 +214,20 @@ const TERMINATE_TARGET = new RegExp(
  *  `pip install celery`、`grep celery` 这类提到名字的写法不算。 */
 const SEGMENT = '(?:^|[;&|`(\\n])\\s*(?:sudo\\s+)?'
 const PACKAGE_RUNNER = new RegExp(SEGMENT + '(?:(?:bash|sh)\\s+)?\\S*\\brun_(?:frontend|backend)\\.sh\\b')
+/** run_platform.py started at the head of a command segment: after env assignments, nohup / exec / env,
+ *  and python / python3 / uv run with their flags. `sed -n 1,20p run_platform.py` only names it.
+ *  Origin: 2026-12-03 per-incident count, both refusals of 11-30 and 12-01 were sed / grep reading the file. */
+const PLATFORM_RUNNER = new RegExp(
+  SEGMENT +
+    '(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*(?:(?:nohup|exec|env)\\s+)*' +
+    '(?:(?:uv\\s+run(?:\\s+[^\\s;&|]+)*?\\s+)?python3?(?:\\.\\d+)?(?:\\s+-\\S+)*\\s+)?\\S*\\brun_platform\\.py\\b',
+)
 
 function devServiceRules(cmd) {
   // 只读命令、以及写文件命令的正文，都不是"要执行的动作"。D10 规则不享受此豁免。
   if (isRead(cmd) || isFileWrite(cmd)) return null
 
-  if (/\brun_platform\.py\b/.test(cmd)) {
+  if (PLATFORM_RUNNER.test(cmd)) {
     return '直接长跑整包 `run_platform.py` 会与 bdev 拆分 session 双开抢端口、留下 T 状态孤儿 —— 用 `bdev restart platform`'
   }
   if (/(^|[\s/&;])(\.\/)?start\.sh\b/.test(cmd) || /run-local-ui\.sh\b/.test(cmd)) {
@@ -1300,7 +1308,7 @@ function evaluate(payload, readMounts = readMountTable) {
     // wall: preflight.shared-worktree law: LAW-5 九 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30 basis: incident:2026-09-22, guard_blocks
     const sw = sharedWorktreeRules(cmd)
     if (sw) return { deny: true, kind: 'shared-worktree', wall: 'preflight.shared-worktree', reason: sw }
-    // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30 basis: guard_blocks
+    // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-12-03 basis: incident:2026-10-13, incident:2026-10-14, guard_blocks
     const pm = pushMainRule(cmd, payload.cwd)
     if (pm) return { deny: true, kind: 'push-main', wall: 'preflight.push-main', reason: pm }
     // wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30 basis: guard_blocks

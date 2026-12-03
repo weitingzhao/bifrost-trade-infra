@@ -175,6 +175,13 @@ const cases = [
     bash('python3 -c "open(\'' + 'k8s/overlays/stg/' + 'daemon-scale-zero.patch.yaml' + '\', \'w\').write(\'\')"')],
   // ── dev-services 应拦截 ──
   ['dev', 'DENY', 'python run_platform.py', bash('python scripts/run_platform.py')],
+  // 出处：2026-12-03 逐次核 dev-services，11-30、12-01 两次拦截都是读源码；下面四条是 ALLOW 那两条的阳性对照。
+  ['dev', 'DENY', 'cd 之后 python3 跑 run_platform.py', bash('cd bifrost-platform && python3 scripts/run_platform.py')],
+  ['dev', 'DENY', '环境变量 + nohup 跑 run_platform.py', bash('PORT=8780 nohup python3 -u scripts/run_platform.py &')],
+  ['dev', 'DENY', 'uv run 跑 run_platform.py', bash('uv run --with pyyaml python scripts/run_platform.py')],
+  ['dev', 'DENY', '直接执行 ./run_platform.py', bash('cd scripts; ./run_platform.py')],
+  ['ok', 'ALLOW', 'cd 之后 sed 读 run_platform.py', bash('cd /x/foundation-walls-tag && cat api/a.go; sed -n 50,170p scripts/run_platform.py; sed -n 1,40p scripts/b.py')],
+  ['ok', 'ALLOW', 'cd 之后 grep 读 run_platform.py', bash('cd /x/console && grep -n "apiTarget" vite.config.ts | head -3; grep -n "8780" ../scripts/run_platform.py | head -10')],
   ['dev', 'DENY', PK + ' -f ' + SVC_API, bash(PK + ' -f ' + SVC_API)],
   ['dev', 'DENY', K + ' $(pgrep ' + SVC_CON + ')', bash(K + ' $(pgrep -f ' + SVC_CON + ')')],
   ['dev', 'DENY', '裸 port-forward 9090', bash('kubectl port-forward -n monitoring svc/prom 9090:9090')],
