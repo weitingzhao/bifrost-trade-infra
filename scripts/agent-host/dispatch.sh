@@ -20,6 +20,14 @@ for cand in python3 /opt/anaconda3/bin/python3 /usr/bin/python3; do
   if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import yaml' 2>/dev/null; then py="$cand"; break; fi
 done
 [[ -n "$py" ]] || { echo "dispatch.sh: no python3 with PyYAML (the entry card needs it)" >&2; exit 2; }
+# The wrapper starts `codex` by name. Under launchd the PATH has no ChatGPT.app, and the run exited 127 before it
+# began; put the bundled CLI's directory on PATH when codex is not already there.
+if ! command -v codex >/dev/null 2>&1; then
+  for cdir in "${CODEX_BIN:+$(dirname "${CODEX_BIN}")}" /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin "$HOME/.local/bin"; do
+    if [[ -n "$cdir" && -x "$cdir/codex" ]]; then PATH="$cdir:$PATH"; export PATH; break; fi
+  done
+fi
+command -v codex >/dev/null 2>&1 || { echo "dispatch.sh: no codex CLI on PATH or in ChatGPT.app" >&2; exit 2; }
 "$py" "$infra/scripts/agent-host/codex-card.py" "$dir"
 python3 - "$dir/desc.json" "$task" "$repo" "$branch" "$node" <<'PY'
 import json, sys
