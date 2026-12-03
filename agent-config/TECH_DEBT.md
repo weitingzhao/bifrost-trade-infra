@@ -412,7 +412,7 @@
 - **修法**：每个领域一个 `<领域>/assembly` 入口（Lent / Build / Gates / Mount），server 只 import 入口；没有可写席位的领域由 Foundation 代建、交领域审。
 - **防线**：先做只报的读数（server 非入口引用数，进地图每日存档）；跑两周有证据后，按 LAW-9 三把「只减不增」的棘轮提给 Owner。
 - **验收**：上面的 `go list` 计数为 0。
-- **下一步**：交付、验证、血缘剩余 3 处；12-14 前降到 24 以内。
+- **下一步**：12-02 夜推了 ready：血缘（`47b2e19e`）、交付（`4e536eb9`、`9dfd5dae`）、验证（`ed97ac6d`）、payload（`b17ef4a9`）、算力（`9ee60bf2`，算力线接手维护）、协调（`486a33f9`，沟通线接手维护）；全部合入后剩 25 条，其中审批 20 条由审批线放进 `owner/assembly`（12-14 前），其余是计划 2、`agentrt/planwiring` 1、`releasepolicy` 1（只剩信任根文件 `actions_wire.go`、`release_policy*.go` 在用，不动）。
 
 ### TD-603
 
@@ -428,7 +428,7 @@
 
 **P1 · foundation · 状态存在整份 JSON 的 ConfigMap 里：逼近 1MiB 上限、每写一条重写整份、审计读口只看得到最近 500 条**
 
-- **状态**：未开始（方案待和审批线一起定）。
+- **状态**：审计一半已做完：记录进 `agentrt.audit_record`（`dd25cbd9`），`GET /audit` 先读表（`333535e0`），停写审计文档（`58d1b824`，12-02 23:00 CT 上 PROD；之后两个审计 ConfigMap 不再变）。审批和问题已双写成行（`dac315b6`），一致性读数 `GET /readings/record-rows`（`321e0b76`）；切读新表、停写旧 ConfigMap 归审批线。
 - **证据**：PROD `bifrost-platform-prod` 有 141 个 `platform-state-*` ConfigMap，共约 3MB；最大的 questions 545KB、audit-workers 454KB、approvals 427KB、patrol 320KB（2026-12-02 临时读数；ConfigMap 上限 1MiB）。`api/internal/actuation/audit.go:42` `maxAuditRecords = 500`，`audit.go:278-286` 每条记录都 `json.MarshalIndent` 全部记录后 `statefile.WriteFile` 整份写回。记录本身没丢：`emit` 每条打一行日志进 Loki，`server/ops_events_wire.go:22` 经 `actionrecord.SayAudit` 把操作者、动作、状态写进事件账本；丢的是 `GET /audit` 只看得到最近 500 条，而且账本那条不带 target、detail、origin。12 个包这样用：actuation、agentthreads、approvals、catalog、checklist、cidomains、dataclone、operatorplane、patrol、promote、questions、releasepolicy。限流事故（12-01，k8sstate 5/10）就发生在这条路上。
 - **修法**：按条追加的记录（审计、审批、问题）搬进 Postgres：审计读口改读事件账本（扩充 `actionrecord` 已写的那条，补上 target、detail、origin），停写审计 ConfigMap，审批和问题进各自的表（迁移只增不删，Foundation 落迁移、审批线定表）；ConfigMap 只留小的配置类状态。迁移期双写、读新表，核对一致后停写旧 ConfigMap。
 - **防线**：k8sstate 写入前检查大小，超过 512KB 报警（只报）；加一条测试：审计记录数超过 500 时一条都不丢。
