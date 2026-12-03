@@ -1243,44 +1243,44 @@ function evaluate(payload, readMounts = readMountTable) {
 
   // wall: preflight.nas law: CORE-1 二 guards: 读到 NAS 上未加密、含 Secret 的备份 revoke: never reviewed: 2026-11-30
   const nas = nasGuard(toolName, input, cmd, readMounts)
-  if (nas) return { deny: true, kind: 'nas', reason: nas }
+  if (nas) return { deny: true, kind: 'nas', wall: 'preflight.nas', reason: nas }
 
   // wall: preflight.owner law: CORE-1 二 guards: Agent 读 Owner 凭证或用别的 kubeconfig 写集群 revoke: never reviewed: 2026-11-30
   const owner = ownerCredentialGuard(toolName, input, cmd)
-  if (owner) return { deny: true, kind: 'owner', reason: owner }
+  if (owner) return { deny: true, kind: 'owner', wall: 'preflight.owner', reason: owner }
 
   // wall: preflight.approval law: CORE-1、LAW-6 二 guards: Agent 绕开 bifrost-approve 弹窗自己批卡、拿 admin 令牌 revoke: never reviewed: 2026-11-30
   const approval = approvalGuard(toolName, input, cmd)
-  if (approval) return { deny: true, kind: 'approval', reason: approval }
+  if (approval) return { deny: true, kind: 'approval', wall: 'preflight.approval', reason: approval }
 
   if (cmd) {
     // wall: preflight.dev-services law: LAW-16 二 guards: 双开抢端口、留孤儿进程、手动 port-forward 造成假健康 revoke: bdev 托管不再存在时 reviewed: 2026-11-30
     const dev = devServiceRules(cmd)
-    if (dev) return { deny: true, kind: 'dev-services', reason: dev }
+    if (dev) return { deny: true, kind: 'dev-services', wall: 'preflight.dev-services', reason: dev }
     // wall: preflight.shared-worktree law: LAW-5 九 guards: 共享检出里别的会话的在制品被并进无关提交 revoke: 每个会话有自己的检出时 reviewed: 2026-11-30
     const sw = sharedWorktreeRules(cmd)
-    if (sw) return { deny: true, kind: 'shared-worktree', reason: sw }
+    if (sw) return { deny: true, kind: 'shared-worktree', wall: 'preflight.shared-worktree', reason: sw }
     // wall: preflight.push-main law: LAW-9 三 guards: 绕过 ready/ 和 CI 直推 main revoke: Gitea 上 main 受保护、只认合入流水线时 reviewed: 2026-11-30
     const pm = pushMainRule(cmd, payload.cwd)
-    if (pm) return { deny: true, kind: 'push-main', reason: pm }
+    if (pm) return { deny: true, kind: 'push-main', wall: 'preflight.push-main', reason: pm }
     // wall: preflight.gitea-primary law: LAW-16 四 guards: 从本机推 GitHub 让 Gitea 和 GitHub 分叉 revoke: GitHub 推送地址在所有检出里都被禁时 reviewed: 2026-11-30
     const gp = githubPushRule(cmd, payload.cwd)
-    if (gp) return { deny: true, kind: 'gitea-primary', reason: gp }
+    if (gp) return { deny: true, kind: 'gitea-primary', wall: 'preflight.gitea-primary', reason: gp }
     if (locked) {
       // wall: preflight.d10 law: CORE-1 一 guards: 实盘下单、daemon 扩容、改 D10 守卫补丁 revoke: never reviewed: 2026-11-30
       const d10 = d10Rules(cmd)
-      if (d10) return { deny: true, kind: 'D10', reason: d10 }
+      if (d10) return { deny: true, kind: 'D10', wall: 'preflight.d10', reason: d10 }
     }
   }
 
   if (locked && /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(String(toolName))) {
     const f = d10FileRule(String(input.file_path ?? input.notebook_path ?? ''))
-    if (f) return { deny: true, kind: 'D10', reason: f }
+    if (f) return { deny: true, kind: 'D10', wall: 'preflight.d10', reason: f }
   }
 
   if (locked) {
     const m = d10McpRule(toolName, input)
-    if (m) return { deny: true, kind: 'D10', reason: m }
+    if (m) return { deny: true, kind: 'D10', wall: 'preflight.d10', reason: m }
   }
 
   return { deny: false }
@@ -1349,11 +1349,67 @@ function denyMessage(kind, reason) {
   )
 }
 
+// WALL_OF_KIND is the declared wall id (the `// wall:` lines in evaluate) of
+// each refusal kind, for a verdict that does not carry one.
+const WALL_OF_KIND = {
+  nas: 'preflight.nas',
+  owner: 'preflight.owner',
+  approval: 'preflight.approval',
+  'dev-services': 'preflight.dev-services',
+  'shared-worktree': 'preflight.shared-worktree',
+  'push-main': 'preflight.push-main',
+  'gitea-primary': 'preflight.gitea-primary',
+  D10: 'preflight.d10',
+}
+
+// LEAD_WORDS are words that only start the real command: an env assignment's
+// helpers, a shell change of directory, a privilege wrapper.
+// SUBCOMMAND_PROGRAMS have subcommands; any other program's next word is an
+// argument (a file name, a host) and stays out of the category.
+const SUBCOMMAND_PROGRAMS = new Set(['git', 'kubectl', 'bdev', 'helm', 'docker', 'npm', 'pnpm', 'yarn', 'go', 'gh', 'tea', 'argocd', 'tkn', 'k3s', 'systemctl', 'launchctl', 'brew', 'codex', 'claude'])
+
+const LEAD_WORDS = new Set(['cd', 'env', 'sudo', 'command', 'exec', 'nohup', 'time', 'npx', 'then', 'do', 'if', 'sh', 'bash', 'zsh'])
+
+// blockCategory is what kind of call was refused, never the call itself: for a
+// shell command the program and, for one of SUBCOMMAND_PROGRAMS, its
+// subcommand (git-push, kubectl-get, bdev-kill), taken from the first part of
+// the command that is not a lead word, each a lowercase word or left out; for any other tool the tool's name.
+// Paths, flags, quoted text and values never enter it.
+function blockCategory(payload) {
+  const toolName = String((payload && payload.tool_name) || '')
+  const input = (payload && payload.tool_input) || {}
+  const cmd = String(input.command ?? (payload && payload.command) ?? '')
+  const word = /^[a-z][a-z0-9_-]{0,23}$/
+  if (cmd && (!toolName || toolName === 'Bash')) {
+    for (const part of cmd.split(/&&|\|\||[;|\n(){}`]/)) {
+      const words = part.trim().split(/\s+/).filter(Boolean)
+      let i = 0
+      while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]) || LEAD_WORDS.has(words[i]) || words[i].startsWith('-'))) {
+        i += words[i] === 'cd' ? 2 : 1
+      }
+      if (i >= words.length) continue
+      const prog = path.basename(words[i]).toLowerCase()
+      if (!word.test(prog)) continue
+      let j = i + 1
+      while (j < words.length && words[j].startsWith('-')) j += /^-[A-Za-z]$/.test(words[j]) && prog === 'git' ? 2 : 1
+      const sub = SUBCOMMAND_PROGRAMS.has(prog) && j < words.length && word.test(words[j]) ? words[j] : ''
+      return 'shell:' + (sub ? `${prog}-${sub}` : prog)
+    }
+    return 'shell'
+  }
+  const name = toolName.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 80)
+  return name || '-'
+}
+
 // blockLogLine is one line of the local block log: when, which rule, which
-// session. No command text, so nothing a command carried lands in the log.
-function blockLogLine(kind, payload, now) {
+// session, which declared wall, what kind of call. No command text, so
+// nothing a command carried lands in the log. A reader of the first three
+// columns reads the line as before.
+function blockLogLine(kind, payload, now, wall) {
   const session = String((payload && payload.session_id) || '-').replace(/[^\w.-]/g, '_')
-  return `${now.toISOString()}\t${String(kind || '-').replace(/\s/g, '_')}\t${session}\n`
+  const k = String(kind || '-').replace(/\s/g, '_')
+  const w = String(wall || WALL_OF_KIND[kind] || '-').replace(/[^\w.-]/g, '_')
+  return `${now.toISOString()}\t${k}\t${session}\t${w}\t${blockCategory(payload)}\n`
 }
 
 // logBlock appends that line under ~/.bifrost-dev/logs, outside every
@@ -1362,11 +1418,11 @@ function blockLogLine(kind, payload, now) {
 // log must never change a verdict.
 // Origin: 2026-11-20, the decoupling line's gate inventory had to count
 // refusals by scanning session transcripts.
-function logBlock(kind, payload) {
+function logBlock(kind, payload, wall) {
   try {
     const dir = path.join(require('node:os').homedir(), '.bifrost-dev', 'logs')
     fs.mkdirSync(dir, { recursive: true })
-    fs.appendFileSync(path.join(dir, 'agent-guard-blocks.log'), blockLogLine(kind, payload, new Date()))
+    fs.appendFileSync(path.join(dir, 'agent-guard-blocks.log'), blockLogLine(kind, payload, new Date(), wall))
   } catch {}
 }
 
@@ -1407,7 +1463,7 @@ function main() {
 
   if (!verdict.deny) process.exit(0)
 
-  logBlock(verdict.kind, payload)
+  logBlock(verdict.kind, payload, verdict.wall)
   const message = denyMessage(verdict.kind, verdict.reason)
   const event = String(
     payload?.hook_event_name || (/beforeShellExecution|beforeMCPExecution/.test(raw) ? 'before' : ''),
@@ -1434,4 +1490,4 @@ function main() {
 }
 
 if (require.main === module) main()
-module.exports = { nasMountPoints, nasPathRule, nasGuard, readMountTable, evaluate, githubRepoOf, blockLogLine, d10Status }
+module.exports = { nasMountPoints, nasPathRule, nasGuard, readMountTable, evaluate, githubRepoOf, blockLogLine, blockCategory, d10Status }

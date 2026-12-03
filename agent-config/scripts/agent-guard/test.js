@@ -636,14 +636,45 @@ console.log('\n── 拦截日志的一行 ──')
 {
   const { blockLogLine } = require(GUARD)
   const line = blockLogLine('owner', { session_id: 'abc-1', tool_input: { command: 'cat secret' } }, new Date('2026-11-21T00:00:00Z'))
-  const want = '2026-11-21T00:00:00.000Z\towner\tabc-1\n'
+  const want = '2026-11-21T00:00:00.000Z\towner\tabc-1\tpreflight.owner\tshell:cat\n'
   const ok = line === want && !line.includes('secret')
   ok ? pass++ : fail++
   console.log(`  ${ok ? '✓' : '✗'} ${JSON.stringify(line)}${ok ? '' : `   ← 期望 ${JSON.stringify(want)}`}`)
   const odd = blockLogLine('gitea-primary', { session_id: 'a\tb\nc' }, new Date('2026-11-21T00:00:00Z'))
-  const ok2 = odd === '2026-11-21T00:00:00.000Z\tgitea-primary\ta_b_c\n'
+  const ok2 = odd === '2026-11-21T00:00:00.000Z\tgitea-primary\ta_b_c\tpreflight.gitea-primary\t-\n'
   ok2 ? pass++ : fail++
   console.log(`  ${ok2 ? '✓' : '✗'} 会话号里的制表符和换行被替换 ${JSON.stringify(odd)}`)
+}
+// Origin: 2026-12-02, the plan line's wall review could not tell which declared wall or what kind of call
+// a refusal was: the block log line gains the wall id and a category made of words only.
+console.log('\n── 拦截日志的墙和类别 ──')
+{
+  const { blockLogLine, blockCategory, evaluate: ev } = require(GUARD)
+  const cases = [
+    ['git push 带 -C 和环境变量', { tool_name: 'Bash', tool_input: { command: 'FOO=1 git -C /x/y push origin HEAD:main' } }, 'shell:git-push'],
+    ['先 cd 再 kubectl', { tool_name: 'Bash', tool_input: { command: 'cd /tmp && kubectl get pods -A' } }, 'shell:kubectl-get'],
+    ['bdev kill', { tool_name: 'Bash', tool_input: { command: 'bdev kill platform-api' } }, 'shell:bdev-kill'],
+    ['口令不进类别', { tool_name: 'Bash', tool_input: { command: 'PGPASSWORD=hunter2 psql "postgres://u:hunter2@h/db"' } }, 'shell:psql'],
+    ['大写的值不当子命令', { tool_name: 'Bash', tool_input: { command: 'curl Secret123' } }, 'shell:curl'],
+    ['编辑工具只记工具名', { tool_name: 'Edit', tool_input: { file_path: '/secret/place.yaml' } }, 'Edit'],
+    ['MCP 工具记工具名', { tool_name: 'mcp__bifrost-kubernetes__cordon_node', tool_input: { node: 'n1' } }, 'mcp__bifrost-kubernetes__cordon_node'],
+    ['Cursor 的 shell 事件', { hook_event_name: 'beforeShellExecution', command: 'git add -A' }, 'shell:git-add'],
+  ]
+  for (const [name, payload, want] of cases) {
+    const got = blockCategory(payload)
+    const ok = got === want && !got.includes('hunter2') && !got.includes('Secret')
+    ok ? pass++ : fail++
+    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${got}${ok ? '' : `   ← 期望 ${want}`}`)
+  }
+  // every refusal names the wall its `// wall:` line declares
+  const v = ev({ tool_name: 'Bash', tool_input: { command: 'git add -A' }, cwd: '/tmp' })
+  const okW = v.deny && v.wall === 'preflight.shared-worktree'
+  okW ? pass++ : fail++
+  console.log(`  ${okW ? '✓' : '✗'} 拦截结果带墙 id ${v.wall}`)
+  const line = blockLogLine(v.kind, { session_id: 's1', tool_name: 'Bash', tool_input: { command: 'git add -A' } }, new Date('2026-12-02T00:00:00Z'), v.wall)
+  const okL = line === '2026-12-02T00:00:00.000Z\tshared-worktree\ts1\tpreflight.shared-worktree\tshell:git-add\n'
+  okL ? pass++ : fail++
+  console.log(`  ${okL ? '✓' : '✗'} ${JSON.stringify(line)}`)
 }
 // Origin: 决定 2026-12-01 #826 — the D10 status lives in bifrost-platform/config/d10.yaml; a missing
 // file, a missing entry or any value but UNLOCKED stays BLOCKED.
