@@ -237,7 +237,10 @@ spec:
             (
               time() - bifrost_maintainer_last_success_timestamp_seconds{maintainer="platform/prod/patrol-autopilot/cert-expiry-check"} > 1209600
             )
-            or absent_over_time(bifrost_maintainer_last_success_timestamp_seconds{maintainer="platform/prod/patrol-autopilot/cert-expiry-check"}[14d])
+            # 9d, not 14d: Prometheus keeps 10d, so a longer window reads the
+            # same as 10d. A rollout clears the gauge until the next Monday
+            # pass, at most 7d later; 9d covers that.
+            or absent_over_time(bifrost_maintainer_last_success_timestamp_seconds{maintainer="platform/prod/patrol-autopilot/cert-expiry-check"}[9d])
           for: 30m
           labels:
             severity: warning

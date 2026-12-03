@@ -1,0 +1,39 @@
+# promtool unit test for BifrostMaintainerPatrolCertExpiryStale.
+# Origin: TD-611 (metrics inventory 2026-12-02) — the absent branch read 14d
+# while Prometheus keeps 10d. Run: make check-alert-rules.
+rule_files:
+  - bifrost-maintainer-rules.yaml
+
+evaluation_interval: 1h
+
+tests:
+  - name: a gauge cleared by a rollout and back within 7 days does not fire
+    interval: 1h
+    input_series:
+      # Success at t=0, the pod rolls at 24h, the next Monday pass lands at 168h.
+      - series: 'bifrost_maintainer_last_success_timestamp_seconds{maintainer="platform/prod/patrol-autopilot/cert-expiry-check"}'
+        values: '0x24 _x143 604800x48'
+    alert_rule_test:
+      - eval_time: 167h
+        alertname: BifrostMaintainerPatrolCertExpiryStale
+        exp_alerts: []
+
+  - name: a gauge that stays gone 9 days after a rollout fires
+    interval: 1h
+    input_series:
+      # Last sample at 23h; 9 days later (239h) the window holds none.
+      - series: 'bifrost_maintainer_last_success_timestamp_seconds{maintainer="platform/prod/patrol-autopilot/cert-expiry-check"}'
+        values: '0x23 _x230'
+    alert_rule_test:
+      - eval_time: 230h
+        alertname: BifrostMaintainerPatrolCertExpiryStale
+        exp_alerts: []
+      - eval_time: 241h
+        alertname: BifrostMaintainerPatrolCertExpiryStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              maintainer: platform/prod/patrol-autopilot/cert-expiry-check
+            exp_annotations:
+              summary: "cert-expiry-check has not succeeded for 14 days"
+              description: "The skill cron is Monday 06:00. 14 days is twice that week."

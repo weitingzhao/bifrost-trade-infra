@@ -416,7 +416,7 @@
 
 **P3 · metrics · 几条告警的窗口和环境混用会误报或漏报，还留着一个过期的演练对象**
 
-- **状态**：开（指标线盘点，2026-12-02）。
+- **状态**：开（指标线盘点，2026-12-02）。两条混环境规则已分开（597accd8），cert-expiry 的窗口已收进保存期（9d，带 `rule-tests/maintainer-cert-expiry.test.yaml`）；剩演练对象。
 - **证据**：`k8s/monitoring/bifrost-alerting-rules.yaml:1233` `BifrostTraefikNoBackend503` 是 critical、会推手机，没有 `for:`，按原始计数器加 `offset 5m` 算。已核：10 天里响的两段都是真事件（12-01 20:22 芝加哥 trade-stg 6 分钟；12-02 10:18 trade-prod 8 分钟，ubt-k3s-08 掉线），不是抖动，不加 `for:`。`:1088` IB 期权缓存、`:1127` PlatformAuthNotLoaded 不分 STG/PROD 命名空间。`bifrost-maintainer-rules.yaml:235` 用 `absent_over_time[14d]`，长过保存期 10 天。`drills/bus-alert-delivery-drill-2026-11-20.yaml` 的 PrometheusRule `bifrost-bus-alert-delivery-drill` 还在集群里（12-02 查），规则过了 11-21 不再响，但与正式规则重名。`td-d2-postgres-rules.yaml` 不是死文件：它是 TD-134 备好待上的规则，随 TD-134 走。
 - **修法**：两条混环境的规则按 namespace 分开；窗口改到保存期内；演练对象等下一次监控栈 helm 升级的执行卡顺手删（单独为它出 D 级卡不值），删了对象再删仓库里的文件。
 - **防线**：每条改动带 promtool 用例（`rule-tests/`）。
