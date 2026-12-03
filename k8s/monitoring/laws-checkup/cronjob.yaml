@@ -69,7 +69,10 @@ data:
             git("init", "-q", str(d))
             # The law scans walk the commits of yesterday's Chicago day: three days of history
             # cover it (a depth-1 clone left them out and origin and label read 0, 12-02).
-            git("-C", str(d), "fetch", "-q", f"--shallow-since={SINCE}", f"{GITEA}/{u['repo']}.git", u["commit"])
+            try:
+                git("-C", str(d), "fetch", "-q", f"--shallow-since={SINCE}", f"{GITEA}/{u['repo']}.git", u["commit"])
+            except RuntimeError:  # no commit in the three days: the tip alone (the scans see its date)
+                git("-C", str(d), "fetch", "-q", "--depth", "1", f"{GITEA}/{u['repo']}.git", u["commit"])
             git("-C", str(d), "checkout", "-q", "FETCH_HEAD")
             names.append(u["repo"])
         except RuntimeError as e:  # one repository that cannot be read must not hide the others
