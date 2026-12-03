@@ -32,6 +32,43 @@ from comment_scan import markers_for  # noqa: E402
 HERE = pathlib.Path(__file__).resolve().parent
 SEP = "\x1e"
 CARD = re.compile(r"(?m)^\s*卡\s*[:：]\s*#?([0-9]+)")
+CARD_LINE = re.compile(r"(?m)^\s*卡\s*[:：](.*)$")
+LINKS = HERE / "card_links.yaml"
+CHANGE_ID = re.compile(r"(?m)^Change-Id:\s*(I[0-9a-f]{40})\s*$")
+
+
+def cards_in(message):
+    """Every card number on the message's 卡 lines, in order ("卡：#867 #878" names two)."""
+    out = []
+    for line in CARD_LINE.findall(message):
+        for n in re.findall(r"#?([0-9]+)", line):
+            if int(n) not in out:
+                out.append(int(n))
+    return out
+
+
+def load_links(path=LINKS):
+    """Cards tied to commits after they landed (card_links.yaml): a message cannot change, and the
+    card that approves a referee change is often numbered after its commits. An entry names the
+    commit by its Change-Id, which landing keeps when it rebases."""
+    p = pathlib.Path(path)
+    if not p.exists():
+        return []
+    return [l for l in (yaml.safe_load(p.read_text()) or {}).get("links", []) if l.get("change_id") and l.get("card")]
+
+
+def link_cards(rec, links):
+    """Adds the cards linked to rec's commit by its Change-Id."""
+    for l in links:
+        if rec.get("change_id") and l["change_id"] == rec["change_id"]:
+            n = int(l["card"])
+            if n not in rec.setdefault("cards", []):
+                rec["cards"].append(n)
+            rec.setdefault("card", n)
+            rec["linked"] = True
+            if "卡" in rec["missing"]:
+                rec["missing"] = [m for m in rec["missing"] if m != "卡"]
+    return rec
 
 
 def load_rule(path=HERE / "commit_labels.yaml"):
@@ -175,9 +212,12 @@ def check_commit(rule, sha, message, files):
         if t.get("settled_by") and re.search(t["settled_by"], message, re.M):
             continue
         rec = {"commit": sha, "trigger": t["id"], "clauses": t["clauses"], "missing": missing}
-        m = CARD.search(message)
-        if m:
-            rec["card"] = int(m.group(1))
+        cid = CHANGE_ID.search(message)
+        if cid:
+            rec["change_id"] = cid.group(1)
+        cards = cards_in(message)
+        if cards:
+            rec["card"], rec["cards"] = cards[0], cards
         if missing or "卡" in t["labels"]:
             out.append(rec)
     return out
@@ -192,7 +232,7 @@ def executed_cards(path):
     return {int(a["number"]) for a in items if a.get("status") == "executed" and a.get("number") is not None}
 
 
-def scan_repo(rule, repo, since, until):
+def scan_repo(rule, repo, since, until, links=()):
     p = subprocess.run(["git", "-C", str(repo), "log", rs.REF, f"--since={since}", f"--until={until}", "--no-merges",
                         "-M", "-p", "-U0", f"--format={SEP}%H%n%B{SEP}"], capture_output=True, text=True)
     parts = p.stdout.split(SEP)
@@ -204,7 +244,7 @@ def scan_repo(rule, repo, since, until):
             n += 1
         for r in check_commit(rule, sha, message, files):
             r["repo"] = repo.name
-            out.append(r)
+            out.append(link_cards(r, links))
     return n, out
 
 
@@ -224,8 +264,9 @@ def main(argv=None):
     rule = load_rule()
     since, until, label = window.bounds(a.days, a.end)
     total, recs = 0, []
+    links = load_links()
     for repo in rs.repos():
-        n, r = scan_repo(rule, repo, since, until)
+        n, r = scan_repo(rule, repo, since, until, links)
         total += n
         recs += r
     done = executed_cards(a.approvals)
@@ -235,7 +276,8 @@ def main(argv=None):
     for r in missing:
         by[r["trigger"]] = by.get(r["trigger"], 0) + 1
     no_card = sum(1 for r in referee if r["missing"])
-    no_approval = None if done is None else sum(1 for r in referee if r.get("card") not in done)
+    # Settled when any card it names, in its message or in card_links.yaml, is an executed approval.
+    no_approval = None if done is None else sum(1 for r in referee if not set(r.get("cards", [])) & done)
     report = {"rule": f"commit_labels@{rule['version']}", "ref": a.ref, "window": label, "triggering_commits": total,
               "missing": len(missing), "by_trigger": by,
               "referee": {"changes": len(referee), "no_card_label": no_card,

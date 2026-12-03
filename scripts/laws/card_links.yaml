@@ -1,0 +1,12 @@
+# Cards tied to commits after they landed (read by label_scan.py; LAW-17 五).
+# A commit message cannot change, and the approval card for a referee change is often numbered
+# after its commits (the commits cite the proposal or the misfires). The line whose change it is
+# adds one entry per commit: its Change-Id (kept when landing rebases), the executed card, and why.
+# label_scan counts the commit as carrying a 卡 label, and settled when the card is executed.
+links:
+  - change_id: Ifdc445d47c1c1bd3bd026913f096e79f889b640f
+    card: 884
+    why: bifrost-trade-infra release rules paths.json for #867, signed as rp-20261203-2037
+  - change_id: I9ccd75b99411602c4f43b1ae64ca428f7b3df919
+    card: 884
+    why: bifrost-trade-infra release rules template.json for #867 (its message cites the misfires), signed as rp-20261203-2037

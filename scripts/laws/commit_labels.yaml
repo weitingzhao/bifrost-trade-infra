@@ -9,7 +9,7 @@
 #   三问：会发生（11-22 发生过）；现有检查不看内容；机器比人多知道全部历史
 #   开源候选：kustomize 不行，因为它不渲染 helm 钩子
 #   准入：不加就跑不通（第一条）
-#   卡：#829
+#   卡：#829            (every number on the line counts; a card numbered after the commit goes in card_links.yaml)
 # Globs are fnmatch (* crosses /), matched against repository-relative paths in every scanned
 # repository. A trigger is a change in the commit (an added file or an added line under a path) that
 # makes the labels below it owed. A commit that matches a trigger and lacks any of its labels

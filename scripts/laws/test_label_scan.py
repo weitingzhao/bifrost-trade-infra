@@ -136,3 +136,25 @@ def test_record_only_downgrade_owes_no_card():
     assert [r["trigger"] for r in plain] == ["referee-change"]
     settled = label_scan.check_commit(RULE, "b" * 40, "c\n\nWall-Change: record-only ratchet.hardcoded-facts\n", files)
     assert settled == []
+
+
+# Card #884, 2026-12-03: the commits of a release-rules relaxation cited the proposal and its misfires
+# ("卡：#867 #878 #880") and the executed card was numbered after they landed. Every number on the 卡
+# line counts, and card_links.yaml ties a later card to a commit by its Change-Id (landing rebases,
+# so the sha changes).
+def test_every_card_on_the_line_and_linked_cards_count():
+    old = "| 写死的事实只许减 | scan.sh | 新增 | 基线 12 |"
+    new = "| 写死的事实只许减 | scan.sh | 新增 | 基线 15 |"
+    files = label_scan.parse_patch(patch("agent-config/RATCHETS.md", [old], [new]))
+    recs = label_scan.check_commit(RULE, "c" * 40, "c\n\n卡：#867 #878 #880\n", files)
+    assert [(r["card"], r["cards"]) for r in recs] == [(867, [867, 878, 880])]
+    cid = "I" + "d" * 40
+    bare = label_scan.check_commit(RULE, "d" * 40, f"c\n\nChange-Id: {cid}\n", files)[0]
+    linked = label_scan.link_cards(bare, [{"change_id": cid, "card": 884}])
+    assert (linked["missing"], linked["cards"], linked["linked"]) == ([], [884], True)
+    other = label_scan.check_commit(RULE, "e" * 40, "c\n\nChange-Id: I" + "e" * 40 + "\n", files)[0]
+    assert label_scan.link_cards(other, [{"change_id": cid, "card": 884}])["missing"] == ["卡"]
+
+
+def test_card_links_file_parses():
+    assert all(l["change_id"].startswith("I") and len(l["change_id"]) == 41 for l in label_scan.load_links())
