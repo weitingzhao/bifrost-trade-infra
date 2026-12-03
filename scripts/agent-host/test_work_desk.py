@@ -95,6 +95,15 @@ class Desk(unittest.TestCase):
         self.assertIn('ready/codex-w-abc', b)
         self.assertIn('auto mode 规则', b)
 
+    def test_verification_acceptance_does_not_require_push(self):
+        order = {**ORDER, 'task': '核对提交并跑测试，不改代码、不推任何分支',
+                 'acceptance': ['测试通过，写 REPORT.md']}
+        text = wd.brief(order, '11-station', 'thread:desk', 'abc')
+        acceptance = text.split('## 做完了怎么验\n', 1)[1].split('## ', 1)[0]
+        self.assertEqual(acceptance.strip(), '- 测试通过，写 REPORT.md')
+        self.assertIn('仅验证、审阅或报告任务不创建提交、不推分支', text)
+        self.assertIn('任务要求代码改动时，推到 `ready/codex-w-abc`', text)
+
     def test_dry_run_sends_and_starts_nothing(self):
         calls = []
         with tempfile.TemporaryDirectory() as t:

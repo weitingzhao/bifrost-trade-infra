@@ -68,7 +68,10 @@ questions_to: {questions_to}
 
 ## 做完了怎么验
 {acceptance}
-- 推到 `ready/codex-w-{slug}`（refspec 写全；infra 先跑 `scripts/station/precheck.py <检出目录>`），进了 main 写提交号。
+
+## 代码交付（仅任务要求代码改动时适用）
+仅验证、审阅或报告任务不创建提交、不推分支，按上面的验收条件交报告。
+任务要求代码改动时，推到 `ready/codex-w-{slug}`（refspec 写全；infra 先跑 `scripts/station/precheck.py <检出目录>`），进了 main 写提交号。
 
 ## 交回
 1. 报告写成本目录的 `REPORT.md`：做成了什么、证据（提交号、测试）、没验什么、花了多少。
