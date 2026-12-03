@@ -2,7 +2,7 @@
 // lands: LAW-18.4 kind: do
 'use strict'
 /**
- * Report what the Owner says in this session to the Ops Platform (LAW-1: collected
+ * Report what the Owner says in this session to the Ops Platform (LAW-1 four: collected
  * automatically).
  *
  * On every Stop the transcript is read from where the last run stopped (offset kept in ~/.cache/bifrost/owner-said.json).
@@ -10,7 +10,7 @@
  * (origin.kind "peer", isMeta), a summary's continuation (no origin), a tool result and a side chain are not his. The
  * text is his typed text: string content, or the text parts of a list, with the host's <system-reminder> blocks cut.
  * Each message goes once (the platform keys it by the record's uuid), to POST /api/v1/agentrt/owner-said, where the
- * legislation line classifies it (LAW-1 s7). Anything shaped like a secret is replaced before it leaves the machine
+ * legislation line classifies it (LAW-1 four). Anything shaped like a secret is replaced before it leaves the machine
  * (redact: CORE-1 2, passwords and secrets are never read or quoted): a private key block, a provider token, a bearer
  * token, the value after password / token / secret / api key, and a base64 run of 40 or more characters; hex runs
  * (commit ids, digests) stay.
