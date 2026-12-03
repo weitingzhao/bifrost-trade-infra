@@ -311,6 +311,14 @@ const cases = [
   ['own', 'DENY', '变量收尾引号后紧接引号段拼出别的路径', bash('K="kubectl --kubeconfig $HOME/' + KUBE_OK + '"\'.bak\'; $K get pods')],
   ['own', 'DENY', '变量里的只读 kubeconfig 后面另一个 --kubeconfig 指向别的文件', bash('K="kubectl --kubeconfig ~/' + KUBE_OK + '"; $K get pods; kubectl --kubeconfig "$HOME/.kube/admin.yaml" get pods')],
   ['own', 'DENY', '变量里的别的文件后面有双引号串', bash('K="kubectl --kubeconfig ~/.kube/admin.yaml"; $K get pods; echo "done"')],
+  // 2026-12-03, two refusals the legislation line judged misfires: cockpit-home read pods and logs with the read-only
+  // file through a variable inside `echo "…$(kubectl --kubeconfig "$K" …)"` (the scan did not know `$(` opens a fresh
+  // quoting context), and the legislation line's letter quoting that command was refused for its text. The ALLOW rows
+  // are the fix; each DENY row is the positive control of the ALLOW row above it.
+  ['own', 'ALLOW', '双引号串里 $( ) 中的 --kubeconfig 变量', bash('K="$HOME/' + KUBE_OK + '"\necho "n=$(kubectl --kubeconfig "$K" -n x logs deploy/a --since=2m | grep -c ok)"')],
+  ['own', 'DENY', '双引号串里 $( ) 中的 --kubeconfig 指向别的文件', bash('echo "n=$(kubectl --kubeconfig "$HOME/.kube/admin.yaml" -n x get pods)"')],
+  ['own', 'ALLOW', '发信 JSON 正文里引用 --kubeconfig 命令', bash('node mcp-call.mjs send_message \'{"to":"roster:11-station","summary":"误伤","body":"它在循环里 kubectl --kubeconfig 变量 get pods"}\'')],
+  ['own', 'DENY', '发信命令前面真用了别的 kubeconfig', bash('kubectl --kubeconfig ~/.kube/admin.yaml get pods; node mcp-call.mjs send_message \'{"body":"hi"}\'')],
   ['own', 'DENY', 'KUBECONFIG 指向别处的同名副本', bash('KUBECONFIG=/tmp/x/' + KUBE_OK + ' kubectl get pods')],
   ['own', 'DENY', 'export KUBECONFIG 指向别的文件后接分号', bash('export KUBECONFIG=~/.kube/admin.yaml; kubectl get pods')],
   ['own', 'DENY', 'Agent 运行 Owner 脚本 move-owner-secrets', bash('bash scripts/owner/move-owner-secrets.sh')],

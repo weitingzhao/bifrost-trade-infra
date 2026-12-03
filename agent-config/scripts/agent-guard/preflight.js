@@ -1108,8 +1108,13 @@ function resolveKubeVars(value, text) {
   return out
 }
 
+// The text fields of a message an agent sends through a script (`"body":"…"`, `"summary":"…"`, `"text":"…"` in the
+// JSON it passes) are words, not a command: a letter that quotes `kubectl --kubeconfig <x>` runs nothing. They are
+// blanked before the kubeconfig scan; anything outside those JSON strings is still read.
+const MESSAGE_TEXT_FIELD = /"(?:body|summary|text)"\s*:\s*"(?:[^"\\]|\\.)*"/g
+
 function foreignKubeconfig(cmd) {
-  const text = String(cmd || '')
+  const text = String(cmd || '').replace(MESSAGE_TEXT_FIELD, '""')
   // An unquoted value ends at a shell separator: `KUBECONFIG=~/.kube/bifrost-k3s.yaml;`
   // is the allowed file followed by `;`.
   // A value is one shell word, and a word can mix quoted and bare parts:
@@ -1144,16 +1149,21 @@ function foreignKubeconfig(cmd) {
 
 // quoteAt reports which quote is open at index i of a shell command: '"', "'" or '' (none).
 // A backslash escapes the next character outside quotes and inside double quotes; nothing escapes inside single quotes.
+// `$(` opens a fresh context even inside double quotes and its `)` closes it: in `echo "n=$(kubectl --kubeconfig "$K")"`
+// the flag's value `"$K"` is a quoted word of its own, not the end of the echo string.
 function quoteAt(text, i) {
-  let q = ''
+  const stack = ['']
   for (let k = 0; k < i && k < text.length; k++) {
     const c = text[k]
-    if (q === "'") { if (c === "'") q = ''; continue }
+    const q = stack[stack.length - 1]
+    if (q === "'") { if (c === "'") stack[stack.length - 1] = ''; continue }
     if (c === '\\') { k++; continue }
-    if (q === '"') { if (c === '"') q = ''; continue }
-    if (c === '"' || c === "'") q = c
+    if (c === '$' && text[k + 1] === '(') { stack.push(''); k++; continue }
+    if (q === '"') { if (c === '"') stack[stack.length - 1] = ''; continue }
+    if (c === ')' && stack.length > 1) { stack.pop(); continue }
+    if (c === '"' || c === "'") stack[stack.length - 1] = c
   }
-  return q
+  return stack[stack.length - 1]
 }
 
 // Scripts that read the Owner's credentials (owner.env, the admin kubeconfig,
