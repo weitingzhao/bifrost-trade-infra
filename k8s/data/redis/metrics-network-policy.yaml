@@ -1,5 +1,5 @@
 # Allow Prometheus (monitoring NS) to scrape redis_exporter sidecars on :9121.
-# wall: netpol.data.redis-metrics law: CORE-1 三 guards: anything but Prometheus in monitoring reaching the redis_exporter port revoke: never while the Redis instances hold data reviewed: 2026-12-02
+# wall: netpol.data.redis-metrics law: CORE-1 三 guards: anything but Prometheus in monitoring reaching the redis_exporter port revoke: never while the Redis instances hold data reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

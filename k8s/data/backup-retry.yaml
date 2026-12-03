@@ -28,7 +28,7 @@ metadata:
   labels:
     app.kubernetes.io/name: backup-retry
 ---
-# wall: rbac.data.backup-retry law: CORE-1 三 guards: the retry job doing more to the database than reading and creating CNPG Backups (no delete, no cluster change) revoke: when the nightly backup no longer needs a retry and the job is removed reviewed: 2026-12-02
+# wall: rbac.data.backup-retry law: CORE-1 三 guards: the retry job doing more to the database than reading and creating CNPG Backups (no delete, no cluster change) revoke: when the nightly backup no longer needs a retry and the job is removed reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

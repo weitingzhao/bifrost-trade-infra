@@ -1,7 +1,7 @@
 # Let the logical-backup job reach PostgreSQL. Every other ingress to the CNPG
 # pods is denied once any NetworkPolicy selects them
 # (see ../postgres-ingress-network-policy.yaml).
-# wall: netpol.data.postgres-logical-backup law: CORE-1 三 guards: anything but the logical-backup job using this opening into bifrost-postgres revoke: never while the database holds data reviewed: 2026-12-02
+# wall: netpol.data.postgres-logical-backup law: CORE-1 三 guards: anything but the logical-backup job using this opening into bifrost-postgres revoke: never while the database holds data reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

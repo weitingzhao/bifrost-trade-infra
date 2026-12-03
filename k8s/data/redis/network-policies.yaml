@@ -3,7 +3,7 @@
 # Each live Redis instance accepts ingress only from its matching Trade namespace.
 # Namespace match uses kubernetes.io/metadata.name (K8s 1.22+).
 ---
-# wall: netpol.data.redis-live-stg law: CORE-1 三 guards: a namespace other than bifrost-stg and the platform probes reaching redis-live-stg revoke: never while it holds STG live data reviewed: 2026-12-02
+# wall: netpol.data.redis-live-stg law: CORE-1 三 guards: a namespace other than bifrost-stg and the platform probes reaching redis-live-stg revoke: never while it holds STG live data reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -34,7 +34,7 @@ spec:
         - protocol: TCP
           port: 6379
 ---
-# wall: netpol.data.redis-live-prod law: CORE-1 三 guards: a namespace other than bifrost-prod and the platform probes reaching redis-live-prod revoke: never while it holds PROD live data reviewed: 2026-12-02
+# wall: netpol.data.redis-live-prod law: CORE-1 三 guards: a namespace other than bifrost-prod and the platform probes reaching redis-live-prod revoke: never while it holds PROD live data reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -65,7 +65,7 @@ spec:
         - protocol: TCP
           port: 6379
 ---
-# wall: netpol.data.redis-dev law: CORE-1 三 guards: a namespace other than bifrost-dev reaching the dev Redis revoke: when the dev Redis holds nothing worth keeping reviewed: 2026-12-02
+# wall: netpol.data.redis-dev law: CORE-1 三 guards: a namespace other than bifrost-dev reaching the dev Redis revoke: when the dev Redis holds nothing worth keeping reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -90,7 +90,7 @@ spec:
 ---
 # LAN NodePorts (:30379–:30383) — Mac Mini / Work Mac / Redis Insight.
 # Same flannel.1 + LAN CIDR rationale as postgres-lan-ingress.
-# wall: netpol.data.redis-dev-lan law: CORE-1 三 guards: a source other than the nodes NodePort rewrite addresses and the 192.168.10 and 192.168.20 LANs reaching the dev Redis from outside the cluster revoke: when the dev Redis holds nothing worth keeping reviewed: 2026-12-02
+# wall: netpol.data.redis-dev-lan law: CORE-1 三 guards: a source other than the nodes NodePort rewrite addresses and the 192.168.10 and 192.168.20 LANs reaching the dev Redis from outside the cluster revoke: when the dev Redis holds nothing worth keeping reviewed: 2026-12-02 basis: six-class:CORE-1 三
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
