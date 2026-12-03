@@ -49,7 +49,7 @@ COPY --from=builder /charts /opt/charts
 # no longer has to carry (决定 2026-12-01：platform 配置只留一份). It sits beside, not in,
 # /app/config: the ConfigMap mount covers that whole directory. A mounted file still wins
 # (bifrost-platform api/internal/config/bundled.go).
-COPY bifrost-platform/config/topology.yaml bifrost-platform/config/agent-tasks.yaml bifrost-platform/config/sessions-catalog.yaml /app/bundled-config/
+COPY bifrost-platform/config/topology.yaml bifrost-platform/config/agent-tasks.yaml bifrost-platform/config/sessions-catalog.yaml bifrost-platform/config/ops-context.yaml bifrost-platform/config/release-rules.yaml bifrost-platform/config/running-images.yaml /app/bundled-config/
 ENV PLATFORM_BUNDLED_CONFIG_DIR=/app/bundled-config
 ENV PLATFORM_CONFIG=/app/config/environments.yaml
 WORKDIR /app
