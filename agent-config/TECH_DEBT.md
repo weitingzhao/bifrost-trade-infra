@@ -302,7 +302,7 @@
 | [TD-302](#td-302) | P2 | research-data | Coverage counts 71 warm-up NULL IV scores as readable; exhibits give no warm-up reason | 不用批 |
 
 | [TD-303](#td-303) | P1 | research-control | Daily failure visibility and accepted long-row retention await production acceptance | PROD 变更（要你批） |
-| [TD-304](#td-304) | P1 | alert-delivery | Failed or missing Research work has no verified durable Owner notification | PROD 变更／真实告警测试（要你批） |
+| [TD-304](#td-304) | P2 | alert-delivery | Durable Research alert sender live in PROD; first real delivery into Console not yet observed | 等第一条真实告警进 Console，核同一身份 |
 | [TD-305](#td-305) | P2 | market-data | 67 recovered empty option responses still lack historical classification | 不用批（只读盘点；补抓另批） |
 | [TD-526](#td-526) | P2 | ops-platform | 有几类卡和进度消息还要靠 Agent 模型来建、来转述，要逐类核对是不是真的需要模型 | 不用批 |
 | [TD-527](#td-527) | P2 | ops-platform | 出卡和批卡的速度时快时慢，原因没量过：CI 绿到出卡大多约 3 分钟，有一次约 9 分钟 | 不用批 |
@@ -1948,7 +1948,7 @@
 
 **P1 · research-control / alert-delivery · Failed or missing Research work has no verified durable Owner notification**
 
-- **状态**：在做（isolated implementation/tests/DEV accepted; production cutover, targeted Owner routes and true receipt test await Owner confirmation）
+- **状态 2026-12-03**：PROD 已切换。research 0.205.2（`8b96fa8`、钉版本 `79b8695`）：`bifrost_alert_delivery` 默认 RUNNING，旧两个 sensor 默认 STOPPED（保留注册，回退 = revert 钉版本提交）。切换前 24h 对账（agent_reader 只读）：96 SUCCESS／0 failure／0 failed ERROR check。切换时修了两处：deadline 改读 `raw_market.us_market_holiday`（原读的 dim 由被监视的批次自己重建，批次失败时报 calendar incomplete 而不是 missed）；探针把 DECLARED_IN_CODE 算作运行。路由不改：Research 告警是 warning，只经 ops-agent webhook 进 Console，手机只推 critical（审批线口径 2026-12-03），所以原 Change B 的手机送达测试不再适用。剩：第一条真实告警进 Console 时核 producer → Alertmanager → Console 同一身份；看到就删这条。
 - **Evidence**: Old run-status callback cursors advance on failed POST; warning RunFailed/AssetCheckFailed reaches audit only. A missing daily batch has no failure event; sender self-monitoring fails with its daemon. Latest bounded READ ONLY preflight: 72 SUCCESS/0 failure events and 0 failed ERROR evaluations in SUCCESS over 24h; new delivery sensor is absent from runtime. Relay heartbeat is not Research receipt.
 - **Fix implemented (isolated)**: independent regular sensor, versioned outbox in existing Dagster cursor (no DDL), discovery committed before send, stable identity dedup, capped exponential intervals without dropping retries, capacity/checkpoint and invalid cursor guards. Canonical trading-calendar/session +2h main-batch deadlines, recovery resolution and long-gap/truncation unverified. Existing API detail and metrics probe observe disabled/stale/pending/error state from outside daemon; no false notification green. Default STOPPED and explicit old/new sender handover required; no blanket WARN escalation.
 - **验收**：Actual local Dagster persistence reopen/replay and mock transport/crash tests; calendar/DST/holiday/manual/stuck/recovery/queue/state faults. After separate Owner confirmation, two synthetic named failure alerts with one test id, ten-minute expiry and at most four firing/resolved submissions; same id at producer, Alertmanager, PROD audit, relay and Owner; receipt within five minutes or stop.
