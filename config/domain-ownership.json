@@ -30,6 +30,13 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): the governance layer every seat reads: rules, facts, charters, work notes, hooks"
     },
+    "agent-config/DESIGN_CONTRACTS.md": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "map line, on the legislation line's report: the interface design contracts (DESIGN_CONTRACTS.md, root CLAUDE.md ZONE-1) are the ui domain's; citer notices go by this row"
+    },
     "agent-config/OWNER_EXEC.md": {
       "domains": [
         "owner"
