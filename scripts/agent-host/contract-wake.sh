@@ -2,7 +2,7 @@
 # contract-wake.sh — keep a contract seat's resident Codex reachable: when a letter reaches its mailbox,
 # resume the same Codex thread so it reads, handles and answers it (11-station/I36).
 #
-# Usage: contract-wake.sh <work dir> <codex thread id> [--once]
+# Usage: contract-wake.sh <work dir> <codex thread id> [--once | --plist]
 #
 # The doorbell waits as the Codex thread (CODEX_THREAD_ID; the Claude id of whoever started this is unset so
 # the doorbell and the MCP never speak for the wrong actor) and exits when a new letter arrives; then the
@@ -13,6 +13,34 @@ dir=${1:?usage: contract-wake.sh <work dir> <codex thread id> [--once]}
 tid=${2:?usage: contract-wake.sh <work dir> <codex thread id> [--once]}
 once=${3:-}
 ws=${BIFROST_WORKSPACE:-$HOME/Desktop/stocks}
+if [ "$once" = --plist ]; then
+  # Print a user LaunchAgent for this seat, paths resolved on the machine it runs on. Install:
+  #   contract-wake.sh <dir> <tid> --plist > ~/Library/LaunchAgents/<label>.plist
+  #   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist
+  # Undo: launchctl bootout gui/$(id -u)/<label>; rm the plist.
+  label=lan.bifrost.contract-wake.${dir:t}
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string><string>-l</string>
+    <string>$ws/bifrost-trade-infra/scripts/agent-host/contract-wake.sh</string>
+    <string>${dir:A}</string><string>$tid</string>
+  </array>
+  <key>EnvironmentVariables</key><dict><key>BIFROST_WORKSPACE</key><string>$ws</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>${dir:A}/wake.launchd.log</string>
+  <key>StandardErrorPath</key><string>${dir:A}/wake.launchd.log</string>
+</dict>
+</plist>
+EOF
+  exit 0
+fi
 C=${CODEX_BIN:-$(command -v codex || echo /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex)}
 opts=(--skip-git-repo-check -c sandbox_mode='"workspace-write"' -c sandbox_workspace_write.network_access=true)
 prompt="你的信箱有新信。读信（wait_for_messages timeout 0），处理，回信，ack；然后读 NOTES.md，接着做你这块地里最重要的事，NOTES.md 随手更新。"
