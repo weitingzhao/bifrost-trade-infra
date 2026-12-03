@@ -16,6 +16,8 @@
 # is one record per trigger. origin_scan-style raw records only (LAW-8 三); not a gate.
 # A file whose changed lines are all comments or blank does not trigger (it changes no behaviour).
 # Renames are followed (git log -M): a file moved is not a new file.
+# Rule 5 (law amend #850, 2026-12-02): a referee change whose message carries the trailer
+# "Wall-Change: record-only <wall id>" is a downgrade under LAW-17 四 第二段 and owes no card.
 # Rule 4 (audit's third rerun 2026-12-01): pipeline-land is back in the referee's scope (rule 3
 # missed 5f65f17c, 0aab7fb6, f96b5abe: reading fewer is loosening).
 # Rule 3 (audit's second rerun 2026-12-01): a new ### section of RATCHETS is a new step; a tier
@@ -24,7 +26,7 @@
 # edited, not when the list is first written down whole.
 # Rule 2 (audit rerun 2026-12-01): comment-only changes, edits of existing RATCHETS rows as new rows,
 # and moves no longer count; the referee's scope is complete per LAW-17 s3 and LAW-9 s2.
-version: 4
+version: 5
 triggers:
   - id: new-step               # LAW-2 一 (四样) and 二 (三问): a new check, gate, review or approval step
     clauses: [LAW-2.1, LAW-2.2]
@@ -45,6 +47,7 @@ triggers:
     labels: [开源候选, 准入]
   - id: referee-change         # LAW-17 五: a change to the referee pairs with its card
     clauses: [LAW-17.5]
+    settled_by: '^Wall-Change:\s*record-only\b'   # LAW-17 四 第二段 (#850): a downgrade to record-only owes no card
     changed_rows:                                 # an existing row changed (a threshold, a scope)
       - agent-config/RATCHETS.md
     changed_files:                                # paths as each repository has them

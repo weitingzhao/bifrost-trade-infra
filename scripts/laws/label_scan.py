@@ -170,6 +170,10 @@ def check_commit(rule, sha, message, files):
         if not triggered(t, files):
             continue
         missing = [n for n in t["labels"] if not has_label(message, n)]
+        # A trigger may name a trailer that settles it instead of its labels: for the referee,
+        # a downgrade to record-only under LAW-17 四 第二段 (no card; the audit checks each one).
+        if t.get("settled_by") and re.search(t["settled_by"], message, re.M):
+            continue
         rec = {"commit": sha, "trigger": t["id"], "clauses": t["clauses"], "missing": missing}
         m = CARD.search(message)
         if m:

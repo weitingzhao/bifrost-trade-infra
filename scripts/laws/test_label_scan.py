@@ -124,3 +124,15 @@ def test_moved_tier_and_new_rule_are_referee():
 def test_landing_pipeline_code_is_referee():
     land = patch("k8s/cicd/tekton/pipeline-land.yaml", [], ['                    "bifrost-engine": {'])
     assert [r["trigger"] for r in label_scan.check_commit(RULE, "6" * 40, "c\n", label_scan.parse_patch(land))] == ["referee-change"]
+
+
+# 2026-12-02 law amend #850 (LAW-17 四 第二段): a downgrade to record-only carries the trailer
+# "Wall-Change: record-only <wall id>" and owes no card; without it the same change still owes one.
+def test_record_only_downgrade_owes_no_card():
+    old = "| 写死的事实只许减 | scan.sh | 新增 | 基线 12 |"
+    new = "| 写死的事实只许减 | scan.sh | 新增 | 基线 99 |"
+    files = label_scan.parse_patch(patch("agent-config/RATCHETS.md", [old], [new]))
+    plain = label_scan.check_commit(RULE, "a" * 40, "c\n", files)
+    assert [r["trigger"] for r in plain] == ["referee-change"]
+    settled = label_scan.check_commit(RULE, "b" * 40, "c\n\nWall-Change: record-only ratchet.hardcoded-facts\n", files)
+    assert settled == []
