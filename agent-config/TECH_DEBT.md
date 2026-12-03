@@ -351,6 +351,7 @@
 - **证据**：`bifrost-platform/api/internal/workactions/service.go` 的 startRun 只在级别是 C、D 时传 requireOnMain；apply 流水线对 A、B 不查 main。monitoring 的 apply 是 B（决定 2026-11-30 #819 B1）。审计读清单：准入策略 `bifrost-applier-pod-spec` 对 monitoring 豁免 hostPath、特权等限制。合起来是：推到 Gitea 任一分支、没过 CI 的提交，可以不出卡在 monitoring 写特权工作负载。没实试；活集群的 Pod Security 设置没读；没出过事。
 - **修法**：两条选一。① B 级也传 requireOnMain（一行，main 上的清单才能应用；dev/stg 的分支试改要先进 main）；② 只对 monitoring 收窄准入豁免。① 改的是裁判，往严，按 LAW-9 三交 Owner 定；代价是 dev/stg 用 apply 试分支的做法没了，先量这种用法 30 天有几次。
 - **防线**：选 ① 时在 workactions 加一条测试：B 级起的 apply run 带 requireOnMain=true。
+- **读数**（临时读，口径未固定）：集群留存的 apply PipelineRun 从 2026-12-02 16:39Z 起约 22 小时共 22 次；B 级（requireOnMain=false）8 次，全是 infra `k8s/monitoring/` 下的告警和读数规则，8 个提交都在 infra main 上，不在 main 的 0 次。审计账只留到 12-03 08:39Z，30 天读不到；要 30 天的数，得让 apply 的审计行带上提交和是否在 main。
 
 ### TD-614
 
