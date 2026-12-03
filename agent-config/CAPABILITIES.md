@@ -28,7 +28,7 @@
 | 要办的事 | 归哪条线 | 怎么办 | 要带什么 / 前提 | 出处 |
 |---|---|---|---|---|
 | 要请一个 Agent 干活，该派到哪台机器、哪个账号、交给谁 | 11-station | `python3 infra:scripts/station/pick.py <claude\|codex\|opencode> [--skip <额度用完的账号>]`：打印账号标签、机器、那台机器上的常驻线程地址 | 额度用完的账号用 --skip 跳过；全跳完就是要 Owner 定账号 | `CH/seats.yaml` 的 accounts 表 |
-| 在工坊值守那里问「找谁、怎么办」，或请它在 mini 上照任务书干一件活 | 11-station（mini-01 值守） | `send_message` 到 `thread:01a20bde-35a2-7600-8947-e24375a43229`，任务书放正文或 artifact | 它每封信醒一次，回信 reply_to 你的信 | `CH/seats.yaml` 的 station-desk-mini01 行 |
+| 问「找谁、怎么办」，或请工坊安排一个工位干活 | 11-station | `send_message` 到 `roster:11-station`，任务书放正文或 artifact | mini-01 原值守（thread:01a20bde…）11-24 后没再读信，别寄那里；mini 上的新工位装好后写进名册 | `CH/seats.yaml` |
 | 叫醒 4090（gpu-server） | 6-compute | `wake_compute_node`（级别：find_capability）（MCP bifrost-platform 或 bifrost-kubernetes） | 节点名 `gpu-server`；它平时关着，NotReady 加封锁是常态 | `CAT`、`DOM`、`MCP`、`AF` 节点表 gpu-server 行 |
 | 关 4090 | 6-compute | `poweroff_compute_node`（级别：find_capability）：先排空再关机，建卡等批 | Owner 醒着；卡写清楚上面跑着什么 | `CAT`、`DOM`、`MCP` |
 | 看 4090 推理服务、列模型、切模型和上下文 | 6-compute | `node-run.sh render --tier host --node gpu-server --recipe <名字> [--param K=V]`：`gpu-strata-status`（只读，服务状态）、`gpu-models`（只读，模型文件）、`gpu-strata-profile`（能撤：MODEL=iq3|q4，CTX=32768|65536|131072|262144；先备份，约 230 秒起不来自动退回原档） | 卡头带 recipe=、class=、recipe_sha256=；4090 平时关着，先叫醒 | `infra:scripts/owner-exec/node-run.sh` |
@@ -69,7 +69,7 @@
 
 | 要办的事 | 归哪条线 | 怎么办 | 要带什么 / 前提 | 出处 |
 |---|---|---|---|---|
-| 给别的席位发信（问、求助、交回） | 8-2-comm-desk | `send_message`，`to` 写 `thread:<会话号>` 或 `roster:<席位 id>`，kind 填 `ask`、`help`、`handover` | 对方信箱要登记过（见第 0 节）；不要写共享笔记代替发信 | `MSG`、`CH/8-2-comm-desk.md`、`CARD/11-station.yaml`（原 9-crew 卡已删）、`infra:docs/AGENT_WORK.md` §2-3 |
+| 给别的席位发信（问、求助、交回） | 8-2-comm-desk | `send_message`，`to` 写 `thread:<会话号>` 或 `roster:<席位 id>`，`type` 填 `ask`（要回信）、`note`（告知、定下的事）、`deliver`（交活，带 deliver 六栏），`summary` 一行 | 对方信箱要登记过（见第 0 节）；不要写共享笔记代替发信 | `MSG`、`CH/8-2-comm-desk.md`、`CARD/11-station.yaml`（原 9-crew 卡已删）、`infra:docs/AGENT_WORK.md` §2-3 |
 | 收信、等信 | 8-2-comm-desk | `wait_for_messages`，读完 `ack_messages`；`read_message` 读一封；门铃 `doorbell.ts --minutes N`（来信就退出，打印发件人、种类、字节数），用 `run_in_background` 起；同一会话再起一个会先停掉前一个；停自己的门铃用 `doorbell.ts --stop`（只停本会话记下的那个），不要按命令行 `pkill -f`，那会连别人的一起停（`plat:mcp/platform/src/doorbellOwn.ts`） | — | `MSG`、`CH/8-2-comm-desk.md` |
 | 记下一条记忆（教训、判断） | 8-2-comm-desk | `write_memory`（领域、层级必填；本机副本带 `source`）；读本领域的 `get_memories` 带 `domain`；读数 `get_memory_readings`（LAW-18 一、六） | 本机记忆只算缓存；现阶段跨领域写不拒、只计数 | `CH/8-2-comm-desk.md` §2a |
 | 叫醒一个闲着的会话 | 8-2-comm-desk | 给它发信；它挂着门铃就醒。按事件叫醒：订阅表 `bus/registry/subscriptions/<tenant>.yaml` 一行写交付方式 `wake` 和交给谁 | 对方得挂着门铃；订阅表只决定叫谁，不带授权 | `CH/8-2-comm-desk.md` |
@@ -138,7 +138,7 @@
 
 | 要办的事 | 归哪条线 | 怎么办 | 要带什么 / 前提 | 出处 |
 |---|---|---|---|---|
-| 新来的 Agent：活从哪来、交到哪 | 11-station | 读 `infra:docs/AGENT_WORK.md`；活由主人席位给 `BRIEF.md`，做完写 `REPORT.md` 发 `reply_to`（kind `handover`） | 任务书头写 `invited_by`、`reply_to` | `infra:scripts/agent-host/admission.yaml` |
+| 新来的 Agent：活从哪来、交到哪 | 11-station | 读 `infra:docs/AGENT_WORK.md`；活由主人席位给 `BRIEF.md`，做完写 `REPORT.md`，给 `reply_to` 发 `type` 为 `deliver` 的信（六栏写全） | 任务书头写 `invited_by`、`reply_to` | `infra:scripts/agent-host/admission.yaml` |
 | 派 Codex 干一块活 | 请它的主人席位自己派；工具归 Station | `bash infra:scripts/agent-host/dispatch.sh <带 BRIEF.md 的目录> <计划节点> <任务> <repo> <branch>`；任务书从 `scripts/agent-host/BRIEF.template.md` 起；进门卡自动写成 `AGENTS.md` | 没写 `reply_to` 不起；命令原样写进任务书 | `infra:scripts/agent-host/dispatch.sh`、`infra:docs/AGENT_WORK.md` §1 |
 | 办一件事前查要带什么、会被什么拒 | 11-station | `python3 infra:scripts/station/howto.py [<工具>]`；`precheck.py`；改治理文件时用 `workspace.sh <检出目录>` 拼临时工作区跑一致性检查 | — | `infra:scripts/station/README.md` |
 | 改规矩文字（CLAUDE.md、OWNER_LAW.md、OWNER_EXEC.md、AGENTS.md） | 11-station | 把改后原文发 Station 落；或自己落，落后看 `scripts/laws/residual_scan.py` 的 owner_law 读数为 0 | Agent 推 agent-config 会被 auto mode 拦，治理改动单独提交 | `CARD/win2-workshop.yaml`、`infra:scripts/landing/admission.yaml` |
