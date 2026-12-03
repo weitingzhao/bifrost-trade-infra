@@ -55,6 +55,14 @@ class SeatCard(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         return json.loads(r.stdout)['hookSpecificOutput']['additionalContext'] if r.stdout.strip() else None
 
+    # Origin: 2026-12-03, the station's onboarding baseline: sessions, seated or not, were never told which
+    # services answer through the system, so they searched files by hand. Both kinds now get the line.
+    def test_seated_and_unseated_sessions_both_get_the_service_line(self):
+        for sid in (SID, 'local_not-in-the-roster'):
+            out = self.run_hook(json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup'}), sid=sid)
+            for word in ('find_capability', 'request_work', 'roster:11-station'):
+                self.assertIn(word, out, sid)
+
     def test_session_start_and_compact_get_the_whole_card(self):
         for source in ('startup', 'compact'):
             out = self.run_hook(json.dumps({'hook_event_name': 'SessionStart', 'source': source}))

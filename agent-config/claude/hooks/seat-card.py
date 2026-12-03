@@ -50,6 +50,13 @@ WAY_IN = (
     '开工、发信和交接、进 main、记东西按什么顺序调哪几个工具：bifrost-trade-infra/docs/AGENT_FLOWS.md。\n'
     '你若是被某个主人席位请来的临时席位：照它给的任务书做，交回给它；边界以 CLAUDE.md §3、§5 为准。'
 )
+# SERVICE is the one line every session gets at startup, seated or not: what the station
+# desk serves through the system, so a session asks the system before searching by hand.
+SERVICE = (
+    '工坊（11-station）是各线的服务台，先问系统、别自己翻：找读数、记录、动作 → find_capability；'
+    '规矩和法 → get_law_brief、get_laws；自己领域的议题 → get_owner_issues；'
+    '代码活派给外部 Codex → request_work；工具、规矩、边界哪里不清楚 → send_message 给 roster:11-station。'
+)
 ASK_HEAD = '你正要停下来找人。先对一下自己的身份卡（LAW-5：权限内的事自己定，不问别人）：'
 ASK_LAW = law_prompts.ASK if law_prompts else ''
 ASK_TAIL = (ASK_LAW + '\n' if ASK_LAW else '') + '要问的是权限外的事，先过 .claude/skills/owner-decision-check/。'
@@ -158,7 +165,8 @@ def context_for(payload, session_id):
     if event == 'SessionStart':
         card = full_card(seat) if seat else None
         more = extras(payload, seat)
-        return ((card or WAY_IN.format(sid=session_id or '无')) + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
+        return ((card or WAY_IN.format(sid=session_id or '无')) + '\n' + SERVICE
+                + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
                 + ('\n' + '\n'.join(more) if more else ''))
     if event == 'PreToolUse':
         return ask_reminder(seat) if seat else (ASK_LAW or None)
