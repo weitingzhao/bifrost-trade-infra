@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # lands: LAW-8.1 kind: measure
-# lands: LAW-7.3 kind: measure
-# lands: LAW-9.6 kind: measure
+# lands: LAW-7.5 kind: measure
+# lands: LAW-9.2 kind: measure
 """Deliveries: where to see them on Ops, and which fixed headings they carry.
 
 LAW-8 one s3: the "在 Ops 上怎么看" section and its links. LAW-7 s3: the six
