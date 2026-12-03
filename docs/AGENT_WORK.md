@@ -12,7 +12,7 @@
 
 **开一条新线**（要有自己的席位和领域，不是请来干一件活的）：
 1. 谁开都行（主统筹、Owner、某条线）。开完给 `roster:11-station` 发一封 note：线的名字、会话号 `local_…`、管什么、谁请的。
-2. 工坊挂号：请 Crew 在 `charters/seats.yaml` 加一行，请地图线在归属表登记领域，核对新会话开工时拿到了卡（席位卡上线后由 `seat.card.delivered` 事件证明），回信告诉新线它的卡和第一站。
+2. 工坊挂号：在名册 `charters/seats.yaml` 加一行（名册归工坊），请地图线在归属表登记领域，核对新会话开工时拿到了卡（席位卡上线后由 `seat.card.delivered` 事件证明），回信告诉新线它的卡和第一站。
 3. 新线照卡开工：先读自己领域的议题，写章程（对外合约那一节必写，LAW-10）。
 
 **请来干一件活的临时会话**不用挂号：它的边界就是请它的那张任务书（下面第 1 节），卡里「管哪块」从任务书取。
@@ -32,7 +32,7 @@
 
 ## 2. 做的时候
 
-- 你是谁、边界在哪：Claude 会话开头会收到一张身份卡（钩子 `seat-card.py`，Crew 出的卡）。不在席位表里的会话，收到的是进门路。
+- 你是谁、边界在哪：Claude 会话开头会收到一张身份卡（钩子 `seat-card.py`，工坊出的卡）。不在席位表里的会话，收到的是进门路。
 - 在 Mac mini 上起一个全新的 Codex（不经 dispatch.sh）用 `scripts/station/codex-fresh.sh <工作目录>`：直接 `codex exec` 的话平台 MCP 拿不到会话号，信箱交单会被拒（B6、A9 11-24 撞上）。
 - 自己的克隆（A8 进门测试 11-24 缺的两条）：共享检出 `~/Desktop/stocks` 别动，在 `~/agent-work/<活的名字>/` 下自己克隆。从 Gitea 克隆：`git clone http://192.168.10.73:30300/bifrost/<仓库名>.git`（GitHub 只是只读镜像）。克隆完立刻接血缘钩子，否则提交缺 `Change-Id` 等尾注，推到 `ready/` 会被合入流水线拒，而且收不到拒信：`git -C <克隆> config core.hooksPath ~/Desktop/stocks/scripts/git-hooks && git -C <克隆> config bifrost.hooksDir ~/Desktop/stocks/scripts/git-hooks`（frontend、platform 这类自带 husky 的仓库只设 `bifrost.hooksDir`）。提交报 `Author identity unknown` 时，照共享检出里的 `git config user.name / user.email` 配上。
 - 平台工具：先调 `whoami` 看自己能做什么。集群写操作、发布、进 main 照根 `CLAUDE.md` §3、§5。
@@ -47,7 +47,7 @@
 2. 发平台信箱：`send_message`，`to` 填 `reply_to` 里的地址，kind 填 `handover`。正文一屏以内，写做成了什么、证据（提交号、run 名）、没验什么，并写上 `REPORT.md` 的路径。
 3. 经 `dispatch.sh` 起的 Codex，退出时包装器会自动把报告的摘要登记成 submitted。submitted 不等于做完。
 
-不用另外告诉 Crew 你走了：Crew 从平台登记里读到这件活结束，自己在名册上补一笔。
+不用另外告诉工坊你走了：工坊从平台登记里读到这件活结束，自己在名册上补一笔。
 
 ## 4. 还没定的（照现状写，不要当成规矩）
 

@@ -33,6 +33,7 @@ seats:
   - {id: 12-audit, name: audit,         charter: 12-audit.md,        domain: "12", domain_id: audit,                    kind: owner, harness: claude, session: local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0, note: 11-24 起由原 13 Triage 席位坐（审计与诊断合并，决定 2026-11-23）；原 Audit 会话只坐 2-lineage, mailbox: registered, account: claude@macpro}
   - {id: 10-cockpit,      charter: 10-cockpit.md,      domain: "10", domain_id: ui,                      kind: owner, harness: claude, session: local_d303ae46-113a-4d47-90e4-c8942f5fbbe5, mailbox: registered, account: claude@macpro}
   - {id: 11-station, name: station,      charter: 11-station.md,      domain: "11", domain_id: station,                    kind: owner, harness: claude, session: local_f6f0f02b-092c-4c76-b68d-57f5b4c1a7f0, mailbox: registered, account: claude@macpro}
+  - {id: 11-station-tools, name: station-tools, charter: 11-station-tools.md, domain: "11", domain_id: station, kind: owner, harness: codex, session: 01a23a6d-35b3-7d13-a19c-6bda729fdfba, mailbox: registered, account: codex@macpro, note: "合同席位（11-station/I36）：常驻 Codex 坐工坊工具这块地（scripts/station/、派活脚本），会话靠 codex exec resume 续用，来信由 scripts/agent-host/contract-wake.sh 叫醒；信箱 thread:01a23a6d-35b3-7d13-a19c-6bda729fdfba"}
 
 # 临时席位：干完就走，记在请它的主人名下。一行一次来访：Codex 用 dispatch 注册的 run_key，Claude 会话用 session；ended 写离开时间。
 # 卡放 cards/<id>.yaml，和主人席位一样六栏。
