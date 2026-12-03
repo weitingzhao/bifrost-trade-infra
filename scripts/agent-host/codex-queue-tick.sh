@@ -17,7 +17,8 @@ else
   echo "checkout has local changes; running it as it is" >&2
 fi
 git -C "$infra" show origin/main:agent-config/TECH_DEBT.md > "$tmp/TECH_DEBT.md"
-echo "$(date -u +%FT%TZ) tick at $(git -C "$infra" rev-parse --short origin/main) running $(git -C "$infra" rev-parse --short HEAD)"
+# Log both revisions because a dirty or diverged checkout may still run older scripts.
+echo "$(date -u +%FT%TZ) tick checkout=$infra runtime=$(git -C "$infra" rev-parse --short HEAD) queue_source=$(git -C "$infra" rev-parse --short origin/main)"
 # launchd's PATH may put a python3 without PyYAML first; take the first that has it.
 py=
 for p in python3 /usr/bin/python3 /opt/anaconda3/bin/python3; do
