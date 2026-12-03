@@ -3,6 +3,7 @@
 
 Usage: howto.py            lists what can be looked up, by task
        howto.py <tool>     prints what that tool needs, where to get it, and how to check before going
+                           falls back to the capability directory when no admission document exists
        howto.py find <word> searches the capability directory (agent-config/CAPABILITIES.md) for a task:
                            who owns it, how to do it, what to bring (Station, 2026-11-24)
 """
@@ -72,7 +73,11 @@ def main(argv):
             print(f"{name}\t{d['task']}（归 {d['owner']}）")
         return 0
     if argv[0] not in docs:
-        print(f"没有 {argv[0]}；能查的：{', '.join(docs)}", file=sys.stderr)
+        hits = find(argv)
+        if hits:
+            print('\n'.join(hits))
+            return 0
+        print(f"没有 {' '.join(argv)}；办事指南：{', '.join(docs)}；能力目录也无匹配，找工坊（11-station）补。", file=sys.stderr)
         return 1
     print(show(docs[argv[0]]))
     return 0
