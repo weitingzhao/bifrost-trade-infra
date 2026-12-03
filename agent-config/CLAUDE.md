@@ -257,8 +257,7 @@ git commit                      # 不带 -a
 
 **不管下面怎么放行，这六类始终是 Owner 的**：交易和钱（§3）、口令和 Secret、有数据的删改、Trade 的 PROD 发布、改签名规则和信任根本身、auto mode 规则。
 
-用户级 `permissions` 里有一组发布类放行规则（payload `.claude/auto-mode/release-permissions.json`）：
-release.sh、`start_pipeline_run`、`gitops_sync_app`，不再被 auto mode 拦下（kubectl 写类与 research pin 推送的放行 2026-11-11 撤掉：Agent 的集群身份只读，推 main 由 preflight 拦，那些放行执行不了）。
+用户级 `permissions` 里的发布类放行规则（`.claude/auto-mode/release-permissions.json`：release.sh、`start_pipeline_run`、`gitops_sync_app`）只让这些命令不被 auto mode 拦下。
 
 - **规则不是批准**。发版（release.sh stg / prod / dev、research pin 推 main、start_pipeline_run、gitops_sync_app）
   和 PROD DDL（db-init-prod、ddl-apply、任何写 bifrost_prod / bifrost_golden_source 的 DDL）仍要 Owner 先在线程里点头，批准按动作算。
@@ -273,33 +272,27 @@ release.sh、`start_pipeline_run`、`gitops_sync_app`，不再被 auto mode 拦�
   建单（`request_action`）前三条都要成立，缺一条就不建：该提交的 `ci-*` 是 Succeeded；STG 跑的是同一个提交并且已核对；
   同一仓库没有另一张未结的发布单。理由只写几行：批了会发生什么、出错怎么撤、哪些没验；细节给文件路径。
   只限由 Owner 在 Console 上批准的单（C / D 级）；从 shell 直接执行的发版和 PROD DDL 仍按上一条。
-- **platform 的 PROD 在签名规则覆盖时由 Agent 直接发（RULE，执行 LAW-6）**。只限 `bifrost-deliver-platform-prod`。三条前提不变（该提交的 `ci-*` 是 Succeeded；
-  STG 跑的是同一个提交并且已核对；同一仓库没有另一张未结的发布单），先持窗口并一直持到 PROD 核对完，直接调 `start_pipeline_run`（`who` 等于窗口持有者）。
+- **platform 的 PROD 在签名规则覆盖时由 Agent 直接发（RULE，执行 LAW-6）**。只限 `bifrost-deliver-platform-prod`。三条前提同上一条，先持窗口并一直持到 PROD 核对完，直接调 `start_pipeline_run`（`who` 等于窗口持有者）。
   平台回「approval required」就是规则不覆盖，照上一条建单等批。发完自己核对，在线程里报结果。Trade 的 PROD（`bifrost-deliver-prod`）不在内。
-- **只增不删的 agentrt 迁移，标准满足就由 Agent 直接跑（LAW-6）**。调 `run_agentrt_migration`（commit 写这个提交），平台按签名规则判：
-  迁移是新文件，每条语句都在不毁行的允许清单里（`api/internal/releasepolicy/migrationclass.go`），这个提交已在 STG 发布成功，环境已应用的迁移它都带着。
-  判过就起 Job，不建卡。平台回「approval required」就是不在这一类，走 Owner 的卡。跑完核 `/health` 的 `agentrt_schema_applied`，在线程里报结果。有数据的删改不在内。
+- **只增不删的 agentrt 迁移，标准满足就由 Agent 直接跑（LAW-6）**。调 `run_agentrt_migration`（commit 写这个提交），平台按签名规则判（标准见 `api/internal/releasepolicy/migrationclass.go`），
+  判过就起 Job，不建卡；回「approval required」就走 Owner 的卡。跑完核 `/health` 的 `agentrt_schema_applied`，在线程里报结果。有数据的删改不在内。
 - **找 Owner 之前先过 `.claude/skills/owner-decision-check/`（RULE，执行 LAW-2、LAW-6）**：这件事该不该存在、稳定和效率的回报是什么、到底需不需要他。
 - **只有法才建卡请 Owner 批（LAW-6）**：术和器不做成判断类的卡，机器要他做的那一步写成手续。过渡期他在主统筹线程里亲口定的法算数，主统筹当天登记进 `OWNER_LAW.md`。
 - **问题的回答不是批准（W-65，2026-10-11）**。经 `ask_owner` 问 Owner 得到的回答不增加任何授权：它不是审批单上的批准，
   也不能转述成「Owner 已在线程里点头」。从 shell 直接执行的发版和 PROD DDL 仍要他本人在线程里点头；C / D 级动作仍要审批单。
-  Agent 不调问题的回答路由，也不用浏览器去点问题页（`preflight.js` 拦截）；等答案用 `wait_for_answer`。工具随 platform 下一版上线。
+  Agent 不调问题的回答路由，也不用浏览器去点问题页（`preflight.js` 拦截）；等答案用 `wait_for_answer`。
 - 跑 ddl-apply Job 前先 `grep -niE 'drop|truncate'` 它要执行的 SQL：命令行规则看不到 Job 里的 SQL，有命中就停下问 Owner。
 
 
 ### 技术债与防线 — 内容在仓库，不在记忆（RULE，执行 LAW-9）
 
-- **未结的债**只在 `bifrost-trade-infra/agent-config/TECH_DEBT.md`。审计扫出来的、日常工作里撞上的，都直接加一条（证据 `文件:行`、修法、防线），编号接着最大号往下排。
-- **修完就删**：修复上线、对应防线到位后，删掉那一条；提交信息写上对应的防线。历史留在 git 里，台账里不留。
-- **防线**登记在同目录的 `RATCHETS.md`。每关掉一项债，要么加一条或扩大一条防线，要么写明为什么没有可行的防线。
-- 记忆只记判断和教训，不记债的状态。
+- **未结的债**只在 `bifrost-trade-infra/agent-config/TECH_DEBT.md`，撞上就加一条（证据 `文件:行`、修法、防线）；**修完就删**，历史留在 git。**防线**在同目录 `RATCHETS.md`：每关一项债，加或扩大一条防线，或写明为什么没有。记忆只记判断和教训，不记债的状态。
 - **新测试用例旁边写一句出处（LAW-9）**：哪天、哪次事故或哪条被证实的发现、错在哪，依据写编号（见上「写代码时只写编号」）；登记防线时带同一句。阳性对照写明是哪条用例的对照。说不出出处的不加。
 - **出了错先补环境，不加环节（LAW-9）**：先问做事的席位当时缺什么：工具、信息、还是边界，补给它，或者删掉造成问题的东西。判错了就加一道复核不是办法。补和删都不行、后果又收不回，才考虑加环节。前提是系统保持稳定。
 - **想加环节先答三问，答不出不加（三问由主统筹拟，LAW-2）**：防的事真会发生吗；现有的东西为什么防不住；这个环节里的人或机器比做事的人多知道什么、为什么不能交给做事的人。加了就写明什么时候撤。主统筹和值班也照办。
 - **每件事落地后评一遍拦过人的规则（LAW-9）**：列出过程中每条拦过人的规则：保护什么、这次拦住了什么、花了多少（Owner 介入次数、分钟、绕路的后果）、真防住过什么事。按证据给留、改、删的建议；留的不找 Owner；挂不上现行法的删、前期拿不出数据的降成只记录，都由主人直接做、事后报（LAW-17 三、四）；其余改和删交他定。好规则的标准：保护我们，并且让项目更快更好；做不到的就改。
 - **「不能做」的理由不许因果倒置（LAW-2）**：不写「规则不让」「被拦了」。写三句：这条规则保护什么；这次的事会不会造成那种坏事；会就不做（理由是那个坏事），不会就是误伤，走正门、记下来提修改。卡面「为什么要你批」写保护的是什么。
-- **改裁判规则：往严、往松都交 Owner 定（LAW-9 三；#750 恢复）**：裁判指判定改动能不能进、能不能发、算不算好的那一套：CI 和合入的检查与它们的判定条件、领域墙、评分尺子的分项和口径、必拒集、发布规则。新加一道检查、把检查改严或改松，都做成一条提议给 Owner 定（一条一次决定，写明往严还是往松、对效率的代价、有没有误伤的证据、怎么撤）。放松的建议可以提，要有第一性原理的依据；只因被拦不算理由。不算改规则的：裁判按既有规则日常运转，例如还了债之后只减不增的基线往下调、量数、存快照；以及前期（D10 冻结中）把拿不出数据的门降成只记录：既没有设它的那次事故记录，也没有近 90 天真拦住过事的系统记录，由主人直接降，提交带尾注 `Wall-Change: record-only <墙 id>`，事后报审计和 Owner（LAW-17 四 第二段）；六类、收不回的、没有拦截记录来源的门不在此列。
-  放松不是禁区（LAW-9）：从第一性原理分析得出的放松可以做；只因这次被拦了不算理由。
+- **改裁判规则：往严、往松都交 Owner 定（LAW-9 三；#750 恢复）**：裁判指判定改动能不能进、能不能发、算不算好的那一套：CI 和合入的检查与它们的判定条件、领域墙、评分尺子的分项和口径、必拒集、发布规则。新加一道检查、把检查改严或改松，都做成一条提议给 Owner 定（一条一次决定，写明往严还是往松、对效率的代价、有没有误伤的证据、怎么撤）。放松的建议可以提，要有第一性原理的依据；只因被拦不算理由。不算改规则的：裁判按既有规则日常运转（只减不增的基线下调、量数、存快照）；前期把拿不出数据的门降成只记录，由主人直接降、提交带尾注 `Wall-Change: record-only <墙 id>`、事后报审计和 Owner，条件见 LAW-17 四 第二段（六类、收不回的、没有拦截记录来源的门不在此列）。
 
 ---
 
@@ -316,19 +309,13 @@ release.sh、`start_pipeline_run`、`gitops_sync_app`，不再被 auto mode 拦�
 
 ---
 
-## 7. 治理文件只有一份（Cursor 一侧已删）
+## 7. 治理文件只有一份
 
-工作区级的 Cursor 规则、skill、hooks 模板与安装脚本已在清理第 2 波（2026-11-12）删除，不再双轨维护，也不再有 `parity-id`。
-规则只写在 `CLAUDE.md`（本文件）和 `.claude/skills/`；Codex 与其他 Agent 从 `AGENTS.md`（三家入口，只放指针）找到这里。
-子仓库自己的 `.cursor/` 目录（例如 core 的 `versioning.mdc`）不在此列。
+规则只写在 `CLAUDE.md`（本文件）和 `.claude/skills/`；Codex 与其他 Agent 从 `AGENTS.md`（只放指针）找到这里。工作区级的 Cursor 一侧已删（子仓库自己的 `.cursor/` 不在此列）。
 
-提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`（已退役实体、preflight 与心跳钩子接线、
-仓库新鲜度、家目录路径棘轮）。完整检查必须覆盖待验收 checkout 的治理文件，并以脚本 exit 0 为准。独立 worktree 需有完整工作区布局；
-链接到共享 checkout 的规则不能证明当前修改通过。Codex 检查器启动失败、超时或响应缺失表示「验证未完成」，不能推断 hook 未运行，
-也不能记为 PASS。路径棘轮扫描各仓库 `origin/main`；未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`，局部通过不替代完整验收。
-不得跳过检查、放宽基线或移动远端跟踪引用制造通过。
+提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`，以完整工作区布局下 exit 0 为准；链接到共享 checkout 的结果不能证明当前修改通过，检查器没跑完算「验证未完成」，不记 PASS。未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`。不得跳过检查、放宽基线或移动远端跟踪引用制造通过。
 
-MCP：Claude `.mcp.json` 把平台 server 指到 PROD VIP `http://192.168.10.100:30876`。`bifrost-platform` 与 `bifrost-kubernetes` 的 `MCP_WRITES=on`（本分支在 B1R 上 PROD 之后才合并；以 `off` 合并会让写工具中断）。`bifrost-approve` 只在 Claude 侧（Cursor 的 MCP 模板随 Cursor 一侧删除）。只有 `bifrost-local` 可以指向 `127.0.0.1`。令牌不要求进进程环境：MCP 进程从 `~/.config/bifrost/mcp-tokens.env`（权限 600）读三个键（B1R 实现，见 `.mcp.json.README.md`）。`preflight.js` 拦截直接打 `/api/v1/approvals/<id>/approve|reject`、用浏览器打开 `#approvals` 去点，以及读取或引用 admin 令牌和该文件；`mcp__bifrost-approve__*` 放行。原因见 ADR §5「已知的接受风险」。
+MCP：平台 server 指向 PROD VIP，只有 `bifrost-local` 可以指向 `127.0.0.1`；令牌由 MCP 进程从本机文件读，配置与写开关见 `.mcp.json.README.md`。`preflight.js` 拦截直接打 `/api/v1/approvals/<id>/approve|reject`、用浏览器打开 `#approvals` 去点，以及读取或引用 admin 令牌和该文件；`mcp__bifrost-approve__*` 放行。原因见 ADR §5「已知的接受风险」。
 
 事实与硬边界**只有一份实现**（`AGENT_FACTS.md` + `preflight.js`）。
 
