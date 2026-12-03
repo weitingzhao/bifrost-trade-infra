@@ -18,6 +18,36 @@ def run(*args):
 
 
 class FindTest(unittest.TestCase):
+    # 2026-12-03 station follow-up: tool lookup also printed a long domain interface inventory.
+    def test_task_rows_are_complete_and_inventory_can_be_expanded(self):
+        brief = run('find', 'send_message')
+        full = run('find', '--all', 'send_message')
+        self.assertEqual(brief.returncode, 0, brief.stderr)
+        self.assertEqual(full.returncode, 0, full.stderr)
+        rows = [line for line in full.stdout.splitlines() if '] |' in line]
+        self.assertTrue(rows)
+        for row in rows[:5]:
+            self.assertIn(row, brief.stdout)
+        self.assertIn('find --all send_message', brief.stdout)
+        self.assertLess(len(brief.stdout), len(full.stdout))
+        self.assertEqual(run('send_message', '--all').stdout, full.stdout)
+
+    # Same output finding: broad directory queries need a bounded preview with a lossless full view.
+    def test_broad_query_is_bounded_and_expandable(self):
+        brief = run('find', 'infra')
+        full = run('find', '--all', 'infra')
+        self.assertEqual(brief.returncode, 0, brief.stderr)
+        self.assertGreater(len(full.stdout.splitlines()), 5)
+        self.assertEqual(len(brief.stdout.splitlines()), 6)
+        self.assertIn('find --all infra', brief.stdout)
+
+    # Control: directory sections without a task row must remain discoverable.
+    def test_non_table_matches_and_empty_query(self):
+        found = run('find', 'CloudEvents')
+        self.assertEqual(found.returncode, 0, found.stderr)
+        self.assertIn('CloudEvents', found.stdout)
+        self.assertEqual(run('find', '--all').returncode, 2)
+
     # S0 entrance tests: howto.py send_message failed despite an existing capability row (2026-12-02).
     def test_direct_tool_lookup_falls_back_to_directory(self):
         direct = run('send_message')

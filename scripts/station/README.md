@@ -6,6 +6,7 @@ Station 管（LAW-10，2026-11-21）。给任何一个新来的成员：办之�
 - 查：`python3 scripts/station/howto.py find <关键词>` 在能力目录 `agent-config/CAPABILITIES.md` 里按事查找谁、怎么办；`python3 scripts/station/howto.py` 列出能查的事；`python3 scripts/station/howto.py land` 打印合入 main 要带什么。
   - 例：`python3 scripts/station/howto.py find 发信` 先列出怎么用 `send_message` 给别的席位提问、求助或交回工作（按线程或席位寻址），接着说明发信可以叫醒挂着门铃的闲置会话。
   - 已知工具名可直接查：`python3 scripts/station/howto.py send_message`。有 `admission.yaml` 时先显示办事指南；没有时查同一份能力目录，不另抄工具说明。两处都没有才返回失败并指向工坊。
+  - 目录查询默认优先显示办事表格，最多五条，每条的前提和出处保持完整；没有表格匹配时显示其他匹配。有省略会打印数量和展开命令：`python3 scripts/station/howto.py find --all send_message`（直接工具名查询也支持 `--all`）。完整模式按目录原顺序返回全部匹配；admission 指南保持全文。
 - 改了治理文件、自己的克隆里跑不了治理一致性检查：`bash scripts/station/workspace.sh <检出目录>` 拼一个临时工作区（治理文件取自你的检出，别的仓库链接到共享检出），再跑它打印的根下的 `scripts/check-governance-consistency.sh`。Codex 安装那一项在临时根下必报漂移，查的是本机不是改动，其余照读。
 - 办之前自查：`python3 scripts/station/precheck.py <检出目录> [<提交>]`，跑合入时同样的检查（同一份代码，从 `pipeline-land.yaml` 里读出来执行），告诉你会因为什么被拒。
 

@@ -6,8 +6,11 @@ Usage: howto.py            lists what can be looked up, by task
                            falls back to the capability directory when no admission document exists
        howto.py find <word> searches the capability directory (agent-config/CAPABILITIES.md) for a task:
                            who owns it, how to do it, what to bring (Station, 2026-11-24)
+       Add --all to a directory query to include every matching row; the default prefers task tables,
+       showing up to five complete rows with a command to expand the rest.
 """
 import pathlib
+import shlex
 import sys
 
 import yaml
@@ -46,25 +49,37 @@ def show(d):
 CAPS = INFRA / 'agent-config' / 'CAPABILITIES.md'
 
 
-def find(words):
-    """Rows of the capability directory whose text holds every word, each under its section heading."""
-    hits, section = [], ''
+def find(words, *, all_matches=False):
+    """Match every word; prefer complete task rows, or return all matches in source order."""
+    hits, task_hits, section = [], [], ''
     for line in CAPS.read_text().splitlines():
         if line.startswith('#'):
             section = line.lstrip('#').strip()
         elif line.startswith(('|', '- ', '1', '2', '3', '4', '5', '6', '7', '8', '9')) and not line.startswith('|---'):
             low = f"{section} {line}".lower()  # a heading like 「找 Owner」 names every row under it
             if all(w.lower() in low for w in words):
-                hits.append(f'[{section}] {line}')
-    return hits
+                hit = f'[{section}] {line}'
+                hits.append(hit)
+                if line.startswith('|'):
+                    task_hits.append(hit)
+    if all_matches:
+        return hits
+    shown = (task_hits or hits)[:5]
+    omitted = len(hits) - len(shown)
+    if omitted:
+        command = shlex.join(['python3', 'scripts/station/howto.py', 'find', '--all', *words])
+        shown.append(f'另有 {omitted} 条匹配；查看全部：{command}')
+    return shown
 
 
 def main(argv):
+    all_matches = '--all' in argv
+    argv = [arg for arg in argv if arg != '--all']
     if argv[:1] == ['find']:
         if len(argv) < 2:
             print('howto.py find <关键词>…', file=sys.stderr)
             return 2
-        hits = find(argv[1:])
+        hits = find(argv[1:], all_matches=all_matches)
         print('\n'.join(hits) if hits else f"能力目录里没有「{' '.join(argv[1:])}」；目录第 4 节是已知空白，找工坊（11-station）补。")
         return 0 if hits else 1
     docs = load()
@@ -73,7 +88,7 @@ def main(argv):
             print(f"{name}\t{d['task']}（归 {d['owner']}）")
         return 0
     if argv[0] not in docs:
-        hits = find(argv)
+        hits = find(argv, all_matches=all_matches)
         if hits:
             print('\n'.join(hits))
             return 0
