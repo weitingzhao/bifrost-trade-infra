@@ -30,6 +30,19 @@ read:
 write:
   replicas: 0
 
+# Chunks cache: 1 GiB and off the control plane. At the chart's 8 GiB it asked
+# for 9830Mi on ubt-k3s-01 (the only control-plane node: etcd, Gitea's disk),
+# held ~6.7 GiB there, and the node thrashed its page cache before it hung
+# (incident 2026-12-03, major faults 3087/s against ~50). Over the 7 days
+# before, 3.2% of its gets hit and nothing was evicted, so 1 GiB loses no hits
+# worth keeping. The chart sets the memory request and limit to 1.2 x
+# allocatedMemory (1228Mi) and memcached -m to allocatedMemory, so memcached
+# evicts by itself before the cgroup limit. Same pool as Loki itself.
+chunksCache:
+  allocatedMemory: 1024
+  nodeSelector:
+    bifrost.io/workload-pool: general
+
 singleBinary:
   replicas: 1
   # 512Mi / 500m sat at the memory ceiling: GC pegged the CPU limit, /ready (1s timeout) failed and the
