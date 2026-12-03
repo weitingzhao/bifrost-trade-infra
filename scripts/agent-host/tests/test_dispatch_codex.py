@@ -245,3 +245,15 @@ def test_review596_dead_supervisor_before_receipt_does_not_keep_heartbeating(dis
     with pytest.raises(RuntimeError, match="do not relaunch"):
         mod.dispatch(options, [], interval=0.03, poll=0.01)
     assert len(launches) == 1
+
+
+def test_missing_codex_reports_error_without_arguments(tmp_path, monkeypatch, capsys):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError(2, "No such file or directory", "codex")
+    monkeypatch.setattr(mod.subprocess, "Popen", missing)
+    fd = os.open(tmp_path / "lock", os.O_CREAT | os.O_RDWR, 0o600)
+    assert mod.supervise(tmp_path, fd, str(tmp_path), ["PRIVATE_ARGUMENT"]) == 127
+    assert json.loads((tmp_path / "exit.json").read_text()) == {"exit_code": 127}
+    err = capsys.readouterr().err
+    assert "cannot start codex (errno=2)" in err
+    assert "PRIVATE_ARGUMENT" not in err

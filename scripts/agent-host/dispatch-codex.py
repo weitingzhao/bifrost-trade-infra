@@ -196,7 +196,8 @@ def supervise(directory: Path, lock_fd: int, repo: str, args: list[str]) -> int:
             # Codex inherits the child lock: it stays held while Codex lives,
             # even if this supervisor is killed (reconcile reads it).
             child = subprocess.Popen(["codex", "exec", *args], cwd=repo, pass_fds=(lock_fd,))
-        except OSError:
+        except OSError as exc:
+            print(f"dispatch: cannot start codex (errno={exc.errno}): {exc.strerror}", file=sys.stderr, flush=True)
             code = 127
         else:
             atomic(directory / "codex.json", {"pid": child.pid, "started": process_start(child.pid)})
