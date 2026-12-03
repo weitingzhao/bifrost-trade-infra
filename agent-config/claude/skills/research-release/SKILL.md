@@ -93,7 +93,7 @@ curl -s http://192.168.10.73:30500/v2/bifrost-research/tags/list | grep -o '"0.3
 | `research-api` | `k8s/api/deployment.yaml` | API / SEPA / Copilot 端点变更 |
 | `research-mcp` | `k8s/mcp/deployment.yaml` | **MCP 工具变更**（`mcp/tools/*`） |
 | CronJob engines | `k8s/engines/*.yaml` 等 | engines / scheduler 变更 |
-| dagster | `k8s/orchestration/dagster.yaml` | replicas:1; schedule default RUNNING；缺 secrets 时勿扩。改这个文件用 `apply_manifest`（repo `bifrost-research`，path `k8s/orchestration/dagster.yaml`，级别 C，Owner 批准） |
+| dagster | `k8s/orchestration/dagster.yaml` | replicas:1; schedule default RUNNING；缺 secrets 时勿扩。由 Argo 应用 bifrost-research 同步，钉子和 api 的在同一个提交里改 |
 
 > **易错点**：新增 MCP 工具只升 `research-api` 是**无效的** —— 工具跑在
 > `research-mcp` 里。2026-08-28 就踩过：api 升到 0.30.0 后工具仍未上线，

@@ -1,6 +1,7 @@
 # GitOps Application for Bifrost Research Engine (OLAP).
-# Source: bifrost-research repo k8s/ (namespace + api + engines + dbt).
-# Dagster orchestration stays replicas:0 (out of Runtime Ignition scope for scale-up).
+# Source: bifrost-research repo k8s/ (namespace + api + engines + dbt + Dagster
+# orchestration). Dagster's image pin moves in the same commit as the API's, so
+# one sync rolls both (TD-120).
 #
 # Until GitHub main has k8s/, use kubectl apply from the local bifrost-research checkout;
 # Argo will converge after push + repo credentials.
@@ -20,7 +21,7 @@ spec:
     targetRevision: main
     directory:
       recurse: true
-      exclude: '{orchestration/**,dbt/Dockerfile,**/_archived/**,_archived/**}'
+      exclude: '{dbt/Dockerfile,**/_archived/**,_archived/**}'
   destination:
     server: https://kubernetes.default.svc
     namespace: research
