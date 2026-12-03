@@ -55,11 +55,14 @@ def trial_run(revision, ui_revision="main"):
             "taskRunTemplate": {
                 "podTemplate": {
                     # As the trigger's runs (2026-11-18): never ubt-k3s-01, whose etcd slowed
-                    # under CI, and preferably off the database nodes.
+                    # under CI, never the database primary (03256d18, 2026-12-02), and
+                    # preferably off the database nodes.
                     "affinity": {"nodeAffinity": {
                         "requiredDuringSchedulingIgnoredDuringExecution": {"nodeSelectorTerms": [
                             {"matchExpressions": [{"key": "node-role.kubernetes.io/etcd", "operator": "NotIn",
-                                                   "values": ["true"]}]}]},
+                                                   "values": ["true"]},
+                                                  {"key": "bifrost.io/postgres-role", "operator": "NotIn",
+                                                   "values": ["primary"]}]}]},
                         "preferredDuringSchedulingIgnoredDuringExecution": [
                             {"weight": 100, "preference": {"matchExpressions": [
                                 {"key": "bifrost.io/batch", "operator": "NotIn", "values": ["deny"]}]}}],
