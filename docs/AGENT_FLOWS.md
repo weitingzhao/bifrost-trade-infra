@@ -26,7 +26,28 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 
 ## 一点七五、忙不过来的活派给 Codex
 
-只改代码、能用测试判做完、一两小时的活，可以不自己做，交给 Codex：
+只改代码、能用测试或行为判做完、一两小时的活，可以不自己做，交给 Codex。优先用 MCP `request_work` 下单：
+
+| 参数 | 怎么填 |
+|---|---|
+| `task` | 必填。要做什么，目标和边界写清。 |
+| `repo` | 必填。仓库名，如 `bifrost-trade-infra`。 |
+| `grade` | 必填。粒度，填 `slice`、`piece` 或 `segment`，见下表。 |
+| `acceptance` | 必填。验收条件的字符串列表，1–10 条；写测试命令或要核对的行为。 |
+| `work` | 可选。Work 编号，`TD-n`、`W-n` 或 `LANE-NAME`，用来归账；不填时派工台用 `LANE-DESK`。 |
+| `executor` | 可选。执行者，默认 `any`；可填 `local`、`codex`、`claude`。派工台现在只接 `any` 或 `codex`，其余退回。 |
+| `context` | 可选。背景、相关文件和已有结论。 |
+
+| `grade` | 多大的活、怎么算完 |
+|---|---|
+| `slice` | 一个函数或文件，给定测试过即算完。 |
+| `piece` | 一条债或一个提交，单仓库，测试或行为可判，进了 main。 |
+| `segment` | 几个提交或要设计判断；派工台现在退回。 |
+
+工具把单子发到派工台 `roster:11-station-desk`。派工台每 15 分钟接一次单，与技术债队列共用额度：每席位每周 5 单（按最近 7 天计），全局同时 2 个。满了排队，下次再接。做完由执行者发 `deliver` 信给下单的线，由下单的线验收或退回。
+
+没有 MCP 时，仍走技术债标记这条路：
+
 1. **标记**：在 `agent-config/TECH_DEBT.md` 你领域的那一条里加一行 `- **codex**：ok → <你的席位 id>`（证据、修法、防线三栏要写清，它们就是 Codex 的任务书）。
 2. **领走**：工坊的 `scripts/agent-host/codex-queue.py` 把标记的条目派给空闲的 Codex，在平台登记成外部工作（work_id 就是 TD 号）。Codex 在自己的克隆里改、自己推 `ready/` 进 main。
 3. **交回**：做完它发 `deliver` 信给你的席位；验收是你的事，不对就回信或撤标记。
