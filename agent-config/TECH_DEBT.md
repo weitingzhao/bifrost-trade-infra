@@ -339,9 +339,19 @@
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
 | [TD-599](#td-599) | P3 | delivery | 准入策略 `bifrost-platform-pipelinerun` 里还留着已删的 S5 检查器的例外放行（`variables.s5`），没人用、也放不进东西；集群级对象执行口写不了，等下次改这份策略一起删 | 不用批 |
+| [TD-619](#td-619) | P3 | station | 作废的 `ready/` 旧版 Agent 删不掉，它排着的运行会被合入列车带上 | 不用批 |
 | [TD-618](#td-618) | P2 | metrics | 监控栈（kube-prometheus-stack、Loki）是手工 helm 装的，不在仓库渲染路径上：改资源、调度只能出执行卡 | 不用批 |
 
 ## 条目
+
+### TD-619
+
+**P3 · station · 作废的 `ready/` 旧版 Agent 删不掉，它排着的运行会被合入列车带上**
+
+- **状态**：开（工坊，2026-12-04）。说明文字已改成「新版推回同一个名字」（`docs/RELEASE.md`「怎么进 main」）。
+- **证据**：platform 列车 land-z7fzn 带上了 af86bfdf、7fbb71ee（立法线已作废）和 9d2c0337、655cb0cf（审批线已被 `ready/d5-lawplans-verify-2` 取代），codeguard 红。origin 上还留着 `ready/plan-law-grade-source`、`-2`、`-3`。删远端分支不在 auto mode 的 Landing Lane Pushes 放行范围里（`agent-config/claude/auto-mode/project.autoMode.json:41`），立法线试删被拦。
+- **修法**：二选一。① 落地流水线不收作废的：一个运行开始合之前，同一 `Change-Id` 在更新的 `ready/` 分支上出现过，或自己的分支已不指向这个提交，就以 `superseded` 结束、删掉自己的分支（流水线的合入账号删得了）。② auto mode 放行 Agent 删自己推的 `ready/<名字>`（auto mode 规则归 Owner）。倾向 ①，不用人。
+- **防线**：①做了就在 `pipeline-land.yaml` 的测试里加一条「同 Change-Id 新旧两版只合新版」。
 
 ### TD-618
 
