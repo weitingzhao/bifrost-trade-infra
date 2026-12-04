@@ -21,7 +21,8 @@ TASK = {'task_id': 'm_01M90Y00000000000000000009', 'from': 'thread:local_desk', 
         'state': 'queued', 'position': 1, 'spec': SPEC}
 
 
-def args(go=True, work='/nonexistent'):
+def args(go=True, work=None):
+    work = work or tempfile.mkdtemp()
     return type('A', (), {'session': 'local_runner', 'go': go, 'work': work, 'cap': 5})()
 
 
@@ -132,6 +133,55 @@ class Runner(unittest.TestCase):
             with patch.dict(lr.os.environ, {}, clear=False):
                 lr.os.environ.pop('BIFROST_LOCAL_RUNNER_UPDATED', None)
                 self.assertFalse(lr.self_update([], pathlib.Path(t), lambda *c: self.fail('restarted')))
+
+    # 6-compute/I44, 2026-12-04: only the runner knows the queue is empty, so it powers the 4090 off.
+    def test_idle_poweroff_after_threshold_only_when_b(self):
+        with tempfile.TemporaryDirectory() as t:
+            last = pathlib.Path(t) / 'local-runner.last'
+            calls = []
+            fake = lambda c, s: calls.extend(c) or [{'node': 'gpu-server', 'status': 'ok'}]
+            with patch.object(lr, 'mcp', side_effect=fake), patch.object(lr, 'strata_up', return_value=True), \
+                 patch.object(lr, 'poweroff_is_b', return_value=True):
+                self.assertEqual(lr.idle_poweroff(args(work=t)), 'idle', 'a fresh install starts its clock')
+                self.assertTrue(last.exists())
+                self.assertEqual(lr.idle_poweroff(args(work=t), now=last.stat().st_mtime + lr.IDLE_OFF - 1), 'idle')
+                self.assertEqual(calls, [])
+                self.assertEqual(lr.idle_poweroff(args(work=t), now=last.stat().st_mtime + lr.IDLE_OFF), 'poweroff')
+            self.assertEqual(calls, [{'tool': 'poweroff_compute_node', 'args': {'name': 'gpu-server'}}])
+
+    # Control: while the catalog has not made it B, a call would be a card on the Owner's phone; none is made.
+    def test_no_poweroff_call_before_tier_b(self):
+        with tempfile.TemporaryDirectory() as t:
+            (pathlib.Path(t) / 'local-runner.last').touch()
+            with patch.object(lr, 'mcp', side_effect=lambda c, s: self.fail('called the platform')), \
+                 patch.object(lr, 'strata_up', return_value=True), patch.object(lr, 'poweroff_is_b', return_value=False):
+                self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'idle')
+
+    # A card despite the catalog turns idle poweroff off; a refusal from the idle check is retried next tick.
+    def test_card_turns_poweroff_off_and_refusal_retries(self):
+        with tempfile.TemporaryDirectory() as t:
+            (pathlib.Path(t) / 'local-runner.last').touch()
+            with patch.object(lr, 'strata_up', return_value=True), patch.object(lr, 'poweroff_is_b', return_value=True):
+                with patch.object(lr, 'mcp', side_effect=RuntimeError('poweroff_compute_node: node busy')):
+                    self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff refused')
+                with patch.object(lr, 'mcp', return_value=[{'request_id': 'r1', 'status': 'pending'}]):
+                    self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff off')
+                with patch.object(lr, 'mcp', side_effect=lambda c, s: self.fail('called after a card')):
+                    self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff off')
+
+    def test_poweroff_is_b_reads_catalog_description(self):
+        def opener(body):
+            class R:
+                def read(self): return body
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+            return lambda u, timeout: R()
+        b = json.dumps([{'id': 'poweroff_compute_node', 'tier': 'D', 'description':
+                         'Drain a compute node and power it off. Tier B for the on-demand compute node (gpu-server)'}]).encode()
+        d = json.dumps({'actions': [{'id': 'poweroff_compute_node', 'tier': 'D',
+                                     'description': 'Drain a compute node and power it off. Tier D.'}]}).encode()
+        self.assertTrue(lr.poweroff_is_b(opener=opener(b)))
+        self.assertFalse(lr.poweroff_is_b(opener=opener(d)))
 
     # End to end on a local bare repository with a fake opencode: commit carries Work and Change-Id, push goes to
     # ready/local-w-<id> by full sha, and the land outcome is in the delivery.

@@ -7,11 +7,17 @@ queued one, at most one at a time:
 
 1. Strata answers /v1/models, else the runner wakes gpu-server (wake_compute_node, at most once per
    WAKE_EVERY seconds: a host that is up with Strata stopped gains nothing from a packet every tick) and
-   leaves the task queued for a later tick; it never powers the node off (that is the compute line's).
+   leaves the task queued for a later tick;
 2. clone the repository from Gitea into ~/agent-work/local-w-<id>/, branch from origin/main;
 3. `opencode run` with the order as its prompt, under a time cap (I38 used 2400 s);
 4. no change: deliver that; a change: commit it with Work and Change-Id trailers, push
    refs/heads/ready/local-w-<id>, wait for the bifrost-land run of that commit, deliver its outcome.
+5. idle (6-compute/I44; the compute line sets the policy): no queued order, the last one delivered IDLE_OFF
+   seconds ago and Strata up: poweroff_compute_node gpu-server, at most once per tick. Only while the
+   platform's public catalog says that poweroff is tier B for gpu-server: at D the call would put a card on
+   the Owner's phone. A card anyway turns idle poweroff off (the file local-runner.poweroff-off) until
+   someone removes it. The platform's own idle check (open inference, GPU busy) may refuse; the next tick
+   tries again. Only the whole machine is powered off, never Strata alone.
 
 The model gets no platform tools and never pushes: the runner commits and pushes. Only LANDING_REPOS
 (infra, platform, engine) are taken, so nothing reaches a main except through CI.
@@ -44,6 +50,8 @@ MODEL = os.environ.get('BIFROST_LOCAL_MODEL', 'strata/qwen3.8-flash-next-iq3_s')
 GPU_NODE = os.environ.get('BIFROST_GPU_NODE', 'gpu-server')
 LANDING_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
 WAKE_EVERY = 900
+IDLE_OFF = 1800
+ACTIONS_URL = os.environ.get('BIFROST_ACTIONS_URL', 'http://192.168.10.100:30876/api/v1/actions')
 DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
 
 PROMPT = '''你在仓库 {repo} 的一个独立克隆里（当前目录）。只做下面这件事，做完就停。
@@ -191,6 +199,45 @@ def execute(task, session, work, cap):
     }
 
 
+def poweroff_is_b(url=ACTIONS_URL, opener=urllib.request.urlopen):
+    """The public catalog's poweroff entry names gpu-server's tier B (platform 84bb04aa6); its tier field stays D."""
+    try:
+        with opener(url, timeout=10) as r:
+            doc = json.loads(r.read() or b'{}')
+    except (OSError, ValueError):
+        return False
+    rows = doc.get('actions', []) if isinstance(doc, dict) else doc
+    row = next((x for x in rows if isinstance(x, dict) and x.get('id') == 'poweroff_compute_node'), {})
+    return 'Tier B for the on-demand compute node' in row.get('description', '')
+
+
+def idle_poweroff(a, now=None):
+    """Power the 4090 off when the queue has been empty long enough; returns what it did."""
+    work = pathlib.Path(a.work)
+    last, off = work / 'local-runner.last', work / 'local-runner.poweroff-off'
+    now = time.time() if now is None else now
+    if off.exists():
+        return 'poweroff off'
+    if not last.exists():  # a fresh install counts from its first idle tick
+        work.mkdir(parents=True, exist_ok=True)
+        last.touch()
+        return 'idle'
+    if now - last.stat().st_mtime < IDLE_OFF or not strata_up() or not poweroff_is_b():
+        return 'idle'
+    try:
+        out = mcp([{'tool': 'poweroff_compute_node', 'args': {'name': GPU_NODE}}], a.session)[0]
+    except RuntimeError as e:  # the platform's idle check refused, or the platform is away: next tick
+        print(f'poweroff {GPU_NODE} refused: {str(e)[:300]}')
+        return 'poweroff refused'
+    text = json.dumps(out)
+    if 'approval' in text.lower() or 'request_id' in text:
+        off.write_text(text[:2000] + '\n')
+        print(f'poweroff {GPU_NODE} became a card, idle poweroff off: {text[:300]}')
+        return 'poweroff off'
+    print(f'poweroff {GPU_NODE} after {int(now - last.stat().st_mtime)} s idle: {text[:300]}')
+    return 'poweroff'
+
+
 def tick(a):
     tasks = mcp([{'tool': 'list_tasks', 'args': {'state': 'open'}}], a.session)[0]['tasks']
     queued = sorted((t for t in tasks if t['to'] == f'thread:{a.session}' and t['state'] == 'queued'),
@@ -201,6 +248,7 @@ def tick(a):
             ids = [m['message_id'] for m in inbox['messages'] if m.get('type') != 'task']
             if ids:
                 mcp([{'tool': 'ack_messages', 'args': {'message_ids': ids}}], a.session)
+            return idle_poweroff(a)
         return 'idle'
     task = queued[0]
     why = refusal(task['spec'])
@@ -229,6 +277,8 @@ def tick(a):
                  'unverified': 'Everything after the failure', 'cost': 'One local run', 'after': 'Station reads the run dir'}
     mcp([{'tool': 'send_message', 'args': {'to': task['from'], 'type': 'deliver', 'task_id': task['task_id'],
          'summary': f"local: {parts['done']}"[:200], 'deliver': parts}}], a.session)
+    pathlib.Path(a.work).mkdir(parents=True, exist_ok=True)
+    (pathlib.Path(a.work) / 'local-runner.last').touch()  # idle time counts from here
     return 'delivered'
 
 
