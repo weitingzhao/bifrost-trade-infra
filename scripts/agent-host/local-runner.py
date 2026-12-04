@@ -3,7 +3,9 @@
 
 Runs on mini-01 (192.168.10.52), one of the two hosts Strata admits, from a user LaunchAgent every few
 minutes. The work desk forwards executor-local slice orders here as task letters; each tick takes the first
-queued one, at most one at a time:
+queued one, and keeps as many orders running at once as Strata has slots (its /props total_slots, read each
+tick; 1 when unreadable): the GPU sat idle 95% of the time with one order at a time, while the harness ran tools
+and waited on CI. A tick with more than one slot stays up until nothing runs and nothing is queued:
 
 1. Strata answers /v1/models, else the runner wakes gpu-server (wake_compute_node, at most once per
    WAKE_EVERY seconds: a host that is up with Strata stopped gains nothing from a packet every tick) and
@@ -103,6 +105,16 @@ def strata_up(url=STRATA, opener=urllib.request.urlopen):
             return r.status == 200 and bool(json.loads(r.read() or b'{}').get('data'))
     except (OSError, ValueError):
         return False
+
+
+def strata_slots(url=STRATA, opener=urllib.request.urlopen, cap=4):
+    """How many requests Strata serves at once (/props total_slots), at most cap; 1 when it cannot be read."""
+    try:
+        with opener(url.removesuffix('/v1') + '/props', timeout=10) as r:
+            n = int(json.loads(r.read() or b'{}').get('total_slots') or 1)
+    except (OSError, ValueError, TypeError):
+        return 1
+    return max(1, min(n, cap))
 
 
 class StrataRelay:
@@ -370,13 +382,17 @@ def idle_poweroff(a, now=None):
     return 'poweroff'
 
 
-def tick(a):
+def claim(a, busy=False, claimed=()):
+    """The next queued order, acknowledged (claimed), or a status string. busy: orders are running, so an empty
+    queue must not count as idle; claimed: ids already taken this tick (list_tasks may still show them queued)."""
     if a.go:
         settle_pending(a)
     tasks = mcp([{'tool': 'list_tasks', 'args': {'state': 'open'}}], a.session)[0]['tasks']
-    queued = sorted((t for t in tasks if t['to'] == f'thread:{a.session}' and t['state'] == 'queued'),
-                    key=lambda t: t.get('position') or 0)
+    queued = sorted((t for t in tasks if t['to'] == f'thread:{a.session}' and t['state'] == 'queued'
+                     and t['task_id'] not in claimed), key=lambda t: t.get('position') or 0)
     if not queued:
+        if busy:
+            return 'busy'
         if a.go:  # verdicts and notices about past tasks: nothing to act on
             inbox = mcp([{'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'summary'}}], a.session)[0]
             ids = [m['message_id'] for m in inbox['messages'] if m.get('type') != 'task']
@@ -402,6 +418,12 @@ def tick(a):
         return 'dry-run'
     # A task is claimed when its receiver acknowledges the letter; only this one, the rest stay queued.
     mcp([{'tool': 'ack_messages', 'args': {'message_ids': [task['task_id']]}}], a.session)
+    return task
+
+
+def finish(a, task):
+    """Run a claimed order and deliver it, or park it once pushed; returns 'delivered' or 'pushed'."""
+    why = refusal(task['spec'])
     try:
         parts = {'done': 'Not executed: ' + why, 'evidence': 'local-runner order check', 'where': 'list_tasks ' + task['task_id'],
                  'unverified': 'No work or tests executed', 'cost': 'Nothing started',
@@ -412,13 +434,39 @@ def tick(a):
     if 'pending' in parts:
         d = pending_dir(a.work)
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"{task['task_id']}.json").write_text(json.dumps(parts['pending']))
+        tmp = d / f"{task['task_id']}.tmp"  # settle_pending may read the folder meanwhile: rename is atomic
+        tmp.write_text(json.dumps(parts['pending']))
+        tmp.rename(d / f"{task['task_id']}.json")
         return 'pushed'
     mcp([{'tool': 'send_message', 'args': {'to': task['from'], 'type': 'deliver', 'task_id': task['task_id'],
          'summary': f"local: {parts['done']}"[:200], 'deliver': parts}}], a.session)
     pathlib.Path(a.work).mkdir(parents=True, exist_ok=True)
     (pathlib.Path(a.work) / 'local-runner.last').touch()  # idle time counts from here
     return 'delivered'
+
+
+def tick(a):
+    task = claim(a)
+    return task if isinstance(task, str) else finish(a, task)
+
+
+def serve(a, slots, poll=20):
+    """Keep up to slots orders running; return when nothing runs and nothing is queued."""
+    if slots <= 1 or not a.go:
+        return tick(a)
+    running, claimed, done = [], set(), []
+    while True:
+        running = [t for t in running if t.is_alive()]
+        task = claim(a, busy=bool(running), claimed=claimed) if len(running) < slots else 'full'
+        if isinstance(task, str):
+            if not running:
+                return ', '.join(done) or task
+            time.sleep(poll)
+            continue
+        claimed.add(task['task_id'])
+        th = threading.Thread(target=lambda t=task: done.append(f"{t['task_id']} {finish(a, t)}"), daemon=False)
+        th.start()
+        running.append(th)
 
 
 PLIST = """<?xml version="1.0" encoding="UTF-8"?>
@@ -485,7 +533,7 @@ def main(argv=None):
         print('another tick is running')
         return 0
     try:
-        print(tick(a))
+        print(serve(a, strata_slots() if a.go else 1))
     finally:
         lock.rmdir()
     return 0

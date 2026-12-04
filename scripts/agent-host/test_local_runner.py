@@ -101,6 +101,49 @@ class Runner(unittest.TestCase):
         ex.assert_not_called()
         self.assertIn('Not executed', next(c['args'] for c in calls if c['tool'] == 'send_message')['deliver']['done'])
 
+    # 2026-12-04, compute's reading: the GPU was busy 5% of the time with one order at a time; Strata's slot count
+    # sets how many run at once.
+    def test_strata_slots_reads_props_and_caps(self):
+        class R:
+            def __init__(self, body): self.body = body
+            def __enter__(self): return self
+            def __exit__(self, *e): return False
+            def read(self): return self.body
+        seen = []
+        opener = lambda url, timeout: (seen.append(url), R(b'{"total_slots": 2}'))[1]
+        self.assertEqual(lr.strata_slots('http://h:8082/v1', opener), 2)
+        self.assertEqual(seen, ['http://h:8082/props'])
+        self.assertEqual(lr.strata_slots('http://h/v1', lambda u, timeout: R(b'{"total_slots": 9}')), 4)
+        def down(u, timeout): raise OSError('refused')
+        self.assertEqual(lr.strata_slots('http://h/v1', down), 1)
+
+    def test_serve_runs_orders_side_by_side_and_claims_each_once(self):
+        second = {**TASK, 'task_id': 'm_second', 'position': 2}
+        calls, started, release = [], [], lr.threading.Event()
+
+        def ex(task, *rest):
+            started.append(task['task_id'])
+            release.wait(5)
+            raise RuntimeError('stop')
+        def fake(c, s):  # the platform keeps listing both as queued: the runner must not take one twice
+            return platform([TASK, second], calls)(c, s)
+        with patch.object(lr, 'mcp', side_effect=fake), patch.object(lr, 'strata_up', return_value=True), \
+             patch.object(lr, 'execute', side_effect=ex):
+            a = args()
+            th = lr.threading.Thread(target=lambda: started.append(lr.serve(a, 2, poll=0.05)))
+            th.start()
+            for _ in range(100):
+                if len(started) >= 2:
+                    break
+                lr.time.sleep(0.05)
+            self.assertEqual(sorted(started[:2]), sorted([TASK['task_id'], 'm_second']))  # both at once
+            release.set()
+            th.join(10)
+        acks = [i for c in calls if c['tool'] == 'ack_messages' for i in c['args']['message_ids']]
+        self.assertEqual(sorted(acks), sorted([TASK['task_id'], 'm_second']))
+        self.assertEqual(len([c for c in calls if c['tool'] == 'send_message']), 2)
+        self.assertFalse([c for c in calls if c['tool'] == 'poweroff_compute_node'])
+
     # 2026-12-04: the mini-01 checkout had no updater, so every runner fix needed a login on mini-01.
     def test_self_update_moves_to_origin_main_and_restarts_once(self):
         with tempfile.TemporaryDirectory() as t:
