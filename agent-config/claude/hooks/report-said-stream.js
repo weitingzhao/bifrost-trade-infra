@@ -14,7 +14,8 @@
  *   tool_use         the tool's name and a short form of its input
  *   tool_result      the first part of what the tool answered
  * Side chains (subagents) and meta records are left out. Every line is redacted before it leaves the machine,
- * with the owner_said hook's redaction (report-owner-said.js), and cut to TEXT_MAX characters.
+ * with the owner_said hook's redaction (report-owner-said.js), marked redacted when it changed, and cut to
+ * TEXT_MAX characters.
  *
  * Config as report-owner-said.js: PLATFORM_LINEAGE_URL, PLATFORM_REPORTER_TOKEN or the reporter token file.
  * BIFROST_SAID_STREAM=0 turns it off. No token, nothing sent. Every failure is swallowed.
@@ -88,8 +89,12 @@ function linesOf(rec) {
   const c = rec.message && rec.message.content
   const out = []
   const push = (i, role, kind, text) => {
-    const t = clip(redact(text), TEXT_MAX)
-    if (t) out.push({ id: `${rec.uuid}:${i}`, at: rec.timestamp, role, kind, text: t })
+    const r = redact(String(text || ''))
+    const t = clip(r, TEXT_MAX)
+    if (!t) return
+    const line = { id: `${rec.uuid}:${i}`, at: rec.timestamp, role, kind, text: t }
+    if (r !== String(text || '')) line.redacted = true
+    out.push(line)
   }
   if (rec.type === 'user') {
     if (typeof c === 'string') {

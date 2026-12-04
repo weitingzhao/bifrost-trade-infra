@@ -46,6 +46,8 @@ const env = { ...process.env, CLAUDE_CODE_HOST_SESSION_ID: 'local_6ab1ad67-09a8-
   assert.equal(calls[0].auth, 'Bearer tok')
   assert.deepEqual(sent.map((l) => [l.role, l.kind]), [['user', 'text'], ['assistant', 'text'], ['assistant', 'tool_use'], ['tool', 'tool_result']])
   assert.equal(sent[0].text, '看看 password=[redacted]') // redacted, reminder cut
+  assert.equal(sent[0].redacted, true)
+  assert.equal(sent[1].redacted, undefined)
   assert.equal(sent[2].text, 'Bash List files')
   assert.equal(sent[0].thread, env.CLAUDE_CODE_HOST_SESSION_ID)
   assert.equal(sent[0].transcript, id)
