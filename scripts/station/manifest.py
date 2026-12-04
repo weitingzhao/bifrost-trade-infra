@@ -7,7 +7,11 @@ hookNames, skillNames). This prints the same lists computed from a git ref of th
 heartbeat uses (sha256 of the JSON [hooks, skills], first 16 hex), so a reader can tell whether a session runs
 main's set and what it lacks.
 
-  manifest.py [--ref origin/main]   -> {"ref", "commit", "claude": {...}, "codex": {...}}
+  manifest.py [--ref origin/main] [--since]   -> {"ref", "commit", "claude": {...}, "codex": {...}}
+
+--since adds "since": {name: ISO commit time} per list, the first commit on the ref's history that brought the item
+in (a skill's SKILL.md added; a hook's script name first appearing in the hooks file), for "how long until a new
+service reached the lines".
 
 Claude reads agent-config/claude/settings.json and agent-config/claude/skills/; Codex's hooks.json lives on each
 machine, so its list is the set the guard checker requires (agent-config/codex/check-codex-guard.py). Read-only.
@@ -67,25 +71,54 @@ def digest(hooks, skills):
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def manifest(ref):
+SETTINGS = 'agent-config/claude/settings.json'
+SKILLS = 'agent-config/claude/skills/'
+CODEX_FILES = 'agent-config/codex/check-codex-guard.py'
+
+
+def first_time(commit, *args):
+    """The commit time of the oldest commit git log selects with args on commit's history, or None."""
+    out = git('log', '--reverse', '--format=%cI', commit, *args).split()
+    return out[0] if out else None
+
+
+def skill_dirs(files, root):
+    """Each skill's folder as it is spelled in the tree, by cleaned name."""
+    out = {}
+    for p in files:
+        parts = p[len(root):].split('/')
+        if len(parts) == 2 and parts[1] == 'SKILL.md':
+            out[clean(parts[0])] = parts[0]
+    return out
+
+
+def manifest(ref, since=False):
     commit = git('rev-parse', ref).strip()
-    settings = json.loads(git('show', f'{commit}:agent-config/claude/settings.json'))
-    root = 'agent-config/claude/skills/'
-    files = git('ls-tree', '-r', '--name-only', commit, root).split()
-    hooks, skills = hook_names(settings), skill_names(files, root)
-    return {
+    settings = json.loads(git('show', f'{commit}:{SETTINGS}'))
+    files = git('ls-tree', '-r', '--name-only', commit, SKILLS).split()
+    hooks, skills = hook_names(settings), skill_names(files, SKILLS)
+    out = {
         'ref': ref, 'commit': commit,
         'claude': {'hooks': hooks, 'skills': skills, 'digest': digest(hooks, skills)},
         'codex': {'hooks': CODEX_HOOKS, 'skills': None, 'digest': None,
                   'note': "hooks the guard checker requires; Codex skills are not kept in this repository"},
     }
+    if since:
+        dirs = skill_dirs(files, SKILLS)
+        out['claude']['since'] = {
+            'hooks': {h: first_time(commit, f'-S{h}.', '--', SETTINGS) for h in hooks},
+            'skills': {k: first_time(commit, '--diff-filter=A', '--', f'{SKILLS}{dirs[k]}/SKILL.md') for k in skills},
+        }
+        out['codex']['since'] = {'hooks': {h: first_time(commit, f'-S{h}', '--', CODEX_FILES) for h in CODEX_HOOKS}}
+    return out
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--ref', default='origin/main')
+    ap.add_argument('--since', action='store_true', help='add when each item first reached the ref')
     a = ap.parse_args(argv)
-    json.dump(manifest(a.ref), sys.stdout, ensure_ascii=False, indent=1)
+    json.dump(manifest(a.ref, a.since), sys.stdout, ensure_ascii=False, indent=1)
     print()
 
 

@@ -36,6 +36,16 @@ class Manifest(unittest.TestCase):
         self.assertEqual(len(out['claude']['digest']), 16)
         json.dumps(out)
 
+    # 2026-12-04, the compute line (standing in for lineage) asked for when each item reached main, to measure how
+    # long a new service takes to reach the lines.
+    def test_since_dates_every_item(self):
+        out = m.manifest('HEAD', since=True)
+        since = out['claude']['since']
+        self.assertEqual(set(since['skills']), set(out['claude']['skills']))
+        self.assertEqual(set(since['hooks']), set(out['claude']['hooks']))
+        self.assertTrue(all(v and v[:2] == '20' for v in list(since['skills'].values()) + list(since['hooks'].values())))
+        self.assertIn('codex-pretooluse', out['codex']['since']['hooks'])
+
 
 if __name__ == '__main__':
     unittest.main()
