@@ -64,9 +64,12 @@ class Runner(unittest.TestCase):
     # The 4090 is switched off when idle: a down Strata wakes it and leaves the task queued (not acknowledged).
     def test_strata_down_wakes_and_does_not_claim(self):
         calls = []
-        with patch.object(lr, 'mcp', side_effect=platform([TASK], calls)), patch.object(lr, 'strata_up', return_value=False):
-            self.assertEqual(lr.tick(args()), 'waking')
-        self.assertEqual([c['tool'] for c in calls], ['list_tasks', 'wake_compute_node'])
+        with tempfile.TemporaryDirectory() as t, patch.object(lr, 'mcp', side_effect=platform([TASK], calls)), \
+             patch.object(lr, 'strata_up', return_value=False):
+            self.assertEqual(lr.tick(args(work=t)), 'waking')
+            # 2026-12-04: host up, Strata stopped; a WOL every 3 minutes for 10 minutes changed nothing.
+            self.assertEqual(lr.tick(args(work=t)), 'waiting')
+        self.assertEqual([c['tool'] for c in calls], ['list_tasks', 'wake_compute_node', 'list_tasks'])
 
     def test_dry_run_claims_nothing(self):
         calls = []
@@ -96,6 +99,39 @@ class Runner(unittest.TestCase):
             lr.tick(args())
         ex.assert_not_called()
         self.assertIn('Not executed', next(c['args'] for c in calls if c['tool'] == 'send_message')['deliver']['done'])
+
+    # 2026-12-04: the mini-01 checkout had no updater, so every runner fix needed a login on mini-01.
+    def test_self_update_moves_to_origin_main_and_restarts_once(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            origin, a, b = t / 'o.git', t / 'a', t / 'b'
+            subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', str(origin)], check=True)
+            subprocess.run(['git', 'clone', '-q', str(origin), str(a)], check=True)
+            g = lambda d, *x: subprocess.run(['git', '-C', str(d), '-c', 'user.name=t', '-c', 'user.email=t@t', *x],
+                                             check=True, capture_output=True)
+            (a / 'f').write_text('1')
+            g(a, 'add', 'f'); g(a, 'commit', '-qm', '1'); g(a, 'push', '-q', 'origin', 'HEAD:main')
+            subprocess.run(['git', 'clone', '-q', str(origin), str(b)], check=True)
+            calls = []
+            with patch.dict(lr.os.environ, {}, clear=False):
+                lr.os.environ.pop('BIFROST_LOCAL_RUNNER_UPDATED', None)
+                self.assertFalse(lr.self_update(['--x'], b, lambda *c: calls.append(c)))  # already current
+                (a / 'f').write_text('2')
+                g(a, 'commit', '-qam', '2'); g(a, 'push', '-q', 'origin', 'HEAD:main')
+                self.assertTrue(lr.self_update(['--x'], b, lambda *c: calls.append(c)))
+                self.assertEqual(calls[0][1][-1], '--x')
+                self.assertEqual((b / 'f').read_text(), '2')
+                self.assertFalse(lr.self_update(['--x'], b, lambda *c: calls.append(c)), 'restarted copy does not loop')
+            self.assertEqual(len(calls), 1)
+
+    # Control: a dirty checkout is left alone.
+    def test_self_update_skips_dirty_checkout(self):
+        with tempfile.TemporaryDirectory() as t:
+            subprocess.run(['git', 'init', '-q', t], check=True)
+            (pathlib.Path(t) / 'x').write_text('x')
+            with patch.dict(lr.os.environ, {}, clear=False):
+                lr.os.environ.pop('BIFROST_LOCAL_RUNNER_UPDATED', None)
+                self.assertFalse(lr.self_update([], pathlib.Path(t), lambda *c: self.fail('restarted')))
 
     # End to end on a local bare repository with a fake opencode: commit carries Work and Change-Id, push goes to
     # ready/local-w-<id> by full sha, and the land outcome is in the delivery.

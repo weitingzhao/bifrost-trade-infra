@@ -5,8 +5,9 @@ Runs on mini-01 (192.168.10.52), one of the two hosts Strata admits, from a user
 minutes. The work desk forwards executor-local slice orders here as task letters; each tick takes the first
 queued one, at most one at a time:
 
-1. Strata answers /v1/models, else the runner wakes gpu-server (wake_compute_node) and leaves the task
-   queued for a later tick; it never powers the node off (that is the compute line's).
+1. Strata answers /v1/models, else the runner wakes gpu-server (wake_compute_node, at most once per
+   WAKE_EVERY seconds: a host that is up with Strata stopped gains nothing from a packet every tick) and
+   leaves the task queued for a later tick; it never powers the node off (that is the compute line's).
 2. clone the repository from Gitea into ~/agent-work/local-w-<id>/, branch from origin/main;
 3. `opencode run` with the order as its prompt, under a time cap (I38 used 2400 s);
 4. no change: deliver that; a change: commit it with Work and Change-Id trailers, push
@@ -14,6 +15,10 @@ queued one, at most one at a time:
 
 The model gets no platform tools and never pushes: the runner commits and pushes. Only LANDING_REPOS
 (infra, platform, engine) are taken, so nothing reaches a main except through CI.
+
+Each --go tick first moves its own checkout to origin/main (fetch, detached checkout, only when the tree is
+clean) and restarts itself if that changed the script, the way codex-queue-tick.sh keeps the desk current; so a
+fix lands on mini-01 with no one logging in there.
 
 Usage: local-runner.py --session local_<uuid> [--go] [--work DIR] [--cap SECONDS] [--plist]
 Without --go it prints what it would do and claims nothing, so the next tick still finds the task queued.
@@ -38,6 +43,7 @@ STRATA = os.environ.get('BIFROST_STRATA_URL', 'http://192.168.10.60:8082/v1')
 MODEL = os.environ.get('BIFROST_LOCAL_MODEL', 'strata/qwen3.8-flash-next-iq3_s')
 GPU_NODE = os.environ.get('BIFROST_GPU_NODE', 'gpu-server')
 LANDING_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
+WAKE_EVERY = 900
 DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
 
 PROMPT = '''你在仓库 {repo} 的一个独立克隆里（当前目录）。只做下面这件事，做完就停。
@@ -199,9 +205,15 @@ def tick(a):
     task = queued[0]
     why = refusal(task['spec'])
     if why is None and not strata_up():
+        stamp = pathlib.Path(a.work) / 'local-runner.woke'
+        if stamp.exists() and time.time() - stamp.stat().st_mtime < WAKE_EVERY:
+            print(f"{task['task_id']}: Strata down, woke {GPU_NODE} less than {WAKE_EVERY} s ago")
+            return 'waiting'
         print(f"{task['task_id']}: Strata down, waking {GPU_NODE}")
         if a.go:
             mcp([{'tool': 'wake_compute_node', 'args': {'name': GPU_NODE}}], a.session)
+            stamp.parent.mkdir(parents=True, exist_ok=True)
+            stamp.touch()
         return 'waking'
     print(f"{task['task_id']} from {task['from']}: {'refused: ' + why if why else 'run'}")
     if not a.go:
@@ -236,7 +248,28 @@ PLIST = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def self_update(argv, checkout=HERE.parents[1], execv=os.execv):
+    """Move this checkout to origin/main; re-exec when HEAD moved. Any git failure keeps running as it is."""
+    if os.environ.get('BIFROST_LOCAL_RUNNER_UPDATED'):
+        return False
+    g = ['git', '-C', str(checkout)]
+    before = subprocess.run(g + ['rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(g + ['status', '--porcelain'], capture_output=True, text=True).stdout.strip()
+    if dirty or subprocess.run(g + ['fetch', '-q', 'origin', 'main'], capture_output=True).returncode:
+        return False
+    if subprocess.run(g + ['checkout', '-q', '--detach', 'origin/main'], capture_output=True).returncode:
+        return False
+    after = subprocess.run(g + ['rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    if after == before:
+        return False
+    print(f'updated {before[:8]} -> {after[:8]}; restarting')
+    os.environ['BIFROST_LOCAL_RUNNER_UPDATED'] = after
+    execv(sys.executable, [sys.executable, str(pathlib.Path(__file__).resolve()), *argv])
+    return True
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser()
     ap.add_argument('--session', required=True)
     ap.add_argument('--go', action='store_true')
@@ -249,6 +282,8 @@ def main(argv=None):
     if a.plist:
         print(PLIST.format(script=pathlib.Path(__file__).resolve(), session=a.session, work=pathlib.Path(a.work).resolve()), end='')
         return 0
+    if a.go:
+        self_update(argv)
     lock = pathlib.Path(a.work) / 'local-runner.lock'
     try:
         lock.mkdir(parents=True)
