@@ -183,6 +183,15 @@ class Desk(unittest.TestCase):
             self.assertFalse(list(pathlib.Path(t).glob('codex-w-*')))
             self.assertTrue((pathlib.Path(t) / 'work-desk' / 'session').read_text().startswith('local_'))
 
+    # 2026-12-04 first local 4090 trial (I43): request_work stores acceptance as one bulleted string, and the
+    # forward to the runner came out as "- - a"; each bullet must become one acceptance line.
+    def test_bulleted_acceptance_string_splits_into_lines(self):
+        order, error = wd.parse_order({'spec': {
+            'task': 'add tests', 'repo': 'bifrost-trade-infra', 'acceptance': '- pytest passes\n- precheck.py unchanged',
+        }})
+        self.assertIsNone(error)
+        self.assertEqual(order['acceptance'], ['pytest passes', 'precheck.py unchanged'])
+
     # 2026-12-03 task-mail migration: platform task specs differ from the old request_work JSON.
     def test_task_spec_keeps_work_context_and_constraints(self):
         order, error = wd.parse_order({'spec': {

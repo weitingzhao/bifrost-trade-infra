@@ -112,8 +112,10 @@ def parse_order(msg):
             o['work'] = item.removeprefix('work: ').strip()
     acc = o.get('acceptance') or []
     if isinstance(acc, str):
-        acc = [acc]
-    acc = [a for a in acc if isinstance(a, str) and a.strip()]
+        # request_work hands the list over as one bulleted string ("- a\n- b")
+        acc = acc.splitlines()
+    acc = [a.strip().removeprefix('- ').strip() for a in acc if isinstance(a, str)]
+    acc = [a for a in acc if a]
     if not acc:
         return None, 'an order needs acceptance'
     if o.get('work') and not WORK_ID.fullmatch(str(o['work'])):
