@@ -19,10 +19,10 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: ui-engine
-          # bifrost-engine:bd363963 (failed read detail carries the platform's error text)
+          # bifrost-engine:6ae8ec75 (Platform IB Gateway aggregate detail)
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:c68d1a6bc00ee56963dd7e7261a94de2d8b2e6b73fd295b150d61df98c787a71
+          image: 192.168.10.73:30500/bifrost-engine@sha256:f0eee47c14bacae1f8debadabf377d6fea2f011e382f79c6977324081eaddcaa
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
