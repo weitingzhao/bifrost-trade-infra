@@ -445,8 +445,29 @@ function beatFor(vendor, payload, collector) {
     if (harness.model) body.model = harness.model
     if (harness.version) body.harness_version = harness.version
   }
+  if (event === 'turn_end') {
+    const usage = turnUsage(vendor, payload, thread)
+    if (usage) body.usage = usage
+  }
   if (collector) body.identity = collector.identity(vendor, payload)
   return attachSidebar(body)
+}
+
+// The session's used tokens (thread-usage.js), on turn_end only. Its read gets at most
+// USAGE_BUDGET_MS, and never the part of the hook's deadline the lock wait and the send need;
+// a read that does not finish sends nothing (unmeasured) and continues at the next turn.
+const USAGE_BUDGET_MS = 1500
+const USAGE_RESERVE_MS = 3000
+function turnUsage(vendor, payload, thread) {
+  if (vendor !== 'claude' && vendor !== 'codex') return null
+  const budgetMs = hookDeadline ? Math.min(USAGE_BUDGET_MS, hookDeadline - lockRuntime.now() - USAGE_RESERVE_MS) : USAGE_BUDGET_MS
+  if (budgetMs <= 0) return null
+  try {
+    // Loaded here so a copy of this script without the module still beats, with no usage.
+    return require('./thread-usage.js').usageOf(vendor, payload, thread, { budgetMs })
+  } catch {
+    return null
+  }
 }
 
 // `session` here is the local gate key and `_end` the local end record; neither
@@ -1261,6 +1282,7 @@ if (require.main === module) {
 module.exports = {
   beatFor,
   harnessOf,
+  turnUsage,
   spawnedFromDesktop,
   hookNames,
   toolTimeoutSeconds,
