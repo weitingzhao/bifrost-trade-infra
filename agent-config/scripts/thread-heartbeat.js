@@ -351,20 +351,23 @@ function skillNames(vendor, payload) {
 
 /** The tool a beat names: a skill run is "Skill:<name>" so the platform can count each skill (skill_calls). */
 const MANIFEST_KEEP = 200
+// Lists unchanged for this long go out again: a platform that dropped or lost them (before it kept turn_start lists,
+// or a store reset) has them back within the hour instead of never (lineage, 2026-12-04).
+const MANIFEST_REFRESH_MS = 60 * 60 * 1000
 
 function manifestFile() {
   return home('.cache', 'bifrost', 'heartbeat-manifest.json')
 }
 
 /**
- * Whether the hook and skill lists differ from the ones this thread last carried, recording them when they do.
- * Unread lists (undefined) count as unchanged. The file keeps the last MANIFEST_KEEP threads.
+ * Whether the hook and skill lists differ from the ones this thread last carried, or were last carried more than
+ * MANIFEST_REFRESH_MS ago, recording them when they go out. Unread lists (undefined) count as unchanged. The file keeps the last MANIFEST_KEEP threads.
  */
 function manifestChanged(thread, hooks, skills) {
   if (!hooks && !skills) return false
   const digest = crypto.createHash('sha256').update(JSON.stringify([hooks || null, skills || null])).digest('hex').slice(0, 16)
   const st = readJSON(manifestFile()) || {}
-  if (st[thread] && st[thread].d === digest) return false
+  if (st[thread] && st[thread].d === digest && Date.now() - (st[thread].at || 0) < MANIFEST_REFRESH_MS) return false
   st[thread] = { d: digest, at: Date.now() }
   const keep = Object.entries(st).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, MANIFEST_KEEP)
   try {

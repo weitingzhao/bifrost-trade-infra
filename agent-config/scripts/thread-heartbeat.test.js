@@ -865,6 +865,15 @@ function skillsNamed() {
     fs.writeFileSync(path.join(proj, '.claude', 'skills', 'new-one', 'SKILL.md'), '# y')
     assert.deepEqual(turn().skills, ['new-one', 'phase-execution'], 'a changed list goes out on the next turn_start')
     assert.equal(turn().skills, undefined)
+    // 2026-12-04, lineage (services-current read no session's lists on PROD): sessions whose lists went out before
+    // the platform kept turn_start lists were never heard again, the cache saying sent. Lists last carried over an
+    // hour ago go out again; control: the turn right after carries none.
+    const cache = path.join(tmp, '.cache', 'bifrost', 'heartbeat-manifest.json')
+    const st = JSON.parse(fs.readFileSync(cache, 'utf8'))
+    for (const k of Object.keys(st)) st[k].at = Date.now() - 2 * 60 * 60 * 1000
+    fs.writeFileSync(cache, JSON.stringify(st))
+    assert.deepEqual(turn().skills, ['new-one', 'phase-execution'], 'lists over an hour old go out again')
+    assert.equal(turn().skills, undefined)
   } finally {
     if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved
   }
