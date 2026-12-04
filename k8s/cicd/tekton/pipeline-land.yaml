@@ -1154,14 +1154,22 @@ spec:
 
               def settled(token, api, pull, branch, commit):
                   """After the push: the pull request is marked merged (or closed) and the branch removed.
-                  main already holds the commit; nothing here can undo or fail the landing."""
-                  code, out = call(token, 'POST', api + '/pulls/%d/merge' % pull['number'],
-                                   {'Do': 'manually-merged', 'MergeCommitID': commit})
-                  if code != 200:
-                      code, out = call(token, 'PATCH', api + '/pulls/%d' % pull['number'], {'state': 'closed'})
+                  main already holds the commit; nothing here can undo or fail the landing: a read that
+                  times out or fails is said and passed over (2026-12-04, land-gnw4v: ccc33f39 was on main,
+                  the PATCH timed out and the run ended as failed with no result)."""
+                  try:
+                      code, out = call(token, 'POST', api + '/pulls/%d/merge' % pull['number'],
+                                       {'Do': 'manually-merged', 'MergeCommitID': commit})
+                      if code != 200:
+                          code, out = call(token, 'PATCH', api + '/pulls/%d' % pull['number'], {'state': 'closed'})
+                  except Exception as err:
+                      code = 'error: %s' % err
                   if code not in (200, 201):
                       print('NOTICE: pull request #%d is still open (%s); main holds the commit' % (pull['number'], code))
-                  code, out = call(token, 'DELETE', api + '/branches/' + urllib.parse.quote(branch, safe=''))
+                  try:
+                      code, out = call(token, 'DELETE', api + '/branches/' + urllib.parse.quote(branch, safe=''))
+                  except Exception as err:
+                      code = 'error: %s' % err
                   if code not in (200, 204, 404):
                       print('NOTICE: branch %s was not removed (%s)' % (branch, code))
 

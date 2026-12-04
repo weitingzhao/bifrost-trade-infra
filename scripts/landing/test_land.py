@@ -1697,6 +1697,23 @@ def test_a_train_takes_up_to_eight_followers(repo):
     assert answer == "landed" and len(taken) == 3
 
 
+# 2026-12-04, land-gnw4v: ccc33f39 was on main when closing its pull request timed out; the run
+# ended as failed with no result. Control: a Gitea that answers is still asked to close and delete.
+def test_tidying_up_after_the_push_cannot_fail_a_landing(capsys):
+    scope, asked = module(), []
+
+    def timing_out(token, method, url, body=None):
+        asked.append(method)
+        raise TimeoutError("timed out")
+    scope["call"] = timing_out
+    scope["settled"]("tok", "http://g/api", {"number": 7}, "ready/x", "a" * 40)
+    assert asked == ["POST", "DELETE"] and "is still open (error: timed out)" in capsys.readouterr().out
+    asked.clear()
+    scope["call"] = lambda token, method, url, body=None: (asked.append(method), (405, None))[1]
+    scope["settled"]("tok", "http://g/api", {"number": 7}, "ready/x", "a" * 40)
+    assert asked == ["POST", "PATCH", "DELETE"]
+
+
 # TD-619, 2026-12-04 (trains land-pdqn5, land-z7fzn): a rebased change pushed again under a new
 # ready/ name left its old version queued; that version rode the train, stale, and turned it red.
 # Control: the newer version, and a follower whose Change-Id no later push holds, are taken.
