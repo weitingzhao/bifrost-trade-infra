@@ -190,7 +190,7 @@ spec:
                   while read -r tag name; do
                     [ "${tag}" = D ] || continue
                     echo "delete PipelineRun ${name}"
-                    kubectl delete pipelinerun "${name}" -n "${NS}" --wait=false ${DRY}
+                    kubectl delete pipelinerun "${name}" -n "${NS}" --wait=false --ignore-not-found ${DRY}
                     deleted=$((deleted + 1))
                   done <"${work}/pr.sel"
                   kept=$(grep -c '^K' "${work}/pr.sel" || true)
@@ -228,7 +228,10 @@ spec:
                     [ -z "${cont}" ] && break
                   done
                   pdeleted=$(wc -l <"${work}/pods.del" | tr -d ' ')
-                  xargs -r -n 50 kubectl delete pod -n "${NS}" --wait=false ${DRY} <"${work}/pods.del" >/dev/null
+                  # --ignore-not-found on every delete: pass 1's runs take their TaskRuns and pods
+                  # with them through garbage collection, and a delete of one already gone made
+                  # xargs exit 123 and fail the job (事故 2026-12-04, jobs 29939480 and 29939720).
+                  xargs -r -n 50 kubectl delete pod -n "${NS}" --wait=false --ignore-not-found ${DRY} <"${work}/pods.del" >/dev/null
                   echo "taskrun-pod-ttl done${DRY:+ (dry-run)} deleted=${pdeleted} kept=${pkept} maxAge=${POD_MAX_AGE_SECONDS}s/${FAILED_POD_MAX_AGE_SECONDS}s"
                   # Pass 3: standalone TaskRuns (no tekton.dev/pipelineRun label), keeping the newest
                   # KEEP_PER_TASK finished ones of each task; past that a failed one goes after
@@ -265,7 +268,7 @@ spec:
                     | .[].name
                   ' "${work}/tr.slim" >"${work}/tr.del"
                   tdeleted=$(wc -l <"${work}/tr.del" | tr -d ' ')
-                  xargs -r -n 50 kubectl delete taskrun -n "${NS}" --wait=false ${DRY} <"${work}/tr.del" >/dev/null
+                  xargs -r -n 50 kubectl delete taskrun -n "${NS}" --wait=false --ignore-not-found ${DRY} <"${work}/tr.del" >/dev/null
                   echo "standalone-taskrun-ttl done${DRY:+ (dry-run)} deleted=${tdeleted} of=${ttotal} keepPerTask=${KEEP_PER_TASK} maxAge=${MAX_AGE_SECONDS}s succeededMaxAge=${STANDALONE_SUCCEEDED_MAX_AGE_SECONDS}s/${UNIT_SUCCEEDED_MAX_AGE_SECONDS}s"
                   # Pass 4: workspace PVCs owned by a PipelineRun that succeeded more than
                   # WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS ago, or otherwise finished more than

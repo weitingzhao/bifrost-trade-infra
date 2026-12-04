@@ -50,6 +50,7 @@ elif a[0] == "get":
     # 2026-11-17: an Owner's execution card cannot carry kubectl's raw-path flag; the lists go through curl.
     sys.exit("the paged lists go through api_get (curl), not kubectl get: " + " ".join(a))
 elif a[0] == "delete":
+    gone = set((r / "gone.txt").read_text().split()) if (r / "gone.txt").exists() else set()
     names, skip = [], False
     for x in a[2:]:
         if skip:
@@ -58,6 +59,8 @@ elif a[0] == "delete":
             skip = True
         elif not x.startswith("-"):
             names.append(x)
+    if gone & set(names) and "--ignore-not-found" not in a:
+        sys.exit('Error from server (NotFound): %s "%s" not found' % (a[1], sorted(gone & set(names))[0]))
     with (r / "deleted.jsonl").open("a") as f:
         for n in names:
             f.write(json.dumps([a[1], n, "--dry-run=server" in a]) + "\n")
@@ -191,6 +194,15 @@ class Janitor(unittest.TestCase):
                                     run("apply-ok-2h", "bifrost-apply-manifest", 2, True),
                                     run("ci-red-25h", "bifrost-ci-platform", 25, False)], [], [])
         self.assertEqual(sorted(n for _, n, _ in deleted), ["ci-ok-2h", "ci-red-25h", "land-ok-2h"])
+
+    def test_a_delete_of_an_object_already_gone_does_not_fail_the_job(self) -> None:
+        # 事故 2026-12-04: jobs 29939480 and 29939720 exited 123. Pass 1's PipelineRuns took their
+        # TaskRuns and pods with them through garbage collection; the later deletes hit NotFound
+        # and xargs failed the job. The stand-in kubectl refuses a gone name without --ignore-not-found.
+        (self.dir / "gone.txt").write_text("old ok-2h sync-5\n")
+        deleted = self.run_janitor([self.pr("old", 8)], [self.pod("ok-2h", "Succeeded", 2 / 24)],
+                                   [self.tr(f"sync-{i}", "bifrost-github-sync", 8 + i) for i in range(6)])
+        self.assertEqual(sorted(n for _, n, _ in deleted), ["ok-2h", "old", "sync-5"])
 
     def test_pods_keep_failures_a_day(self) -> None:
         deleted = self.run_janitor([], [self.pod("ok-2h", "Succeeded", 2 / 24), self.pod("ok-30m", "Succeeded", 0.5 / 24),
