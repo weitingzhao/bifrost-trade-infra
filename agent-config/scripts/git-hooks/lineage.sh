@@ -11,6 +11,8 @@
 #   Work:              work-item ids drawn from the subject and body (TD-n, W-n, LANE-…)
 #                      at commit-msg; "unassigned" when none are present. An existing
 #                      Work trailer is left as-is (amend, rebase, cherry-pick).
+#   Fixes:             not added here: the author writes Fixes: <Change-Id of the fixed commit>
+#                      on a commit that fixes a released one; audit counts rework from it.
 #
 # Usage: lineage.sh <prepare-commit-msg|commit-msg> <msg-file> [source [sha]]
 # Every trailer is added only when that key is absent, so amends keep the original

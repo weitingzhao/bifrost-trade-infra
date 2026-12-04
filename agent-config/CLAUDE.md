@@ -236,6 +236,7 @@ git commit                      # 不带 -a
 > [Git Destructive] 分类器不管它 —— 这条闸门补的就是这个缺口。
 
 **提交血缘（Work 尾注 2026-10-07；RULE，执行 LAW-10）**：每个提交由 git hook 自动带 `Claude-Session`、`Claude-Transcript`、`Change-Id`、`Work` 四个尾注，不手写，也不删。判断一个 lane 落没落地，按 `Change-Id`，不按标题。husky 仓库新开的 worktree 不跑钩子，在那里提交要自己补 `--trailer`。各尾注怎么取值、怎么接线，见 `scripts/git-hooks/`（`lineage.sh`；`sh scripts/git-hooks/install.sh --check`）。
+修的是已发布提交的毛病时，自己加一行 `Fixes: <被修提交的 Change-Id>`（可选，钩子不填也不查；审计按它数返工）。
 
 ### 发布窗口 — 推 main 或起 deliver 之前先看
 
