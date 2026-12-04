@@ -240,5 +240,48 @@ class Runner(unittest.TestCase):
             self.assertTrue(all(parts[k] for k in lr.DELIVER_KEYS))
 
 
+    # 2026-12-04 third local order (I43): under launchd on macOS 26 opencode got EHOSTUNREACH from Strata while
+    # python reached it; the relay carries opencode's loopback requests on and streams the answer back unchanged.
+    def test_strata_relay_streams_posts_and_gets_and_points_opencode_at_it(self):
+        import http.server, threading, urllib.request as ur
+
+        class Up(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                b = json.dumps({'path': self.path}).encode()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers['Content-Length']))
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream')
+                self.end_headers()
+                for part in (b'data: a\n\n', b'data: ' + body + b'\n\n'):
+                    self.wfile.write(part)
+                    self.wfile.flush()
+
+        up = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Up)
+        threading.Thread(target=up.serve_forever, daemon=True).start()
+        try:
+            with lr.StrataRelay(f'http://127.0.0.1:{up.server_address[1]}/v1') as relay:
+                self.assertTrue(relay.url.startswith('http://127.0.0.1:') and relay.url.endswith('/v1'))
+                with ur.urlopen(relay.url + '/models', timeout=5) as r:
+                    self.assertEqual(json.loads(r.read())['path'], '/v1/models')
+                req = ur.Request(relay.url + '/chat/completions', data=b'{"x":1}', headers={'Content-Type': 'application/json'})
+                with ur.urlopen(req, timeout=5) as r:
+                    self.assertEqual(r.headers['Content-Type'], 'text/event-stream')
+                    self.assertEqual(r.read(), b'data: a\n\ndata: {"x":1}\n\n')
+        finally:
+            up.shutdown()
+            up.server_close()
+        env = lr.opencode_env({'A': '1'}, 'http://127.0.0.1:9/v1', 'strata/m')
+        self.assertEqual(env['A'], '1')
+        self.assertEqual(json.loads(env['OPENCODE_CONFIG_CONTENT']), {'provider': {'strata': {'options': {'baseURL': 'http://127.0.0.1:9/v1'}}}})
+
 if __name__ == '__main__':
     unittest.main()

@@ -35,13 +35,17 @@ Undo: launchctl bootout gui/$(id -u)/lan.bifrost.local-runner; rm the plist.
 """
 import argparse
 import hashlib
+import http.client
+import http.server
 import json
 import os
 import pathlib
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -96,6 +100,70 @@ def strata_up(url=STRATA, opener=urllib.request.urlopen):
             return r.status == 200 and bool(json.loads(r.read() or b'{}').get('data'))
     except (OSError, ValueError):
         return False
+
+
+class StrataRelay:
+    """A loopback relay to Strata for opencode, started per run (I43).
+
+    macOS refuses LAN connections from binaries that hold no Local Network grant when they run under launchd
+    (EHOSTUNREACH from opencode, while python reaches Strata). Loopback is not covered by that permission, so
+    opencode talks to 127.0.0.1 and this python relay carries each request on, streaming the answer back."""
+
+    def __init__(self, upstream=STRATA):
+        u = urllib.parse.urlsplit(upstream)
+        host, port, prefix = u.hostname, u.port or 80, u.path.rstrip('/')
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def log_message(self, *args):
+                pass
+
+            def _relay(self):
+                n = int(self.headers.get('Content-Length') or 0)
+                body = self.rfile.read(n) if n else None
+                path = self.path if self.path.startswith(prefix + '/') or self.path == prefix else prefix + self.path
+                headers = {k: v for k, v in self.headers.items() if k.lower() not in ('host', 'connection', 'content-length')}
+                try:
+                    c = http.client.HTTPConnection(host, port, timeout=600)
+                    c.request(self.command, path, body=body, headers=headers)
+                    r = c.getresponse()
+                except OSError as e:
+                    self.send_error(502, f'strata relay: {e}')
+                    return
+                self.send_response(r.status)
+                for k, v in r.getheaders():
+                    if k.lower() not in ('transfer-encoding', 'connection', 'content-length'):
+                        self.send_header(k, v)
+                self.send_header('Transfer-Encoding', 'chunked')
+                self.end_headers()
+                while True:
+                    chunk = r.read1(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(b'%x\r\n%s\r\n' % (len(chunk), chunk))
+                    self.wfile.flush()
+                self.wfile.write(b'0\r\n\r\n')
+                c.close()
+
+            do_GET = do_POST = _relay
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.url = f'http://127.0.0.1:{self.server.server_address[1]}{prefix}'
+
+    def __enter__(self):
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def opencode_env(base, relay_url, model=MODEL):
+    """base plus the inline opencode config that points the model's provider at the relay."""
+    provider = model.split('/', 1)[0]
+    return {**base, 'OPENCODE_CONFIG_CONTENT': json.dumps({'provider': {provider: {'options': {'baseURL': relay_url}}}})}
 
 
 def slug(task_id):
@@ -187,10 +255,11 @@ def execute(task, session, work, cap):
     env = {**os.environ, 'PWD': str(repo), 'XDG_DATA_HOME': str(d / 'xdg/data'),
            'XDG_STATE_HOME': str(d / 'xdg/state'), 'XDG_CACHE_HOME': str(d / 'xdg/cache')}
     t0 = time.time()
-    with open(d / 'opencode.log', 'w') as log:
+    with open(d / 'opencode.log', 'w') as log, StrataRelay() as relay:
         try:
             oc = subprocess.run(['opencode', 'run', '--pure', '--dir', str(repo), '--model', MODEL, text], cwd=repo,
-                                env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=cap)
+                                env=opencode_env(env, relay.url), stdin=subprocess.DEVNULL, stdout=log,
+                                stderr=subprocess.STDOUT, timeout=cap)
             rc = oc.returncode
         except subprocess.TimeoutExpired:
             rc = 'timeout'
