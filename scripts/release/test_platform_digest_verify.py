@@ -866,9 +866,11 @@ def test_protected_files_unchanged():
     # 2026-12-03 (bifrost-deliver-platform-prod-1796312870): preflight-stg takes curl
     # from its image instead of installing it at run time, with a time limit per
     # request; what it checks is unchanged.
+    # 2026-12-04 (I18, walls rule 19): the stg-healthy and check-source wall comments name
+    # their basis; rollout/digest semantics stay unchanged.
     hashes = {
         "task-deliver-platform.yaml": "3c039ec342b7224ec593ee9d76566037b750878b522ecb75bc4c1e75188972aa",
-        "pipeline-deliver-platform-prod.yaml": "09f767443d4a65e86df69098d1b1991436b7753da8270127873dbed794d4e15f",
+        "pipeline-deliver-platform-prod.yaml": "1be63111e48f3a4254b9040a80a3ec404c006b37b84f0810f4b071ae5264a327",
     }
     for filename, expected in hashes.items():
         assert (

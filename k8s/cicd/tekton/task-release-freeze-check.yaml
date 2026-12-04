@@ -313,7 +313,7 @@ spec:
         this result on the succeeded TaskRun (label tekton.dev/pipelineTask=freeze-check,
         label tekton.dev/pipelineRun). Listing is not built in this slice.
   steps:
-    # wall: tekton.release-freeze law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: a delivery starting while releases are frozen revoke: when the stop of LAW-14 五 has another implementation
+    # wall: tekton.release-freeze basis: six-class:CORE-1.5 law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: a delivery starting while releases are frozen revoke: when the stop of LAW-14 五 has another implementation
     - name: check
       image: python:3.11-slim-bookworm
       timeout: 20s

@@ -1,6 +1,6 @@
 # The release-window task reads two ConfigMaps: the window, and the release freeze
 # (W-42; written only by platform-api). Nothing else in cicd is granted here.
-# wall: rbac.tekton_release_window.read_only law: LAW-14 五 guards: the steps that check the release window and the freeze writing either of them (only platform-api writes them) revoke: when the window and freeze checks run inside platform-api reviewed: 2026-12-02
+# wall: rbac.tekton_release_window.read_only basis: incident:2026-09-27 law: LAW-14 五 guards: the steps that check the release window and the freeze writing either of them (only platform-api writes them) revoke: when the window and freeze checks run inside platform-api reviewed: 2026-12-02
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

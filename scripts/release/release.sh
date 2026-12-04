@@ -493,7 +493,7 @@ post_owner_commands() {
     REFUSALS=$((REFUSALS + 1))
     return 0
   fi
-  # wall: release.db-steps-first.prod law: CORE-1 四 guards: Trade PROD rolling out before the Owner-approved database steps of the release have run revoke: never reviewed: 2026-12-02
+  # wall: release.db-steps-first.prod basis: six-class:CORE-1.4, six-class:CORE-1.3 law: CORE-1 四 guards: Trade PROD rolling out before the Owner-approved database steps of the release have run revoke: never reviewed: 2026-12-02
   exit 3
 }
 

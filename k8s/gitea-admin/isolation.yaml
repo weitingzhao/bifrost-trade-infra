@@ -24,7 +24,7 @@ metadata:
   namespace: gitea-admin
 automountServiceAccountToken: false
 ---
-# wall: netpol.gitea_admin.deny_all law: CORE-1 二 guards: any traffic into or out of gitea-admin, the namespace that keeps the Owner's Gitea admin credentials revoke: never (CORE-1) reviewed: 2026-12-02
+# wall: netpol.gitea_admin.deny_all basis: six-class:CORE-1.2 law: CORE-1 二 guards: any traffic into or out of gitea-admin, the namespace that keeps the Owner's Gitea admin credentials revoke: never (CORE-1) reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

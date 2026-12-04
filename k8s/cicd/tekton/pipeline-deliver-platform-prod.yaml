@@ -49,7 +49,7 @@ spec:
       runAfter: [freeze-check]
       taskSpec:
         steps:
-          # wall: tekton.platform-prod.stg-healthy law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: releasing platform PROD while platform-stg API or Console is down revoke: when STG health is part of check-source evidence
+          # wall: tekton.platform-prod.stg-healthy basis: wall_blocks blocks_as: deliver_failed:bifrost-deliver-platform-prod/preflight-stg law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: releasing platform PROD while platform-stg API or Console is down revoke: when STG health is part of check-source evidence
           - name: check-stg-health
             # curl comes with the image: an install from the internet at run time
             # hung 16 min and failed bifrost-deliver-platform-prod-1796312870.
@@ -109,7 +109,7 @@ spec:
           - name: api-digest
           - name: console-digest
         steps:
-          # wall: tekton.platform-prod.check-source law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: platform PROD running a commit, ui or image STG did not run and verify, or one without green CI revoke: never while PROD follows STG
+          # wall: tekton.platform-prod.check-source basis: six-class:CORE-1.5 law: LAW-17 二 owner: delivery reviewed: 2026-11-30 guards: platform PROD running a commit, ui or image STG did not run and verify, or one without green CI revoke: never while PROD follows STG
           - name: check
             image: alpine/k8s:1.31.4
             env:

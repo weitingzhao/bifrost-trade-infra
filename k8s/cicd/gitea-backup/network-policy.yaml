@@ -1,4 +1,4 @@
-# wall: netpol.gitea_backup.deny_all law: LAW-16 三 guards: the Gitea backup pod, which carries every repository and Gitea's database, being reached by anything or reaching any cluster or LAN address (it may resolve names and talk HTTPS to public hosts only) revoke: when the backup runs outside the cluster with its own isolation reviewed: 2026-12-02
+# wall: netpol.gitea_backup.deny_all basis: six-class:CORE-1.2 law: LAW-16 三 guards: the Gitea backup pod, which carries every repository and Gitea's database, being reached by anything or reaching any cluster or LAN address (it may resolve names and talk HTTPS to public hosts only) revoke: when the backup runs outside the cluster with its own isolation reviewed: 2026-12-02
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

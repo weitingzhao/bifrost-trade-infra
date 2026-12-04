@@ -231,7 +231,7 @@ window() {
         echo "push-main: the release window is held for $what, not $repo; pushing"
         return 0
       fi
-      # wall: script.push_main.window law: LAW-5 九 guards: a push to main while a release window is held for the repository revoke: when releases no longer share one window reviewed: 2026-12-02
+      # wall: script.push_main.window basis: incident:2026-09-27 law: LAW-5 九 guards: a push to main while a release window is held for the repository revoke: when releases no longer share one window reviewed: 2026-12-02
       die "the release window is open${what:+ for $what}; nothing pushed. This script pushes only while no window is held for $repo: push first and hold the window after, for the sync or the release that follows. A lane's commit goes in through ready/<name> (docs/RELEASE.md), which does not read the window" ;;
     *) die "cannot read the release window (exit $rc); nothing pushed" ;;
   esac
@@ -322,7 +322,7 @@ window
 
 git -C "$top" fetch --quiet origin main
 git -C "$top" merge-base --is-ancestor origin/main "$commit" ||
-  # wall: script.push_main.fast_forward law: LAW-7 二 guards: main moving to a commit that rewrites what CI tested as main (a push that does not fast-forward) revoke: when every repository lands through ready/ reviewed: 2026-12-02
+  # wall: script.push_main.fast_forward basis: irreversible law: LAW-7 二 guards: main moving to a commit that rewrites what CI tested as main (a push that does not fast-forward) revoke: when every repository lands through ready/ reviewed: 2026-12-02
   die "$commit does not fast-forward origin/main of $repo; rebase onto it first"
 if [[ "$(git -C "$top" rev-parse origin/main)" == "$commit" ]]; then
   echo "push-main: $repo main is already $commit"
@@ -356,7 +356,7 @@ if [[ ${#missing[@]} -gt 0 ]]; then
       echo "    git -C $top rebase -q origin/main --exec 'sh $HERE/add-lineage.sh'"
       echo "  then push the new HEAD (it needs its own green CI), or push with --no-lineage <reason> for commits made outside a Claude session"
     } >&2
-    # wall: script.push_main.lineage law: LAW-10 五 guards: commits reaching main without a Change-Id and Claude-Session trailer, so no one can tell which session made them or whether a lane landed revoke: when the landing admission refuses commits without lineage for every repository reviewed: 2026-12-02
+    # wall: script.push_main.lineage basis: incident:2026-09-22 law: LAW-10 五 guards: commits reaching main without a Change-Id and Claude-Session trailer, so no one can tell which session made them or whether a lane landed revoke: when the landing admission refuses commits without lineage for every repository reviewed: 2026-12-02
     exit 1
   fi
   echo "push-main: --no-lineage: $NO_LINEAGE"
@@ -577,7 +577,7 @@ ci() {
       2)
         if [[ "$SECONDS" -ge "$deadline" ]]; then
           rm -rf "$runs"
-          # wall: script.push_main.ci_green law: LAW-7 二 guards: a commit reaching main whose own CI run did not succeed, so main holds an artifact nobody judged green revoke: when every repository lands through ready/ reviewed: 2026-12-02
+          # wall: script.push_main.ci_green basis: wall_blocks law: LAW-7 二 guards: a commit reaching main whose own CI run did not succeed, so main holds an artifact nobody judged green revoke: when every repository lands through ready/ reviewed: 2026-12-02
           die "CI of $repo $commit has not succeeded within ${CI_WAIT}s ($(tr '\n' ' ' <<<"$out")); nothing pushed. CI runs on a push of the branch to Gitea: git push origin <branch>"
         fi
         if ! $said; then
