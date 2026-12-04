@@ -93,6 +93,27 @@ trusted_hash = "sha256:54ead03e5d5092a3d63f264a99879a710eb716396910dee4542061b0b
 - 检查器 `check-codex-guard.py` 对这两条报警告（没装、没 trust、开工钩子不出跨线条款）。
 - `codex exec` 不带终端时要 `</dev/null`，否则一直等 stdin。
 
+## 和 Claude 席位的对照（I39，2026-12-03 按两边 hooks 配置逐条对）
+
+同一个席位坐 Claude 或 Codex，下面这些是两边各有什么。「缺」的就是 Codex 席位比 Claude 席位少的。
+
+| 能力 | Claude（`claude/settings.json`） | Codex（`~/.codex/hooks.json`） |
+|------|------|------|
+| 硬边界闸门 | `preflight.js`：Bash、Edit、Write、Read、WebFetch、`mcp__.*` | `codex-pretooluse.js` 转给同一个 `preflight.js`，全部工具；MCP 调用是否经过 PreToolUse 没实测 |
+| 线程心跳 | 开工、每轮、工具前后、子任务结束、通知、收工、压缩、会话结束 | 每轮、工具前后、收工；没有开工、通知、压缩、会话结束这几种 |
+| 身份卡：开工 | `seat-card.py`（SessionStart） | 同一个脚本，按 `CODEX_THREAD_ID` 取 |
+| 身份卡：压缩后重发 | SessionStart 的 compact 来源 | 缺：Codex 压缩不触发钩子，没实测替代 |
+| 身份卡：问人之前提醒 | `seat-card.py`（PreToolUse：AskUserQuestion、ask_owner、request_owner、request_action） | 缺 |
+| 会话标题 | `sessionTitle` 取名册的 title | 不适用（Codex 不读这个字段） |
+| 回复规范检查 | `on-session-stop.js` → `law-reply-check.js` | `codex-stop.js` → 同一个 `law-reply-check.js` |
+| Owner 原话上报（`owner_said`） | `on-session-stop.js`、`report-said-stream.js` | 缺（TD-608） |
+| 「记下了」计数 | `report-noted.js` | 缺（TD-608） |
+| 写文件时提示别抄他的话 | `owner-words-hint.py`（PostToolUse：Edit、Write） | 缺 |
+| 门铃保护 | `doorbell-guard.py`（Stop） | 不适用（Codex 没有后台任务，不挂门铃） |
+| 模型和版本徽章 | 心跳带 `model`（SessionStart 载荷）和 `harness_version`（可执行文件路径） | 心跳带 `model`（载荷里有才有）；版本只认 `CODEX_VERSION`，一般没设 |
+
+先补哪几条：Owner 原话和「记下了」（TD-608，影响他说的话在 Codex 会话里收不到）；其次问人之前的提醒。
+
 ## 取值和理由
 
 | 设置 | 取值 | 理由 / 影响 |
