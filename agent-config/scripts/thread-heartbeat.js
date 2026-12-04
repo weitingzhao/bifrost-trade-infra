@@ -349,6 +349,75 @@ function skillNames(vendor, payload) {
   return read ? [...names].sort().slice(0, 48) : undefined
 }
 
+/**
+ * The version mark each skill states at the end of its SKILL.md description ("版本 v6 12-04" -> "v6 12-04"), by the
+ * same cleaned name as skillNames. Undefined when no skill states one. A session holds the text it loaded, so a
+ * mark older than main's says the session reads a stale skill (#brief services-reach).
+ */
+function skillVersions(vendor, payload) {
+  const out = {}
+  for (const dir of skillDirs(vendor, payload)) {
+    let entries
+    try {
+      entries = fs.readdirSync(dir)
+    } catch {
+      continue
+    }
+    for (const e of entries) {
+      let head
+      try {
+        head = fs.readFileSync(path.join(dir, e, 'SKILL.md'), 'utf8').slice(0, 4096)
+      } catch {
+        continue
+      }
+      const m = /版本\s*(v\d{1,3})\s+(\d{1,2}-\d{1,2})/.exec(head)
+      if (m) out[e.toLowerCase().replace(/[^a-z0-9._-]/g, '-').slice(0, 64)] = `${m[1]} ${m[2]}`
+    }
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** The commit a plain checkout's HEAD names, read from its files (no git process); '' when it cannot be read. */
+function headOf(repo) {
+  const git = path.join(repo, '.git')
+  try {
+    if (!fs.statSync(git).isDirectory()) return '' // a worktree's .git is a file: not a shared checkout
+    const head = fs.readFileSync(path.join(git, 'HEAD'), 'utf8').trim()
+    if (!head.startsWith('ref: ')) return /^[0-9a-f]{40}$/.test(head) ? head : ''
+    const ref = head.slice(5)
+    try {
+      return fs.readFileSync(path.join(git, ref), 'utf8').trim()
+    } catch {
+      const line = fs.readFileSync(path.join(git, 'packed-refs'), 'utf8').split('\n').find(l => l.endsWith(' ' + ref))
+      return line ? line.split(' ')[0] : ''
+    }
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The commit each bifrost-* checkout under the session's project folder sits at (12 hex), when the project is the
+ * workspace (two or more such checkouts). Undefined otherwise. Says how far the shared checkouts the session reads
+ * lag main (#brief services-reach).
+ */
+function checkoutHeads(payload) {
+  const project = String(process.env.CLAUDE_PROJECT_DIR || payload.cwd || '').trim()
+  if (!project) return undefined
+  let entries
+  try {
+    entries = fs.readdirSync(project)
+  } catch {
+    return undefined
+  }
+  const out = {}
+  for (const e of entries.filter(n => /^bifrost-[a-z0-9-]{1,48}$/.test(n)).sort().slice(0, 16)) {
+    const sha = headOf(path.join(project, e))
+    if (/^[0-9a-f]{40}$/.test(sha)) out[e] = sha.slice(0, 12)
+  }
+  return Object.keys(out).length >= 2 ? out : undefined
+}
+
 /** The tool a beat names: a skill run is "Skill:<name>" so the platform can count each skill (skill_calls). */
 const MANIFEST_KEEP = 200
 // Lists unchanged for this long go out again: a platform that dropped or lost them (before it kept turn_start lists,
@@ -363,9 +432,9 @@ function manifestFile() {
  * Whether the hook and skill lists differ from the ones this thread last carried, or were last carried more than
  * MANIFEST_REFRESH_MS ago, recording them when they go out. Unread lists (undefined) count as unchanged. The file keeps the last MANIFEST_KEEP threads.
  */
-function manifestChanged(thread, hooks, skills) {
+function manifestChanged(thread, hooks, skills, extra) {
   if (!hooks && !skills) return false
-  const digest = crypto.createHash('sha256').update(JSON.stringify([hooks || null, skills || null])).digest('hex').slice(0, 16)
+  const digest = crypto.createHash('sha256').update(JSON.stringify([hooks || null, skills || null, ...(extra ? [extra] : [])])).digest('hex').slice(0, 16)
   const st = readJSON(manifestFile()) || {}
   if (st[thread] && st[thread].d === digest && Date.now() - (st[thread].at || 0) < MANIFEST_REFRESH_MS) return false
   st[thread] = { d: digest, at: Date.now() }
@@ -509,11 +578,16 @@ function beatFor(vendor, payload, collector) {
   if (event === 'session_start' || event === 'turn_start') {
     const hooks = hookNames(vendor, payload)
     const skills = skillNames(vendor, payload)
+    const versions = skillVersions(vendor, payload)
+    const checkouts = checkoutHeads(payload)
+    const extra = versions || checkouts ? { versions, checkouts } : undefined
     // turn_start carries the lists only when they differ from what this thread last carried, so a long-lived
     // session reports a hook or skill change without a restart (#brief services: has a new service reached it).
-    if (event === 'session_start' || manifestChanged(thread, hooks, skills)) {
+    if (event === 'session_start' || manifestChanged(thread, hooks, skills, extra)) {
       if (hooks) body.hooks = hooks
       if (skills) body.skills = skills
+      if (versions) body.skill_versions = versions
+      if (checkouts) body.checkouts = checkouts
     }
   }
   if (event === 'session_start' || event === 'turn_start') {
@@ -1362,6 +1436,8 @@ module.exports = {
   spawnedFromDesktop,
   hookNames,
   skillNames,
+  skillVersions,
+  checkoutHeads,
   toolTimeoutSeconds,
   shouldSkip,
   reduceThrottle,

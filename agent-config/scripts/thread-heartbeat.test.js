@@ -27,7 +27,7 @@ delete process.env.CLAUDE_CODE_ORGANIZATION_UUID
 delete process.env.PLATFORM_COLLECTOR_TOKEN
 delete process.env.BIFROST_HOST_ID
 
-const { beatFor, spawnedFromDesktop, hookNames, skillNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
+const { beatFor, spawnedFromDesktop, hookNames, skillNames, skillVersions, checkoutHeads, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
 const ISSUED_KEY = 'ab'.repeat(32)
 
 const CLAUDE_ID = '7e939cd5-b3b1-4705-96e4-0a3b9e61648d'
@@ -879,6 +879,50 @@ function skillsNamed() {
   }
 }
 
+// Origin: 2026-12-04, UI Console line's letter (#brief services-reach): a session reported which skills it has,
+// not which version of each it loaded, and nothing said which commit the shared checkouts sat at. Manifest beats
+// now carry skill_versions (the description's "版本 vN MM-DD" mark) and checkouts (12-hex HEAD of each bifrost-*
+// checkout in the workspace). Controls: a skill without a mark, a worktree (.git file) and a lone checkout are left out.
+function versionsAndCheckouts() {
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-proj-'))
+  const saved = process.env.CLAUDE_PROJECT_DIR
+  delete process.env.CLAUDE_PROJECT_DIR
+  try {
+    const sk = (name, desc) => {
+      fs.mkdirSync(path.join(proj, '.claude', 'skills', name), { recursive: true })
+      fs.writeFileSync(path.join(proj, '.claude', 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: ${desc}\n---\n# x\n`)
+    }
+    sk('Progress-Blocks', 'Use when asked about CI. 版本 v6 12-04')
+    sk('plain', 'No mark here.')
+    assert.deepEqual(skillVersions('claude', { cwd: proj }), { 'progress-blocks': 'v6 12-04' })
+    const repo = (name, head, refs) => {
+      fs.mkdirSync(path.join(proj, name, '.git', 'refs', 'heads'), { recursive: true })
+      fs.writeFileSync(path.join(proj, name, '.git', 'HEAD'), head)
+      for (const [f, v] of Object.entries(refs || {})) fs.writeFileSync(path.join(proj, name, '.git', f), v)
+    }
+    const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40)
+    repo('bifrost-one', 'ref: refs/heads/main\n', { 'refs/heads/main': a + '\n' })
+    assert.equal(checkoutHeads({ cwd: proj }), undefined, 'one checkout is not the workspace')
+    repo('bifrost-two', b + '\n')
+    repo('bifrost-three', 'ref: refs/heads/main\n', { 'packed-refs': `# pack\n${c} refs/heads/main\n` })
+    fs.mkdirSync(path.join(proj, 'bifrost-wt'))
+    fs.writeFileSync(path.join(proj, 'bifrost-wt', '.git'), 'gitdir: /elsewhere')
+    assert.deepEqual(checkoutHeads({ cwd: proj }), { 'bifrost-one': a.slice(0, 12), 'bifrost-three': c.slice(0, 12), 'bifrost-two': b.slice(0, 12) })
+    const collector = { eventMap: (v, e) => ({ ...e[v], SessionStart: 'session_start' }), sideReason: () => 'startup', hostIdentity: () => ({ host: 'h1' }), identity: () => ({}) }
+    const start = beatFor('claude', claude('SessionStart', { cwd: proj, source: 'startup' }), collector)
+    assert.deepEqual(start.skill_versions, { 'progress-blocks': 'v6 12-04' })
+    assert.equal(start.checkouts['bifrost-two'], b.slice(0, 12))
+    const turn = () => beatFor('claude', claude('UserPromptSubmit', { cwd: proj }))
+    turn()
+    assert.equal(turn().checkouts, undefined, 'unchanged: nothing sent again')
+    fs.writeFileSync(path.join(proj, 'bifrost-two', '.git', 'HEAD'), a + '\n')
+    assert.equal(turn().checkouts['bifrost-two'], a.slice(0, 12), 'a checkout that moved goes out on the next turn')
+    assert.ok(JSON.stringify(start).length < 4096, 'the beat stays under the platform limit')
+  } finally {
+    if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved
+  }
+}
+
 // Origin: 2026-12-03, UI line's letter: the workforce read could not list a
 // seat's side sessions because no beat said which thread started it. A
 // session_start or turn_start beat carries spawned_from from the desktop
@@ -917,6 +961,7 @@ async function main() {
   mapping()
   hookList()
   skillsNamed()
+  versionsAndCheckouts()
   ordinaryHookCannotUseRunNamespace()
   timeouts()
   throttle()
