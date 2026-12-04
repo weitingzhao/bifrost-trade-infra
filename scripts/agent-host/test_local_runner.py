@@ -44,6 +44,11 @@ class Runner(unittest.TestCase):
         self.assertEqual(lr.work_of(SPEC), 'TD-1')
         self.assertEqual(lr.work_of({}), 'LANE-DESK')
 
+    # 2026-12-04, local dsh strictjson order: CI's codeguard refused what the package's own tests passed.
+    def test_platform_prompt_names_codeguard(self):
+        self.assertIn('internal/codeguard', lr.prompt({**SPEC, 'repo': 'bifrost-platform'}))
+        self.assertNotIn('codeguard', lr.prompt(SPEC))
+
     def test_refusal_keeps_to_landing_slices(self):
         self.assertIsNone(lr.refusal(SPEC))
         self.assertIn('ready/', lr.refusal({**SPEC, 'repo': 'bifrost-trade-api'}))

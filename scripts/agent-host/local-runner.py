@@ -250,10 +250,19 @@ def work_of(spec):
     return 'LANE-DESK'
 
 
+# Repository-wide checks an order's own tests do not run but CI does; each one refused a local order once.
+REPO_CHECKS = {
+    # 2026-12-04, local dsh strictjson order: its test used canon.ErrDuplicate and codeguard refused the landing.
+    'bifrost-platform': '- 交之前在 api/ 下再跑 `go test ./internal/codeguard/`：它管全仓的规矩（例如测试只能通过包对外开放的东西测，'
+                        '不能引用别的包只给测试用的名字）。它不过，就照它的提示改你写的文件。',
+}
+
+
 def prompt(spec):
     ctx = [c for c in spec.get('context') or [] if isinstance(c, str) and not c.startswith('work: ')]
-    return PROMPT.format(repo=spec['repo'], task=spec['task'].strip(), acceptance=spec['acceptance'].strip(),
+    text = PROMPT.format(repo=spec['repo'], task=spec['task'].strip(), acceptance=spec['acceptance'].strip(),
                          context=('## 先读\n' + '\n'.join(f'- {c}' for c in ctx) + '\n\n') if ctx else '')
+    return text + (REPO_CHECKS[spec['repo']] + '\n' if spec['repo'] in REPO_CHECKS else '')
 
 
 def refusal(spec):
