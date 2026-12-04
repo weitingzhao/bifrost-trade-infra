@@ -28,9 +28,10 @@
 | 要办的事 | 归哪条线 | 怎么办 | 要带什么 / 前提 | 出处 |
 |---|---|---|---|---|
 | 要请一个 Agent 干活，该派到哪台机器、哪个账号、交给谁 | 11-station | `python3 infra:scripts/station/pick.py <claude\|codex\|opencode> [--skip <额度用完的账号>]`：打印账号标签、机器、那台机器上的常驻线程地址 | 额度用完的账号用 --skip 跳过；全跳完就是要 Owner 定账号 | `CH/seats.yaml` 的 accounts 表 |
+| 把一块代码活派出去（派活、外包、找人帮忙写代码、借算力、用 4090 本地模型、交给 Codex） | 11-station（派活台） | `request_work`：task、repo、grade（slice 一个函数或文件且给了测试 / piece 一个提交 / segment 多个提交）、acceptance、work；executor 填 any、codex 或 local（local 只收 infra、platform、engine 的 slice，在 mini-01 用 OpenCode 跑 4090）。状态看 `list_tasks`，结果是一封带 task_id 的 deliver，你回 task_id + verdict accepted 或 returned | 不收六类、D10、集群写、改裁判规则；Codex 有每席位每周额度；segment 和 executor claude 暂不收 | `infra:scripts/agent-host/work-desk.py`、`local-runner.py` |
 | 问「找谁、怎么办」，或请工坊安排一个工位干活 | 11-station | `send_message` 到 `roster:11-station`，任务书放正文或 artifact | mini-01 原值守（thread:01a20bde…）11-24 后没再读信，别寄那里；mini 上的新工位装好后写进名册 | `CH/seats.yaml` |
-| 叫醒 4090（gpu-server） | 6-compute | `wake_compute_node`（级别：find_capability）（MCP bifrost-platform 或 bifrost-kubernetes） | 节点名 `gpu-server`；它平时关着，NotReady 加封锁是常态 | `CAT`、`DOM`、`MCP`、`AF` 节点表 gpu-server 行 |
-| 关 4090 | 6-compute | `poweroff_compute_node`（级别：find_capability）：先排空再关机，建卡等批 | Owner 醒着；卡写清楚上面跑着什么 | `CAT`、`DOM`、`MCP` |
+| 叫醒 4090（gpu-server，开 GPU 机器） | 6-compute | `wake_compute_node`（级别：find_capability）（MCP bifrost-platform 或 bifrost-kubernetes） | 节点名 `gpu-server`；它平时关着，NotReady 加封锁是常态 | `CAT`、`DOM`、`MCP`、`AF` 节点表 gpu-server 行 |
+| 关 4090（关 GPU 机器） | 6-compute 定策略；平时不用人关 | 空闲由 mini-01 的 local-runner 自己关：队里没有 local 工单满 30 分钟，调 `poweroff_compute_node gpu-server`（平台把 gpu-server 的关机判为 B 级之后才调；其余节点照旧 D 级出卡）。要手动关：同一个工具（级别：find_capability） | 关机前平台先查空闲（有推理连接或 GPU 在用就拒）；D 级时 Owner 醒着才建卡 | `CAT`、`DOM`、`MCP`、`infra:scripts/agent-host/local-runner.py` |
 | 看 4090 推理服务、列模型、切模型和上下文 | 6-compute | `node-run.sh render --tier host --node gpu-server --recipe <名字> [--param K=V]`：`gpu-strata-status`（只读，服务状态）、`gpu-models`（只读，模型文件）、`gpu-strata-profile`（能撤：MODEL=iq3|q4，CTX=32768|65536|131072|262144；先备份，约 230 秒起不来自动退回原档） | 卡头带 recipe=、class=、recipe_sha256=；4090 平时关着，先叫醒 | `infra:scripts/owner-exec/node-run.sh` |
 | 封锁 / 解封节点（cordon / uncordon） | 6-compute | `cordon_node`、`uncordon_node`（级别：find_capability） | 11-24 起是 B（LAW-6 七③，platform ba4ca753） | `CAT`、`MCP`；`NOTES/compute/06-rejoin-runbook.md` |
 | 排空节点（drain） | 6-compute | `drain_node`（级别：find_capability） | 同上 | `CAT`、`MCP` |
@@ -46,7 +47,7 @@
 | 删已结束的 Job / 探针 Pod | 谁要谁调 | `delete_finished_jobs`（级别：find_capability） | 给 names 或 label_selector | `CAT`、`MCP` |
 | 起一个临时探针 Pod | 谁要谁调 | `run_probe_pod`（级别：find_capability）；`data` 是 C | 镜像要在白名单里 | `CAT`、`MCP` |
 | 建缺的命名空间 | 谁要谁建卡 | `ensure_bifrost_namespaces`（级别：find_capability） | 名字要在平台配置的 `bifrost_namespaces` 里 | `CAT`、`MCP` |
-| 申请算力、问「这块活放哪、会不会挤业务」 | 6-compute | 按 `compute/resource-request-standard.md` 写申请，不挑机器；发算力线信箱 | 申请写对象、增量、验收条件 | `CH/6-compute.md`、`CARD/6-compute.yaml` |
+| 申请算力、借算力、要机器、要 GPU，问「这块活放哪、会不会挤业务」 | 6-compute | 按 `compute/resource-request-standard.md` 写申请，不挑机器；发算力线信箱 | 申请写对象、增量、验收条件 | `CH/6-compute.md`、`CARD/6-compute.yaml` |
 | 看节点老家、疼痛线、库节点上的客人、盘的写延迟 | 6-compute（口径）；读口经 foundation | `GET /api/v1/telemetry/overview?group=compute`；Prometheus `bifrost_node:home_info`、`ALERTS{alertname=~"ComputePain.*"}` | — | `CH/6-compute.md`、`DOM` |
 | 本机 dev 服务（platform-api、console、trade-ui 等）看状态、重启、读日志 | 6-compute（devsession 包） | MCP bifrost-local：`list_dev_sessions`、`restart_dev_session`、`get_dev_session_logs`；兜底 `bdev` | 不直接 kill 进程 | `DOM` compute 合约 request_response、`CM` 起 |
 
