@@ -70,6 +70,27 @@ fi
 
 解密后先对照 MANIFEST 的 plaintext_sha256，通过之后才执行 k3s 恢复。上面这段没通过就停，不要进入下一节。
 
+## k3s 起不来，报 `cred/passwd newer than datastore`（不用恢复快照）
+
+事故 2026-12-03（6-compute/I24）。现象：`journalctl -u k3s` 里每次启动都是 fatal `cred/passwd newer than datastore`，systemd 不停重启它；重启整台机器也不好。etcd 本身没坏，**不要**为这个去跑 `--cluster-reset`。
+
+成因：k3s 在启动过程中重写了 `/var/lib/rancher/k3s/server/cred/passwd`，但库里那份还没来得及更新，进程就死了（那次是 01 内存耗尽、k3s 丢租约退出，紧接着 12:19 CT 全机 OOM）。之后每次启动，k3s 都看到本地文件比库新，于是拒绝启动。
+
+处理（在 `ubt-k3s-01` 上，root；有 SSH 就用 SSH，没有就本地控制台）：
+
+```bash
+journalctl -u k3s -n 20 --no-pager | grep -c 'cred/passwd newer than datastore'   # 先确认是这一种
+systemctl stop k3s
+cp -p /var/lib/rancher/k3s/server/cred/passwd /root/k3s-cred-passwd.$(date -u +%Y%m%dT%H%M%SZ)
+rm /var/lib/rancher/k3s/server/cred/passwd
+systemctl start k3s
+journalctl -u k3s -f    # 等到 API 起来；passwd 会由 k3s 按库里的内容重新生成
+```
+
+核对：`kubectl get nodes` 能返回，各节点 Ready；`/var/lib/rancher/k3s/server/cred/passwd` 已经重新出现。备份文件里是节点口令的哈希，放在 /root 下，不拷走、不进仓库，确认恢复后删掉。
+
+先查根因：这一条只能让 k3s 重新起来。k3s 当初为什么退出（内存、盘慢、etcd 读太慢）要另外查，见台账 6-compute/I24。
+
 ## 同一台机器上恢复 etcd
 
 磁盘还在，`/var/lib/rancher/k3s/server/token` 还是打快照时的那把 token。不需要解密 `server-token.age`。上一节已经把快照解密到本地快照目录，并且 sha256 对过 `MANIFEST`。
