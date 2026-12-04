@@ -646,7 +646,7 @@ if $testing; then
   started=$SECONDS
   rc=0
   run_tests "$tmp/$repo" || rc=$?
-  # wall: script.push_main.fast_tests law: LAW-7 二 guards: a commit reaching main that fails its repository's fast tests on a clean checkout revoke: when every repository lands through ready/ reviewed: 2026-12-02
+  # wall: script.push_main.fast_tests basis: incident:2026-11-04 law: LAW-7 二 guards: a commit reaching main that fails its repository's fast tests on a clean checkout revoke: when every repository lands through ready/ reviewed: 2026-12-02
   [[ "$rc" -eq 0 ]] || die "the tests of $repo failed on $commit (exit $rc); nothing pushed"
   echo "push-main: the tests of $repo passed ($((SECONDS - started)) s)"
 elif [[ -n "$SKIP_TESTS" ]]; then
