@@ -448,6 +448,10 @@ function shouldSkip(body, last, now) {
   if (matchesPending(body, last)) return false
   if (body.event !== 'before_tool' && body.event !== 'after_tool') return false
   if (body.tool_timeout_s) return false
+  // A tool-less after-tool once the turn ended is a background task or subagent finishing
+  // (SubagentStop) while the session is idle. Sent, it reopens the turn on the platform and no
+  // Stop follows, so the thread reads silent. A real tool call names its tool and still goes out.
+  if (body.event === 'after_tool' && !body.tool && (last.ev === 'turn_end' || last.ev === 'waiting_owner')) return true
   if (last.ev === 'turn_end' || last.ev === 'waiting_owner') return false
   return now - last.at < THROTTLE_MS
 }

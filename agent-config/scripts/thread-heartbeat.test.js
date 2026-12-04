@@ -118,7 +118,13 @@ function throttle() {
   assert.equal(shouldSkip(tool, undefined, t), false)
   assert.equal(shouldSkip(tool, { at: t - 5000, ev: 'before_tool' }, t), true)
   assert.equal(shouldSkip(tool, { at: t - 16000, ev: 'before_tool' }, t), false)
-  assert.equal(shouldSkip(tool, { at: t - 1000, ev: 'turn_end' }, t), false, 'first event after a turn end reopens the thread')
+  // 2026-12-04 01:17Z: background tasks of idle sessions were killed together; each sent a
+  // tool-less after_tool (SubagentStop) after its Stop and fifteen threads read silent.
+  assert.equal(shouldSkip(tool, { at: t - 1000, ev: 'turn_end' }, t), true, 'a tool-less after-tool once the turn ended reopens nothing')
+  assert.equal(shouldSkip(tool, { at: t - 1000, ev: 'waiting_owner' }, t), true)
+  // Control for the two rows above: a named tool after a turn end still reopens the thread.
+  assert.equal(shouldSkip({ event: 'after_tool', tool: 'Bash' }, { at: t - 1000, ev: 'turn_end' }, t), false, 'first tool event after a turn end reopens the thread')
+  assert.equal(shouldSkip({ event: 'before_tool', tool: 'Bash' }, { at: t - 1000, ev: 'turn_end' }, t), false)
   assert.equal(shouldSkip({ event: 'before_tool', tool_timeout_s: 600 }, { at: t - 1000, ev: 'after_tool' }, t), false)
   assert.equal(shouldSkip({ event: 'turn_end' }, { at: t - 1000, ev: 'after_tool' }, t), false)
   assert.equal(shouldSkip({ event: 'turn_start' }, { at: t - 1000, ev: 'after_tool' }, t), false)
