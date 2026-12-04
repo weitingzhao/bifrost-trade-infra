@@ -200,14 +200,15 @@ DSH_PATCH = """\
         models:
           - id: {model}
             name: RTX 4090 {model}
-            contextWindow: 65536
-            maxTokens: 16384
+            contextWindow: 49152
+            maxTokens: 8192
 - id: agent-default-model
   config:
     provider: strata
     model: {model}
 """
-# Strata serves 64K per slot; real orders peaked at 47K prompt tokens (compute, 2026-12-04).
+# Strata serves 64K per slot. dsh told 64K ran a slot full (65528 tokens) on a large package and stopped with
+# max-tokens, never compacting; it is told less than the slot so it has room to compact first (2026-12-04).
 # dsh's bash tool refuses a call without a description; the bakeoff told it so in a local, git-excluded file.
 DSH_NOTE = 'Every call to the bash tool must include the description argument: one sentence saying what the command does.\n'
 
