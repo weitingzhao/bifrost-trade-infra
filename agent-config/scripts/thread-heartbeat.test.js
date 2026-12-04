@@ -855,6 +855,16 @@ function skillsNamed() {
     const collector = { eventMap: (v, e) => ({ ...e[v], SessionStart: 'session_start' }), sideReason: () => 'startup', hostIdentity: () => ({ host: 'h1' }), identity: () => ({}) }
     const start = beatFor('claude', claude('SessionStart', { cwd: proj, source: 'startup' }), collector)
     assert.deepEqual(start.skills, ['phase-execution'])
+    // 2026-12-04, UI line's letter (services: has a new skill reached the running lines): the lists went out at
+    // session_start only, so a long-lived session never reported a change. turn_start now carries them when they
+    // differ from what this thread last carried; control: an unchanged turn_start carries none.
+    const turn = () => beatFor('claude', claude('UserPromptSubmit', { cwd: proj }))
+    turn()
+    assert.equal(turn().skills, undefined, 'unchanged lists are not sent again')
+    fs.mkdirSync(path.join(proj, '.claude', 'skills', 'new-one'))
+    fs.writeFileSync(path.join(proj, '.claude', 'skills', 'new-one', 'SKILL.md'), '# y')
+    assert.deepEqual(turn().skills, ['new-one', 'phase-execution'], 'a changed list goes out on the next turn_start')
+    assert.equal(turn().skills, undefined)
   } finally {
     if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved
   }

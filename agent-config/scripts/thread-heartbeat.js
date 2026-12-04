@@ -350,6 +350,32 @@ function skillNames(vendor, payload) {
 }
 
 /** The tool a beat names: a skill run is "Skill:<name>" so the platform can count each skill (skill_calls). */
+const MANIFEST_KEEP = 200
+
+function manifestFile() {
+  return home('.cache', 'bifrost', 'heartbeat-manifest.json')
+}
+
+/**
+ * Whether the hook and skill lists differ from the ones this thread last carried, recording them when they do.
+ * Unread lists (undefined) count as unchanged. The file keeps the last MANIFEST_KEEP threads.
+ */
+function manifestChanged(thread, hooks, skills) {
+  if (!hooks && !skills) return false
+  const digest = crypto.createHash('sha256').update(JSON.stringify([hooks || null, skills || null])).digest('hex').slice(0, 16)
+  const st = readJSON(manifestFile()) || {}
+  if (st[thread] && st[thread].d === digest) return false
+  st[thread] = { d: digest, at: Date.now() }
+  const keep = Object.entries(st).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, MANIFEST_KEEP)
+  try {
+    fs.mkdirSync(path.dirname(manifestFile()), { recursive: true })
+    fs.writeFileSync(manifestFile(), JSON.stringify(Object.fromEntries(keep)))
+  } catch {
+    // an unwritable cache only means the next turn_start carries the lists again
+  }
+  return true
+}
+
 function toolOf(payload) {
   const tool = String(payload.tool_name || (payload.subagent_type ? `subagent:${payload.subagent_type}` : '')).trim()
   const skill = tool === 'Skill' && payload.tool_input && typeof payload.tool_input.skill === 'string' ? payload.tool_input.skill.trim() : ''
@@ -477,11 +503,15 @@ function beatFor(vendor, payload, collector) {
   }
   const useID = String(payload.tool_use_id || payload.tool_call_id || '').trim()
   if (useID) body.tool_use_id = useID.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 128)
-  if (event === 'session_start') {
+  if (event === 'session_start' || event === 'turn_start') {
     const hooks = hookNames(vendor, payload)
-    if (hooks) body.hooks = hooks
     const skills = skillNames(vendor, payload)
-    if (skills) body.skills = skills
+    // turn_start carries the lists only when they differ from what this thread last carried, so a long-lived
+    // session reports a hook or skill change without a restart (#brief services: has a new service reached it).
+    if (event === 'session_start' || manifestChanged(thread, hooks, skills)) {
+      if (hooks) body.hooks = hooks
+      if (skills) body.skills = skills
+    }
   }
   if (event === 'session_start' || event === 'turn_start') {
     const harness = harnessOf(vendor, payload, thread)
