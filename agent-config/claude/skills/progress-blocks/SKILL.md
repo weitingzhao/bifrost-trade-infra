@@ -1,7 +1,7 @@
 ---
 name: progress-blocks
 description: >-
-  用标准块回答进展：拼一个 #brief 地址，在右侧打开，数由系统现取，对话里只写判断。
+  用标准块回答进展：拼一个 #brief 地址，打开并切到用户眼前，自己读同一地址的 as=text 文字来判断，对话里只写判断。
   Use when someone asks how CI is doing, for yesterday's or this week's CI, for a CI briefing,
   where CI fails, how long runs or queues take, what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
@@ -59,8 +59,15 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 
 ## 2. 打开
 
-- Claude 桌面版：`mcp__Claude_Browser__preview_start`，`url` 填整个地址。右侧已经登录 Console 就直接显示；页面说读被拒，请用户在右侧登录一次 Console。
+- Claude 桌面版：`mcp__Claude_Browser__preview_start`，`url` 填整个地址；紧接着调 `mcp__ccd_view__show_pane`（`pane: "preview"`），把浏览器面板切到用户眼前。切不了（工具不在、结果说没显示出来）就在对话里直说「页面在后面，点这个地址」并附上地址，不写「具体数在右侧」。页面说读被拒，请用户在面板里登录一次 Console。
 - 别的 harness：把地址作为一行链接发出去，用户在手机上或浏览器里打开也一样。
+
+## 2a. 你自己怎么读数来判断
+
+页面是给人看的，你不读它，也不去拉原始读数（`get_evaluation_readings` 整包十几万字符）。同一个地址后面加 `&as=text`，就是同一批块的精简文字：窗口只写一次，每块先给「Worse than before」那行，表头一次，行写成 `a | b | c`，长表只留前 12 行并写明还剩几行，最后是 not measured 的原因。数和页面上的是同一份。
+
+- Claude 桌面版：在一个后台标签里打开带 `&as=text` 的地址（`tabs_create` 再 `navigate`），用 `get_page_text` 读，读完关掉这个标签；用户看的那个标签不动。
+- 量 token 时，把你为判断读了什么（哪个地址、多少字符）一起记下。
 
 ## 3. 对话里写什么
 
