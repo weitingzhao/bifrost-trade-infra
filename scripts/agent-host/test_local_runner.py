@@ -159,14 +159,21 @@ class Runner(unittest.TestCase):
             self.assertEqual(lr.harness_for(TASK, lambda h: '/bin/opencode' if h == 'opencode' else None), 'opencode')
 
     def test_harness_cmd_dsh_writes_patch_with_relay(self):
+        import yaml
+        doc = yaml.safe_load(lr.DSH_PATCH.format(relay='http://127.0.0.1:9/v1', model='m'))  # the real patch parses
+        self.assertEqual([e['id'] for e in doc], ['llm-pi-ai', 'agent-default-model'])
+        self.assertEqual(doc[0]['config']['providers']['strata']['baseURL'], 'http://127.0.0.1:9/v1')
         with tempfile.TemporaryDirectory() as t, patch.object(lr, 'DSH_PATCH', 'url: {relay}\nmodel: {model}\n'):
             d = pathlib.Path(t)
+            (d / '.git' / 'info').mkdir(parents=True)
             cmd, env = lr.harness_cmd('dsh', d, d, 'do it', 'http://127.0.0.1:9/v1', {'A': '1'}, lambda h: '/x/dsh')
             self.assertEqual(cmd[:2], ['/x/dsh', 'headless'])
             self.assertEqual(cmd[-1], 'do it')
             self.assertIn('--approval-policy', cmd)
             self.assertEqual((d / 'dsh-model.yml').read_text(), f"url: http://127.0.0.1:9/v1\nmodel: {lr.MODEL.split('/', 1)[-1]}\n")
             self.assertEqual(env['STRATA_API_KEY'], 'local')
+            self.assertIn('description', (d / 'AGENTS.local.md').read_text())
+            self.assertIn('AGENTS.local.md', (d / '.git' / 'info' / 'exclude').read_text())
             cmd, env = lr.harness_cmd('opencode', d, d, 'do it', 'http://127.0.0.1:9/v1', {})
             self.assertEqual(cmd[:2], ['opencode', 'run'])
             self.assertIn('OPENCODE_CONFIG_CONTENT', env)

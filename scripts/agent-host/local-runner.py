@@ -185,7 +185,31 @@ def opencode_env(base, relay_url, model=MODEL):
 HARNESSES = ('opencode', 'dsh')
 # dsh's provider patch (llm-pi-ai), as the I38 bakeoff ran it; {relay} and {model} are filled per run. None keeps
 # dsh out of the rotation.
-DSH_PATCH = None
+DSH_PATCH = """\
+- id: llm-pi-ai
+  config:
+    providers:
+      strata:
+        api: openai-completions
+        baseURL: {relay}
+        apiKeyEnv: STRATA_API_KEY
+        timeoutMs: 1800000
+        streamIdleTimeoutMs: 900000
+        compat:
+          supportsDeveloperRole: false
+        models:
+          - id: {model}
+            name: RTX 4090 {model}
+            contextWindow: 65536
+            maxTokens: 16384
+- id: agent-default-model
+  config:
+    provider: strata
+    model: {model}
+"""
+# Strata serves 64K per slot; real orders peaked at 47K prompt tokens (compute, 2026-12-04).
+# dsh's bash tool refuses a call without a description; the bakeoff told it so in a local, git-excluded file.
+DSH_NOTE = 'Every call to the bash tool must include the description argument: one sentence saying what the command does.\n'
 
 
 def harness_for(task, which=shutil.which):
@@ -205,6 +229,9 @@ def harness_cmd(harness, repo, d, text, relay_url, env, which=shutil.which):
     if harness == 'dsh':
         patch = d / 'dsh-model.yml'
         patch.write_text(DSH_PATCH.format(relay=relay_url, model=MODEL.split('/', 1)[-1]))
+        (repo / 'AGENTS.local.md').write_text(DSH_NOTE)
+        with open(repo / '.git' / 'info' / 'exclude', 'a') as f:  # kept out of the order's commit
+            f.write('AGENTS.local.md\n')
         cmd = [which('dsh') or 'dsh', 'headless', '--patch', str(patch), '--json', '--permission-mode', 'workspace-write',
                '--approval-policy', 'never', text]
         return cmd, {**env, 'STRATA_API_KEY': env.get('STRATA_API_KEY') or 'local'}
