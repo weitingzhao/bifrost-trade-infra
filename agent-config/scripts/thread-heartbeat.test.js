@@ -27,7 +27,7 @@ delete process.env.CLAUDE_CODE_ORGANIZATION_UUID
 delete process.env.PLATFORM_COLLECTOR_TOKEN
 delete process.env.BIFROST_HOST_ID
 
-const { beatFor, spawnedFromDesktop, hookNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
+const { beatFor, spawnedFromDesktop, hookNames, skillNames, toolTimeoutSeconds, shouldSkip, reduceThrottle, allocateStamp, loadGate, supersedeActive, saveIssuedKey, withThreadLock, armHookDeadline, clearHookDeadline, lockRuntime } = require('./thread-heartbeat.js')
 const ISSUED_KEY = 'ab'.repeat(32)
 
 const CLAUDE_ID = '7e939cd5-b3b1-4705-96e4-0a3b9e61648d'
@@ -834,6 +834,32 @@ function hookList() {
   }
 }
 
+// Origin: 2026-12-04, UI pilot (a line answers progress with blocks): skill runs had no record at all, the
+// beat named only the tool "Skill". A Skill beat now names the skill as Skill:<name>; a session_start beat
+// lists the skill folders as it lists hooks (no folder read: no list, the platform keeps the last one).
+// Control: a Bash beat keeps its plain tool name.
+function skillsNamed() {
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-proj-'))
+  const saved = process.env.CLAUDE_PROJECT_DIR
+  delete process.env.CLAUDE_PROJECT_DIR
+  try {
+    assert.equal(skillNames('claude', { cwd: proj }), undefined, 'no folder read: no list')
+    fs.mkdirSync(path.join(proj, '.claude', 'skills', 'Phase-Execution'), { recursive: true })
+    fs.writeFileSync(path.join(proj, '.claude', 'skills', 'Phase-Execution', 'SKILL.md'), '# x')
+    fs.mkdirSync(path.join(proj, '.claude', 'skills', 'not-a-skill'))
+    assert.deepEqual(skillNames('claude', { cwd: proj }), ['phase-execution'])
+    const pre = beatFor('claude', claude('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'design:design-critique', args: 'x y' } }))
+    assert.equal(pre.tool, 'Skill:design:design-critique')
+    assert.equal(beatFor('claude', claude('PreToolUse', { tool_name: 'Skill', tool_input: {} })).tool, 'Skill')
+    assert.equal(beatFor('claude', claude('PreToolUse', { tool_name: 'Bash' })).tool, 'Bash')
+    const collector = { eventMap: (v, e) => ({ ...e[v], SessionStart: 'session_start' }), sideReason: () => 'startup', hostIdentity: () => ({ host: 'h1' }), identity: () => ({}) }
+    const start = beatFor('claude', claude('SessionStart', { cwd: proj, source: 'startup' }), collector)
+    assert.deepEqual(start.skills, ['phase-execution'])
+  } finally {
+    if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved
+  }
+}
+
 // Origin: 2026-12-03, UI line's letter: the workforce read could not list a
 // seat's side sessions because no beat said which thread started it. A
 // session_start or turn_start beat carries spawned_from from the desktop
@@ -871,6 +897,7 @@ function spawnedFromFollowsDesktopRecord() {
 async function main() {
   mapping()
   hookList()
+  skillsNamed()
   ordinaryHookCannotUseRunNamespace()
   timeouts()
   throttle()

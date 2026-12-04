@@ -315,6 +315,47 @@ function hookNames(vendor, payload) {
   return read ? [...names].sort().slice(0, 32) : undefined
 }
 
+/** The folders a harness keeps its skills in (each skill a folder with a SKILL.md). */
+function skillDirs(vendor, payload) {
+  const project = String(process.env.CLAUDE_PROJECT_DIR || payload.cwd || '').trim()
+  if (vendor === 'claude') return [home('.claude', 'skills'), ...(project ? [path.join(project, '.claude', 'skills')] : [])]
+  if (vendor === 'codex') {
+    const codexHome = process.env.CODEX_HOME && !process.env.BIFROST_HOME_OVERRIDE ? process.env.CODEX_HOME : home('.codex')
+    return [path.join(codexHome, 'skills')]
+  }
+  return []
+}
+
+/**
+ * The names of the skills this harness has here: every folder under its skills folders that holds a SKILL.md,
+ * cleaned as hook names are. Undefined when no folder could be read (the platform keeps the last list); an
+ * empty list when folders were read and hold none. Plugin skills that live elsewhere are not in it.
+ */
+function skillNames(vendor, payload) {
+  let read = false
+  const names = new Set()
+  for (const dir of skillDirs(vendor, payload)) {
+    let entries
+    try {
+      entries = fs.readdirSync(dir)
+    } catch {
+      continue
+    }
+    read = true
+    for (const e of entries) {
+      if (fs.existsSync(path.join(dir, e, 'SKILL.md'))) names.add(e.toLowerCase().replace(/[^a-z0-9._-]/g, '-').slice(0, 64))
+    }
+  }
+  return read ? [...names].sort().slice(0, 48) : undefined
+}
+
+/** The tool a beat names: a skill run is "Skill:<name>" so the platform can count each skill (skill_calls). */
+function toolOf(payload) {
+  const tool = String(payload.tool_name || (payload.subagent_type ? `subagent:${payload.subagent_type}` : '')).trim()
+  const skill = tool === 'Skill' && payload.tool_input && typeof payload.tool_input.skill === 'string' ? payload.tool_input.skill.trim() : ''
+  return skill ? `Skill:${skill}` : tool
+}
+
 /**
  * Map one hook payload to a heartbeat body, or null when the event is not one
  * we report. `collector` is the collector module in collector mode: its event
@@ -427,7 +468,7 @@ function beatFor(vendor, payload, collector) {
   if (title) body.title = title.slice(0, 160)
   if (reason) body.reason = reason
   if (event === 'before_tool' || event === 'after_tool') {
-    const tool = String(payload.tool_name || (payload.subagent_type ? `subagent:${payload.subagent_type}` : '')).trim()
+    const tool = toolOf(payload)
     if (tool) body.tool = tool.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 96)
   }
   if (event === 'before_tool') {
@@ -439,6 +480,8 @@ function beatFor(vendor, payload, collector) {
   if (event === 'session_start') {
     const hooks = hookNames(vendor, payload)
     if (hooks) body.hooks = hooks
+    const skills = skillNames(vendor, payload)
+    if (skills) body.skills = skills
   }
   if (event === 'session_start' || event === 'turn_start') {
     const harness = harnessOf(vendor, payload, thread)
@@ -1285,6 +1328,7 @@ module.exports = {
   turnUsage,
   spawnedFromDesktop,
   hookNames,
+  skillNames,
   toolTimeoutSeconds,
   shouldSkip,
   reduceThrottle,
