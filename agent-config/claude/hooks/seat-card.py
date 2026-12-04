@@ -270,11 +270,14 @@ def context_for(payload, session_id):
 def main():
     try:
         payload = json.loads(sys.stdin.read() or '{}')
-        sid = os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', '')
+        # Claude names its sidebar thread; a Codex session (its hook runs with the Claude id removed) names its
+        # own thread, which the roster's session column holds for a Codex seat.
+        claude_sid = os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', '')
+        sid = claude_sid or os.environ.get('CODEX_THREAD_ID', '')
         text = context_for(payload, sid)
         out = {'hookEventName': payload.get('hook_event_name'), 'additionalContext': text} if text else {}
         try:
-            title = session_title(payload, sid, seat_for(sid))
+            title = session_title(payload, sid, seat_for(sid)) if claude_sid else None
         except Exception:
             title = None
         if title:

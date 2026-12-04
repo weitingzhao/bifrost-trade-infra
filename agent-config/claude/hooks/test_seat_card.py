@@ -255,3 +255,25 @@ class SessionTitle(SeatCard):
     def test_compact_does_not_retitle(self):
         out = self.run_raw('{"hook_event_name":"SessionStart","source":"compact"}')
         self.assertNotIn('sessionTitle', out)
+
+
+class CodexSeat(SeatCard):
+    """Origin: 2026-12-03, ledger I26: the Codex hook drops the Claude id (so a Codex is not taken for that
+    Claude's seat) and so every Codex got the way in, never its own seat's card."""
+
+    def run_codex(self, payload, thread):
+        env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CODE_HOST_SESSION_ID', 'CODEX_THREAD_ID')}
+        env['CODEX_THREAD_ID'] = thread
+        env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'
+        r = subprocess.run([sys.executable, str(self.hook)], input=payload, capture_output=True, text=True, env=env)
+        return json.loads(r.stdout)['hookSpecificOutput'] if r.stdout.strip() else {}
+
+    def test_a_codex_seat_gets_its_card_and_no_title(self):
+        out = self.run_codex('{"hook_event_name":"SessionStart","source":"startup"}', SID)
+        self.assertIn('【t1】', out['additionalContext'])
+        self.assertNotIn('sessionTitle', out)
+
+    def test_an_unknown_codex_gets_the_way_in(self):
+        # Control of test_a_codex_seat_gets_its_card_and_no_title.
+        out = self.run_codex('{"hook_event_name":"SessionStart","source":"startup"}', 'codex-unknown')
+        self.assertIn('进门', out['additionalContext'])
