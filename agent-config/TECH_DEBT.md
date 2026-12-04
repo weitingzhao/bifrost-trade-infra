@@ -485,15 +485,6 @@
 - **验收**：`kubectl -n bifrost-platform-prod get cm -o json | jq` 统计最大的 `platform-state-*` < 200KB；审计读口能读到 500 条以前的记录。
 - **审批**：审批、问题的存储归审批线；搬审计和定方案 Foundation 自己定。
 
-### TD-608
-
-**P3 · station · Codex 会话的「记下了」计数平台不收**
-
-- **状态**：开（工坊，2026-12-02）。本机这一侧 2026-12-03 已接完：Owner 原话走 `report-owner-said.js` 的 Codex 分支；计数走 `report-noted.js` 的 Codex 分支（rollout 最后一轮，会话号是 session_meta 的 UUID，turn 是 Stop 的 turn_id），都由 `codex-stop.js` 调。
-- **证据**：平台 `api/internal/agentrt/coord/memory_noted.go` 的 `notedSessionRE` 只收 `local_<id>`，Codex 会话号是 UUID，发上去回 400（钩子吞掉）。
-- **修法**：通信台（8-2，coord 包的主人）放宽为 harness 不是 claude 时收小写 UUID（已发信，m_01M8ZQ0CECKCFMYW8X1ERY9EPD）；放宽后在一个真实 Codex 会话里说一句「记下了」，核平台 `memory-noted:<uuid>` 流有这一轮，然后删本条。
-- **防线**：`report-owner-said.test.js` 的 `codexRollouts` 管原话那一半；计数这一半补同样的用例。
-
 ### TD-600
 
 **P2 · landing · ready/ 合入不拦「顺带撤掉 main 上别人的提交」**
