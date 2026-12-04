@@ -324,9 +324,33 @@ function hookNames(vendor, payload) {
  * The model and the harness's version, for the badge each line wears on Ops. The model is in the
  * SessionStart input (Claude, Codex); a later turn_start reuses the last one this thread reported,
  * kept beside the thread keys. Claude's version is read from its executable's path
- * (.../claude-code/<version>/...); CODEX_VERSION when a Codex sets it. Either may be absent: nothing
- * is guessed.
+ * (.../claude-code/<version>/...); CODEX_VERSION when a Codex sets it. A Claude session that has neither
+ * (started before the model was kept, or a hook environment without the executable's path) reads the last
+ * "model" and "version" its transcript recorded. Either may be absent: nothing is guessed.
  */
+function transcriptTail(file) {
+  try {
+    const fd = fs.openSync(file, 'r')
+    try {
+      const size = fs.fstatSync(fd).size
+      const len = Math.min(size, 256 * 1024)
+      const buf = Buffer.alloc(len)
+      fs.readSync(fd, buf, 0, len, size - len)
+      return buf.toString('utf8')
+    } finally {
+      fs.closeSync(fd)
+    }
+  } catch {
+    return ''
+  }
+}
+
+function lastMatch(text, re) {
+  let out = ''
+  for (const m of text.matchAll(re)) out = m[1]
+  return out
+}
+
 function harnessOf(vendor, payload, thread) {
   const clean = v => String(v || '').trim().replace(/[^A-Za-z0-9_.:/@+-]/g, '').slice(0, 96)
   let model = clean(typeof payload.model === 'string' ? payload.model : payload.model && payload.model.id)
@@ -345,6 +369,21 @@ function harnessOf(vendor, payload, thread) {
   if (vendor === 'claude') {
     const m = String(process.env.CLAUDE_CODE_EXECPATH || '').match(/claude-code\/(\d+\.\d+\.\d+[A-Za-z0-9.-]*)\//)
     version = m ? m[1] : clean(process.env.CLAUDE_CODE_VERSION)
+    if ((!model || !version) && typeof payload.transcript_path === 'string') {
+      const tail = transcriptTail(payload.transcript_path)
+      if (!version) version = clean(lastMatch(tail, /"version":"(\d+\.\d+\.\d+[A-Za-z0-9.-]*)"/g))
+      if (!model) {
+        model = clean(lastMatch(tail, /"model":"(claude-[A-Za-z0-9._-]+)"/g))
+        if (model) {
+          try {
+            fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+            fs.writeFileSync(file, model, { mode: 0o600 })
+          } catch {
+            // the next turn reads the transcript again
+          }
+        }
+      }
+    }
   } else if (vendor === 'codex') {
     version = clean(process.env.CODEX_VERSION)
   }

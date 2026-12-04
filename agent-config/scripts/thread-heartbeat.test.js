@@ -910,6 +910,21 @@ function modelAndVersion() {
     const tool = beatFor('claude', claude('PostToolUse', { tool_name: 'Bash' }))
     assert.equal(tool.model, undefined)
     assert.equal(tool.harness_version, undefined)
+    // 2026-12-04 PROD reading: rows had a model but no harness_version, and threads started before the model
+    // was kept had neither. With no cache and no executable path, both come from the transcript's last records.
+    delete process.env.CLAUDE_CODE_EXECPATH
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hb-tail-'))
+    const tid = '0b1c2d3e-0000-4000-8000-00000000abcd'
+    const tp = path.join(dir, `${tid}.jsonl`)
+    fs.writeFileSync(tp, JSON.stringify({ type: 'user', version: '2.1.300' }) + '\n' +
+      JSON.stringify({ type: 'assistant', version: '2.1.334', message: { model: 'claude-opus-5-5' } }) + '\n')
+    const old = beatFor('claude', { session_id: tid, transcript_path: tp, hook_event_name: 'UserPromptSubmit', prompt: 'x' })
+    assert.equal(old.model, 'claude-opus-5-5')
+    assert.equal(old.harness_version, '2.1.334', 'the last version the transcript recorded')
+    // control: no transcript and no cache gives neither
+    const none = beatFor('claude', { session_id: '0b1c2d3e-0000-4000-8000-00000000abce', transcript_path: path.join(dir, 'missing.jsonl'), hook_event_name: 'UserPromptSubmit', prompt: 'x' })
+    assert.equal(none.model, undefined)
+    assert.equal(none.harness_version, undefined)
   } finally {
     if (saved === undefined) delete process.env.CLAUDE_CODE_EXECPATH
     else process.env.CLAUDE_CODE_EXECPATH = saved
