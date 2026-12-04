@@ -38,6 +38,7 @@ import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import time
@@ -129,14 +130,42 @@ def run(cmd, cwd, **kw):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, **kw)
 
 
+SYSTEM_GIT = '/usr/bin/git'
+
+
+def gitea_probe(url=GITEA):
+    """Can this process open a TCP connection to Gitea? For the failure report only."""
+    import socket
+    import urllib.parse
+    u = urllib.parse.urlparse(url.format(repo='x'))
+    try:
+        socket.create_connection((u.hostname, u.port or 80), timeout=5).close()
+        return 'python connects'
+    except OSError as e:
+        return f'python cannot connect: {e}'
+
+
 def git_retry(cmd, cwd, tries=30):
-    """Gitea clone and push fail now and then (I24, not yet explained); retry like the I38 cells."""
+    """Gitea clone and push fail now and then (I24, not yet explained); retry like the I38 cells.
+
+    The first local order (2026-12-04) got "Couldn't connect" in 1 ms from Homebrew git under launchd, 30 times,
+    while python and node in the same tick reached the LAN: from the third failure on, every other try uses the
+    system git, which macOS may treat differently for local network access. The error says which git was used
+    and whether python itself connects.
+    """
+    gits = [cmd[0]]
+    if pathlib.Path(SYSTEM_GIT).exists() and SYSTEM_GIT != shutil.which(cmd[0]):
+        gits.append(SYSTEM_GIT)
     for i in range(tries):
-        r = run(cmd, cwd)
+        git = gits[i % len(gits)] if i >= 2 else gits[0]
+        r = run([git, *cmd[1:]], cwd)
         if r.returncode == 0:
+            if git != gits[0]:
+                print(f'{cmd[1]} worked with {git} after {i + 1} tries')
             return r
         time.sleep(min(2 + i, 10))
-    raise RuntimeError(f"{' '.join(cmd[:3])} failed {tries} times: {r.stderr.strip()[-300:]}")
+    raise RuntimeError(f"{' '.join(cmd[:3])} failed {tries} times with {', '.join(shutil.which(g) or g for g in gits)}; "
+                       f"{gitea_probe()}: {r.stderr.strip()[-300:]}")
 
 
 def change_id(d, spec):
@@ -305,8 +334,13 @@ def self_update(argv, checkout=HERE.parents[1], execv=os.execv):
     g = ['git', '-C', str(checkout)]
     before = subprocess.run(g + ['rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(g + ['status', '--porcelain'], capture_output=True, text=True).stdout.strip()
-    if dirty or subprocess.run(g + ['fetch', '-q', 'origin', 'main'], capture_output=True).returncode:
+    if dirty:
         return False
+    fetch = ['fetch', '-q', 'origin', 'main']
+    if subprocess.run(g + fetch, capture_output=True).returncode and (
+            not pathlib.Path(SYSTEM_GIT).exists()
+            or subprocess.run([SYSTEM_GIT, '-C', str(checkout), *fetch], capture_output=True).returncode):
+        return False  # same local-network refusal as git_retry's: the system git gets a turn
     if subprocess.run(g + ['checkout', '-q', '--detach', 'origin/main'], capture_output=True).returncode:
         return False
     after = subprocess.run(g + ['rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
