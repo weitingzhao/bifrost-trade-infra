@@ -186,4 +186,4 @@ async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, e
   return { sent }
 }
 
-module.exports = { reportOwnerSaid, scan, ownerText, redact }
+module.exports = { reportOwnerSaid, scan, ownerText, redact, token }
