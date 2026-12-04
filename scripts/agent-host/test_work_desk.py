@@ -45,7 +45,65 @@ class Desk(unittest.TestCase):
         self.assertEqual(wd.decide(ORDER, 's', {}, 2, 2, 5)[0], 'wait')
         self.assertEqual(wd.decide(ORDER, 's', {'s': 5}, 0, 2, 5)[0], 'wait')
         self.assertEqual(wd.decide({**ORDER, 'grade': 'segment'}, 's', {}, 0, 2, 5)[0], 'decline')
-        self.assertEqual(wd.decide({**ORDER, 'executor': 'local'}, 's', {}, 0, 2, 5)[0], 'decline')
+        self.assertEqual(wd.decide({**ORDER, 'executor': 'claude'}, 's', {}, 0, 2, 5)[0], 'decline')
+
+    # 11-station/I43, 2026-12-04: executor local was declined although the 4090 runner exists.
+    def test_local_slice_is_forwarded_and_only_slices_in_landing_repos(self):
+        local = {**ORDER, 'executor': 'local', 'grade': 'slice'}
+        self.assertEqual(wd.decide(local, 's', {}, 2, 2, 5), ('forward', 'local'), 'codex quota does not apply')
+        self.assertEqual(wd.decide({**local, 'grade': 'piece'}, 's', {}, 0, 2, 5)[0], 'decline')
+        self.assertEqual(wd.decide({**local, 'repo': 'bifrost-trade-api'}, 's', {}, 0, 2, 5)[0], 'decline')
+        self.assertEqual(wd.decide({**local, 'needs': ['network']}, 's', {}, 0, 2, 5)[0], 'decline')
+
+    # Same lane: the forward goes once, and the runner's deliver reaches the sender under the original id.
+    def test_local_forward_once_and_relay_under_original_id(self):
+        mid = 'm_01M90Y00000000000000000001'
+        task = {'task_id': mid, 'from': 'thread:owner', 'to': 'thread:desk', 'state': 'queued', 'position': 1,
+                'spec': {**ORDER, 'executor': 'local', 'grade': 'slice', 'acceptance': 'pytest passes'}}
+        calls, messages = [], []
+        def fake(c, s):
+            calls.extend(c)
+            return [{'tool': call['tool'], 'text': json.dumps(
+                {'tasks': [task]} if call['tool'] == 'list_tasks' else {'messages': messages}
+                if call['tool'] == 'wait_for_messages' else {'message_id': 'm_fwd'} if call['tool'] == 'send_message'
+                else {'ok': True})} for call in c]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
+             patch.object(wd, 'desk_session', return_value='desk'), \
+             patch.object(wd.cq, 'seat_sessions', return_value={wd.LOCAL_SEAT: 'local_runner'}), \
+             patch.object(wd.cq, 'running', return_value=0), patch.object(wd.subprocess, 'Popen') as launch:
+            wd.main(['--go', '--work', t])
+            launch.assert_not_called()
+            fwd = [c['args'] for c in calls if c['tool'] == 'send_message' and c['args']['type'] == 'task']
+            self.assertEqual(len(fwd), 1)
+            self.assertEqual(fwd[0]['to'], 'thread:local_runner')
+            self.assertEqual(fwd[0]['task']['context'][0], 'work: TD-612')
+            self.assertEqual(fwd[0]['task']['acceptance'], '- pytest passes')
+            self.assertIn(mid, next(c['args']['message_ids'] for c in calls if c['tool'] == 'ack_messages'))
+            wd.main(['--go', '--work', t])  # the task is still listed queued (ack lost): no second forward
+            self.assertEqual(len([c for c in calls if c['tool'] == 'send_message' and c['args']['type'] == 'task']), 1)
+            task['state'] = 'claimed'
+            parts = {k: 'sample' for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')}
+            messages.append({'message_id': 'm_res', 'from': 'thread:local_runner', 'type': 'deliver',
+                             'task_id': 'm_fwd', 'summary': 'local: Landed', 'deliver': parts})
+            wd.main(['--go', '--work', t])
+            sent = [c['args'] for c in calls if c['tool'] == 'send_message' and c['args']['type'] == 'deliver']
+            self.assertEqual(len(sent), 1)
+            self.assertEqual((sent[0]['to'], sent[0]['task_id'], sent[0]['deliver']), ('thread:owner', mid, parts))
+
+    # Control for the forward record: a send that died after the record was written stops the tick, not resends.
+    def test_unconfirmed_forward_stops(self):
+        mid = 'm_01M90Y00000000000000000002'
+        task = {'task_id': mid, 'from': 'thread:owner', 'to': 'thread:desk', 'state': 'queued', 'position': 1,
+                'spec': {**ORDER, 'executor': 'local', 'grade': 'slice'}}
+        reply = lambda c, s: [{'tool': x['tool'], 'text': json.dumps({'tasks': [task]} if x['tool'] == 'list_tasks'
+                              else {'messages': []})} for x in c]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=reply), \
+             patch.object(wd, 'desk_session', return_value='desk'), \
+             patch.object(wd.cq, 'seat_sessions', return_value={wd.LOCAL_SEAT: 'local_runner'}):
+            wd.forward_dir(t).mkdir()
+            (wd.forward_dir(t) / f'{mid}.json').write_text('{"from": "thread:owner"}')
+            with self.assertRaises(RuntimeError):
+                wd.main(['--go', '--work', t])
 
     # ISSUE-121, 2026-12-03: multi_repo and even an unknown hard need were accepted by the single-repo desk.
     def test_hard_needs_match_dispatch_capabilities_before_quota(self):

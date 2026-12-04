@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Local runner (Station, 11-station/I43): run work-desk slice orders on the 4090 model through OpenCode.
+
+Runs on mini-01 (192.168.10.52), one of the two hosts Strata admits, from a user LaunchAgent every few
+minutes. The work desk forwards executor-local slice orders here as task letters; each tick takes the first
+queued one, at most one at a time:
+
+1. Strata answers /v1/models, else the runner wakes gpu-server (wake_compute_node) and leaves the task
+   queued for a later tick; it never powers the node off (that is the compute line's).
+2. clone the repository from Gitea into ~/agent-work/local-w-<id>/, branch from origin/main;
+3. `opencode run` with the order as its prompt, under a time cap (I38 used 2400 s);
+4. no change: deliver that; a change: commit it with Work and Change-Id trailers, push
+   refs/heads/ready/local-w-<id>, wait for the bifrost-land run of that commit, deliver its outcome.
+
+The model gets no platform tools and never pushes: the runner commits and pushes. Only LANDING_REPOS
+(infra, platform, engine) are taken, so nothing reaches a main except through CI.
+
+Usage: local-runner.py --session local_<uuid> [--go] [--work DIR] [--cap SECONDS] [--plist]
+Without --go it prints what it would do and claims nothing, so the next tick still finds the task queued.
+--plist prints the user LaunchAgent (a tick every 3 minutes, this very copy of the script). Install on mini-01:
+  local-runner.py --session <id> --plist > ~/Library/LaunchAgents/lan.bifrost.local-runner.plist
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lan.bifrost.local-runner.plist
+Undo: launchctl bootout gui/$(id -u)/lan.bifrost.local-runner; rm the plist.
+"""
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+GITEA = 'http://192.168.10.73:30300/bifrost/{repo}.git'
+STRATA = os.environ.get('BIFROST_STRATA_URL', 'http://192.168.10.60:8082/v1')
+MODEL = os.environ.get('BIFROST_LOCAL_MODEL', 'strata/qwen3.8-flash-next-iq3_s')
+GPU_NODE = os.environ.get('BIFROST_GPU_NODE', 'gpu-server')
+LANDING_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
+DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
+
+PROMPT = '''你在仓库 {repo} 的一个独立克隆里（当前目录）。只做下面这件事，做完就停。
+
+## 要做的
+{task}
+
+{context}## 怎么算做完
+{acceptance}
+
+## 规矩
+- 只改这件事需要改的文件；不提交、不推、不建分支（外面的脚本会提交和推）。
+- 不碰 agent-config/scripts/agent-guard/、CI 和合入规则、任何口令或 Secret、交易相关的代码。
+- 验收里写了测试命令就在本目录跑它，跑过了再停；跑不过就照实停下，不要改测试去凑。
+'''
+
+
+def mcp(calls, session):
+    env = {**os.environ, 'CODEX_THREAD_ID': session, 'MCP_WRITES': 'on'}
+    r = subprocess.run(['node', str(HERE / 'mcp-call.mjs')], input=json.dumps(calls), capture_output=True, text=True,
+                       env=env, timeout=1200)
+    if r.returncode != 0:
+        raise RuntimeError(f'mcp-call failed: {r.stderr.strip()[-400:]}')
+    replies = json.loads(r.stdout)
+    if len(replies) != len(calls):
+        raise RuntimeError('mcp-call returned an incomplete response batch')
+    out = []
+    for call, reply in zip(calls, replies):
+        if 'error' in reply or reply.get('tool') != call['tool']:
+            raise RuntimeError(f"{call['tool']}: {reply.get('error', 'response tool mismatch')}")
+        value = json.loads(reply['text'])
+        if isinstance(value, dict) and 'error' in value:
+            raise RuntimeError(f"{call['tool']}: {value['error']}")
+        out.append(value)
+    return out
+
+
+def strata_up(url=STRATA, opener=urllib.request.urlopen):
+    try:
+        with opener(url + '/models', timeout=10) as r:
+            return r.status == 200 and bool(json.loads(r.read() or b'{}').get('data'))
+    except (OSError, ValueError):
+        return False
+
+
+def slug(task_id):
+    return task_id.lower().removeprefix('m_')[-10:]
+
+
+def work_of(spec):
+    for item in spec.get('context') or []:
+        if isinstance(item, str) and item.startswith('work: '):
+            return item.removeprefix('work: ').strip()
+    return 'LANE-DESK'
+
+
+def prompt(spec):
+    ctx = [c for c in spec.get('context') or [] if isinstance(c, str) and not c.startswith('work: ')]
+    return PROMPT.format(repo=spec['repo'], task=spec['task'].strip(), acceptance=spec['acceptance'].strip(),
+                         context=('## 先读\n' + '\n'.join(f'- {c}' for c in ctx) + '\n\n') if ctx else '')
+
+
+def refusal(spec):
+    """Why this runner does not take an order, or None."""
+    if spec.get('repo') not in LANDING_REPOS:
+        return f"repo {spec.get('repo')} does not land through ready/; local takes {', '.join(sorted(LANDING_REPOS))}"
+    if spec.get('grade') not in ('slice', '片'):
+        return 'local takes slice orders only'
+    if spec.get('needs'):
+        return f"local provides no hard needs ({', '.join(spec['needs'])})"
+    return None
+
+
+def run(cmd, cwd, **kw):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, **kw)
+
+
+def git_retry(cmd, cwd, tries=30):
+    """Gitea clone and push fail now and then (I24, not yet explained); retry like the I38 cells."""
+    for i in range(tries):
+        r = run(cmd, cwd)
+        if r.returncode == 0:
+            return r
+        time.sleep(min(2 + i, 10))
+    raise RuntimeError(f"{' '.join(cmd[:3])} failed {tries} times: {r.stderr.strip()[-300:]}")
+
+
+def change_id(d, spec):
+    return 'I' + hashlib.sha1(f"{d}\n{spec['task']}\n{time.time()}".encode()).hexdigest()
+
+
+def execute(task, session, work, cap):
+    """Run one order; return the deliver parts."""
+    spec, tid = task['spec'], task['task_id']
+    d = pathlib.Path(work) / ('local-w-' + slug(tid))
+    d.mkdir(parents=True, exist_ok=True)
+    repo = d / 'repo'
+    if not repo.exists():
+        git_retry(['git', 'clone', '-q', GITEA.format(repo=spec['repo']), str(repo)], d)
+    branch = 'local-w-' + slug(tid)
+    run(['git', 'checkout', '-q', '-B', branch, 'origin/main'], repo)
+    text = prompt(spec)
+    (d / 'PROMPT.md').write_text(text)
+    env = {**os.environ, 'PWD': str(repo), 'XDG_DATA_HOME': str(d / 'xdg/data'),
+           'XDG_STATE_HOME': str(d / 'xdg/state'), 'XDG_CACHE_HOME': str(d / 'xdg/cache')}
+    t0 = time.time()
+    with open(d / 'opencode.log', 'w') as log:
+        try:
+            oc = subprocess.run(['opencode', 'run', '--pure', '--dir', str(repo), '--model', MODEL, text], cwd=repo,
+                                env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=cap)
+            rc = oc.returncode
+        except subprocess.TimeoutExpired:
+            rc = 'timeout'
+    secs = int(time.time() - t0)
+    cost = f'OpenCode on the 4090 ({MODEL}): {secs} s, exit {rc}; no paid model'
+    where = f'mini-01 {d}; list_tasks {tid}'
+    run(['git', 'add', '-A', '--', '.'], repo)  # the runner's own clone: everything in it is this order's
+    stat = run(['git', 'diff', '--cached', '--stat'], repo).stdout.strip()
+    if not stat:
+        tail = (d / 'opencode.log').read_text(errors='replace')[-600:]
+        return {'done': 'Not done: the model produced no change', 'evidence': f'opencode exit {rc}; log tail: {tail}',
+                'where': where, 'unverified': 'Nothing to verify', 'cost': cost,
+                'after': 'Return or re-route the order to codex'}
+    title = spec['task'].splitlines()[0][:60]
+    msg = f"{title}\n\nLocal 4090 run of work-desk order {tid}.\n\nWork: {work_of(spec)}\nChange-Id: {change_id(d, spec)}\n"
+    r = run(['git', '-c', 'user.name=bifrost-local-runner', '-c', 'user.email=local-runner@bifrost.lan',
+             'commit', '-q', '--no-verify', '-F', '-'], repo, input=msg)
+    if r.returncode != 0:
+        raise RuntimeError('commit failed: ' + r.stderr.strip()[-300:])
+    sha = run(['git', 'rev-parse', 'HEAD'], repo).stdout.strip()
+    git_retry(['git', 'push', '-q', 'origin', f'{sha}:refs/heads/ready/{branch}'], repo)
+    land = mcp([{'tool': 'wait_for_pipeline_run', 'args': {
+        'pipeline': 'bifrost-land', 'revision': sha, 'timeout_seconds': 900}}], session)[0]
+    outcome = (land.get('results') or {}).get('outcome') or land.get('status')
+    landed = outcome == 'landed'
+    return {
+        'done': ('Landed' if landed else 'Pushed, not landed') + f': {title}',
+        'evidence': f"commit {sha} on ready/{branch}; bifrost-land {land.get('run')} {land.get('status')} outcome={outcome}"
+                    f" refusal={(land.get('results') or {}).get('refusal', '')}\n{stat}",
+        'where': where + f'; Gitea ready/{branch}; Ops delivery bifrost-land',
+        'unverified': 'The order\'s acceptance was judged by the model and CI only; the runner ran no other check'
+                      + ('' if land.get('finished') else '; the land run had not finished after 900 s'),
+        'cost': cost,
+        'after': 'Accept or return the task; a refused landing is read from the land run' if not landed else 'Accept or return the task',
+    }
+
+
+def tick(a):
+    tasks = mcp([{'tool': 'list_tasks', 'args': {'state': 'open'}}], a.session)[0]['tasks']
+    queued = sorted((t for t in tasks if t['to'] == f'thread:{a.session}' and t['state'] == 'queued'),
+                    key=lambda t: t.get('position') or 0)
+    if not queued:
+        if a.go:  # verdicts and notices about past tasks: nothing to act on
+            inbox = mcp([{'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'summary'}}], a.session)[0]
+            ids = [m['message_id'] for m in inbox['messages'] if m.get('type') != 'task']
+            if ids:
+                mcp([{'tool': 'ack_messages', 'args': {'message_ids': ids}}], a.session)
+        return 'idle'
+    task = queued[0]
+    why = refusal(task['spec'])
+    if why is None and not strata_up():
+        print(f"{task['task_id']}: Strata down, waking {GPU_NODE}")
+        if a.go:
+            mcp([{'tool': 'wake_compute_node', 'args': {'name': GPU_NODE}}], a.session)
+        return 'waking'
+    print(f"{task['task_id']} from {task['from']}: {'refused: ' + why if why else 'run'}")
+    if not a.go:
+        return 'dry-run'
+    # A task is claimed when its receiver acknowledges the letter; only this one, the rest stay queued.
+    mcp([{'tool': 'ack_messages', 'args': {'message_ids': [task['task_id']]}}], a.session)
+    try:
+        parts = {'done': 'Not executed: ' + why, 'evidence': 'local-runner order check', 'where': 'list_tasks ' + task['task_id'],
+                 'unverified': 'No work or tests executed', 'cost': 'Nothing started',
+                 'after': 'Route the order to codex'} if why else execute(task, a.session, a.work, a.cap)
+    except Exception as e:  # deliver the failure; a silent claimed task waits forever
+        parts = {'done': 'Failed: ' + str(e)[:800], 'evidence': 'local-runner exception', 'where': 'mini-01 ' + a.work,
+                 'unverified': 'Everything after the failure', 'cost': 'One local run', 'after': 'Station reads the run dir'}
+    mcp([{'tool': 'send_message', 'args': {'to': task['from'], 'type': 'deliver', 'task_id': task['task_id'],
+         'summary': f"local: {parts['done']}"[:200], 'deliver': parts}}], a.session)
+    return 'delivered'
+
+
+PLIST = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>lan.bifrost.local-runner</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-lc</string><string>exec python3 {script} --session {session} --work {work} --go</string></array>
+  <key>StartInterval</key><integer>180</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>{work}/local-runner.log</string>
+  <key>StandardErrorPath</key><string>{work}/local-runner.log</string>
+</dict>
+</plist>
+"""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--session', required=True)
+    ap.add_argument('--go', action='store_true')
+    ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
+    ap.add_argument('--cap', type=int, default=2400)
+    ap.add_argument('--plist', action='store_true')
+    a = ap.parse_args(argv)
+    if not a.session.startswith('local_'):
+        ap.error('--session is the runner\'s own local_<uuid>')
+    if a.plist:
+        print(PLIST.format(script=pathlib.Path(__file__).resolve(), session=a.session, work=pathlib.Path(a.work).resolve()), end='')
+        return 0
+    lock = pathlib.Path(a.work) / 'local-runner.lock'
+    try:
+        lock.mkdir(parents=True)
+    except FileExistsError:
+        print('another tick is running')
+        return 0
+    try:
+        print(tick(a))
+    finally:
+        lock.rmdir()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

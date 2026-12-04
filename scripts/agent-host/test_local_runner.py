@@ -1,0 +1,136 @@
+"""Tests for local-runner.py (Station, 11-station/I43).
+
+Origin: 2026-12-04, the work desk declined every executor-local order although OpenCode on mini-01 reaches the
+4090 model (verified that day on a toy repository). The runner takes forwarded slices one at a time.
+"""
+import importlib.util
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('local_runner', pathlib.Path(__file__).with_name('local-runner.py'))
+lr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lr)
+
+SPEC = {'task': 'Fix add() in calc.py', 'repo': 'bifrost-trade-infra', 'grade': 'slice', 'executor': 'local',
+        'acceptance': '- pytest test_calc.py passes', 'context': ['work: TD-1', 'scripts/calc.py']}
+TASK = {'task_id': 'm_01M90Y00000000000000000009', 'from': 'thread:local_desk', 'to': 'thread:local_runner',
+        'state': 'queued', 'position': 1, 'spec': SPEC}
+
+
+def args(go=True, work='/nonexistent'):
+    return type('A', (), {'session': 'local_runner', 'go': go, 'work': work, 'cap': 5})()
+
+
+def platform(tasks, calls):
+    def fake(c, s):
+        calls.extend(c)
+        return [{'tasks': tasks} if x['tool'] == 'list_tasks' else {'messages': []} if x['tool'] == 'wait_for_messages'
+                else {'ok': True} for x in c]
+    return fake
+
+
+class Runner(unittest.TestCase):
+    def test_prompt_and_work(self):
+        text = lr.prompt(SPEC)
+        self.assertIn('Fix add() in calc.py', text)
+        self.assertIn('- scripts/calc.py', text)
+        self.assertNotIn('work: TD-1', text)
+        self.assertIn('不提交、不推', text)
+        self.assertEqual(lr.work_of(SPEC), 'TD-1')
+        self.assertEqual(lr.work_of({}), 'LANE-DESK')
+
+    def test_refusal_keeps_to_landing_slices(self):
+        self.assertIsNone(lr.refusal(SPEC))
+        self.assertIn('ready/', lr.refusal({**SPEC, 'repo': 'bifrost-trade-api'}))
+        self.assertIn('slice', lr.refusal({**SPEC, 'grade': 'piece'}))
+        self.assertIn('network', lr.refusal({**SPEC, 'needs': ['network']}))
+
+    def test_strata_up_reads_models(self):
+        class R:
+            status = 200
+            def __init__(self, body): self.body = body
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        self.assertTrue(lr.strata_up(opener=lambda u, timeout: R(b'{"data": [{"id": "m"}]}')))
+        self.assertFalse(lr.strata_up(opener=lambda u, timeout: R(b'{"data": []}')))
+        def down(u, timeout): raise OSError('refused')
+        self.assertFalse(lr.strata_up(opener=down))
+
+    # The 4090 is switched off when idle: a down Strata wakes it and leaves the task queued (not acknowledged).
+    def test_strata_down_wakes_and_does_not_claim(self):
+        calls = []
+        with patch.object(lr, 'mcp', side_effect=platform([TASK], calls)), patch.object(lr, 'strata_up', return_value=False):
+            self.assertEqual(lr.tick(args()), 'waking')
+        self.assertEqual([c['tool'] for c in calls], ['list_tasks', 'wake_compute_node'])
+
+    def test_dry_run_claims_nothing(self):
+        calls = []
+        with patch.object(lr, 'mcp', side_effect=platform([TASK], calls)), patch.object(lr, 'strata_up', return_value=True):
+            self.assertEqual(lr.tick(args(go=False)), 'dry-run')
+        self.assertEqual([c['tool'] for c in calls], ['list_tasks'])
+
+    # Claim by acknowledging only this task (a task's read_at is its ack); a failure is still delivered.
+    def test_claims_one_task_and_delivers_failure(self):
+        calls = []
+        other = {**TASK, 'task_id': 'm_other', 'position': 2}
+        with patch.object(lr, 'mcp', side_effect=platform([other, TASK], calls)), \
+             patch.object(lr, 'strata_up', return_value=True), \
+             patch.object(lr, 'execute', side_effect=RuntimeError('clone failed')):
+            self.assertEqual(lr.tick(args()), 'delivered')
+        ack = next(c for c in calls if c['tool'] == 'ack_messages')
+        self.assertEqual(ack['args']['message_ids'], [TASK['task_id']])
+        sent = next(c['args'] for c in calls if c['tool'] == 'send_message')
+        self.assertEqual((sent['to'], sent['type'], sent['task_id']), ('thread:local_desk', 'deliver', TASK['task_id']))
+        self.assertIn('clone failed', sent['deliver']['done'])
+        self.assertTrue(all(sent['deliver'][k] for k in lr.DELIVER_KEYS))
+
+    def test_refused_order_is_delivered_without_running(self):
+        calls = []
+        bad = {**TASK, 'spec': {**SPEC, 'repo': 'bifrost-trade-api'}}
+        with patch.object(lr, 'mcp', side_effect=platform([bad], calls)), patch.object(lr, 'execute') as ex:
+            lr.tick(args())
+        ex.assert_not_called()
+        self.assertIn('Not executed', next(c['args'] for c in calls if c['tool'] == 'send_message')['deliver']['done'])
+
+    # End to end on a local bare repository with a fake opencode: commit carries Work and Change-Id, push goes to
+    # ready/local-w-<id> by full sha, and the land outcome is in the delivery.
+    def test_execute_commits_pushes_and_reads_land(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            origin = t / 'origin.git'
+            seed = t / 'seed'
+            subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', str(origin)], check=True)
+            subprocess.run(['git', 'clone', '-q', str(origin), str(seed)], check=True)
+            (seed / 'calc.py').write_text('def add(a, b):\n    return a - b\n')
+            g = ['git', '-C', str(seed), '-c', 'user.name=t', '-c', 'user.email=t@t']
+            subprocess.run(g + ['add', 'calc.py'], check=True)
+            subprocess.run(g + ['commit', '-q', '-m', 'seed'], check=True)
+            subprocess.run(g + ['push', '-q', 'origin', 'HEAD:main'], check=True)
+            bindir = t / 'bin'
+            bindir.mkdir()
+            (bindir / 'opencode').write_text('#!/bin/sh\nprintf "def add(a, b):\\n    return a + b\\n" > calc.py\n')
+            (bindir / 'opencode').chmod(0o755)
+            land = {'run': 'land-x', 'status': 'Succeeded', 'finished': True, 'results': {'outcome': 'landed'}}
+            calls = []
+            with patch.object(lr, 'GITEA', str(origin)), \
+                 patch.dict(lr.os.environ, {'PATH': f"{bindir}:{lr.os.environ['PATH']}"}), \
+                 patch.object(lr, 'mcp', side_effect=lambda c, s: calls.extend(c) or [land]):
+                parts = lr.execute(TASK, 'local_runner', str(t / 'work'), 30)
+            self.assertTrue(parts['done'].startswith('Landed'))
+            branch = 'ready/local-w-' + lr.slug(TASK['task_id'])
+            sha = subprocess.run(['git', '-C', str(origin), 'rev-parse', branch], capture_output=True, text=True).stdout.strip()
+            self.assertEqual(calls[0]['args']['revision'], sha)
+            body = subprocess.run(['git', '-C', str(origin), 'log', '-1', '--format=%B', sha], capture_output=True, text=True).stdout
+            self.assertIn('Work: TD-1', body)
+            self.assertRegex(body, r'Change-Id: I[0-9a-f]{40}')
+            self.assertIn(sha, parts['evidence'])
+            self.assertTrue(all(parts[k] for k in lr.DELIVER_KEYS))
+
+
+if __name__ == '__main__':
+    unittest.main()

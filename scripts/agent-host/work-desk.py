@@ -8,7 +8,12 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
 - codex takes slice and piece orders (executor any or codex), under the shared quota of codex-queue.py:
   --max runs at once, --per-seat-week per seat in 7 days (Owner 2026-12-02: 2 and 5). An order over quota
   stays unread and is tried again next tick.
-- segment orders, and executor local or claude, are not taken yet: the desk says so to the sender.
+- executor local takes slice orders in the landing repositories (11-station/I43): the desk forwards each as a
+  task letter to the local runner on mini-01 (seats.yaml row station-local-mini01, local-runner.py), which runs
+  OpenCode on the 4090 model, one at a time; the runner's deliver comes back here and is relayed to the sender
+  under the original task_id. The forward is recorded in <work>/local-forward/<task id>.json so a tick that
+  dies after sending does not forward twice.
+- segment orders, and executor claude, are not taken yet: the desk says so to the sender.
 - Hard needs must fit this dispatch path: network and mcp_write are wired by dispatch.sh and its seat
   profile. Multi-repository and long-running service work have no desk contract yet; unsupported needs
   are reported before consuming quota. Budget and deadline text still travel with the brief.
@@ -44,6 +49,9 @@ WORK_ID = re.compile(r'^(TD-\d+|W-\d+|LANE-[A-Z0-9]+)$')
 REPO = re.compile(r'^[a-z0-9][a-z0-9-]{1,63}$')
 # dispatch.sh enables network and forwards the executor session to its platform MCP profile.
 CODEX_NEEDS = frozenset({'network', 'mcp_write'})
+# The local runner pushes for the model and gives it no platform tools; it lands only through ready/.
+LOCAL_SEAT = 'station-local-mini01'
+LOCAL_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
 
 _spec = importlib.util.spec_from_file_location('codex_queue', HERE / 'codex-queue.py')
 cq = importlib.util.module_from_spec(_spec)
@@ -115,11 +123,19 @@ def parse_order(msg):
 
 
 def decide(order, seat, week, running, max_runs, per_seat_week):
-    """('take' | 'wait' | 'decline', reason)."""
+    """('take' | 'forward' | 'wait' | 'decline', reason)."""
+    if order.get('executor') == 'local':
+        if order.get('grade') != 'slice':
+            return 'decline', 'executor local takes slice orders only'
+        if order.get('repo') not in LOCAL_REPOS:
+            return 'decline', f"executor local lands only through ready/: {', '.join(sorted(LOCAL_REPOS))}"
+        if order.get('needs'):
+            return 'decline', f"executor local provides no hard needs ({', '.join(order['needs'])})"
+        return 'forward', 'local'
     if order.get('grade') not in ('slice', 'piece'):
         return 'decline', 'segment orders go to Claude, which the desk does not take yet (quota 2026-12-02)'
     if order.get('executor', 'any') not in ('any', 'codex'):
-        return 'decline', f"executor {order.get('executor')} is not taken yet; codex is"
+        return 'decline', f"executor {order.get('executor')} is not taken yet; codex and local are"
     missing = sorted(set(order.get('needs') or []) - CODEX_NEEDS)
     if missing:
         return 'decline', f"Codex desk cannot provide required capabilities: {', '.join(missing)}; supported: {', '.join(sorted(CODEX_NEEDS))}"
@@ -190,11 +206,43 @@ def run_dir(work, mid):
     return pathlib.Path(work) / ('codex-w-' + mid.lower().removeprefix('m_')[-10:])
 
 
+def forward_dir(work):
+    return pathlib.Path(work) / 'local-forward'
+
+
+def forwarded_from(work, forwarded_id):
+    """The original task id whose forward to the local runner is forwarded_id, else None."""
+    for rec in forward_dir(work).glob('m_*.json'):
+        try:
+            if json.loads(rec.read_text()).get('forwarded') == forwarded_id:
+                return rec.stem
+        except ValueError:
+            continue
+    return None
+
+
+def local_task(order):
+    """The task letter's work order for the local runner, from a parsed desk order."""
+    spec = {'task': order['task'], 'repo': order['repo'], 'grade': 'slice', 'executor': 'local',
+            'acceptance': '\n'.join(f'- {a}' for a in order['acceptance'])}
+    ctx = order.get('context') or []
+    ctx = [ctx] if isinstance(ctx, str) else list(ctx)
+    if order.get('work') and f"work: {order['work']}" not in ctx:
+        ctx.insert(0, f"work: {order['work']}")
+    if ctx:
+        spec['context'] = ctx
+    spec.update({k: order[k] for k in ('need_by', 'priority', 'budget') if order.get(k)})
+    return spec
+
+
 def relay_delivery(message, tasks, work, session, go):
     """Only relay a typed result for a dispatched task; never infer success from process exit."""
     mid = message.get('task_id')
+    original = forwarded_from(work, mid) if mid else None
+    if original:
+        mid = original
     task = next((t for t in tasks if t['task_id'] == mid and t['to'] == f'thread:{session}'), None)
-    if message.get('type') != 'deliver' or not task or not (run_dir(work, mid) / 'BRIEF.md').exists():
+    if message.get('type') != 'deliver' or not task or not (original or (run_dir(work, mid) / 'BRIEF.md').exists()):
         return False
     parts = message.get('deliver') or {}
     if not all(parts.get(k) for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')):
@@ -202,7 +250,7 @@ def relay_delivery(message, tasks, work, session, go):
     if task['state'] in ('claimed', 'returned') and go:
         result({'tool': 'send_message', 'args': {
             'to': task['from'], 'type': 'deliver', 'task_id': mid,
-            'summary': message.get('summary') or 'Codex result', 'deliver': parts,
+            'summary': message.get('summary') or ('Local result' if original else 'Codex result'), 'deliver': parts,
             'body': f"Executor result from {message.get('from')}, message {message['message_id']}",
         }}, session)
         task['state'] = 'delivered'  # do not relay another copy in the same tick
@@ -281,6 +329,26 @@ def main(argv=None):
                     'cost': 'No executor started', 'after': 'Sender can return or route the task to another executor',
                 })
             follow.append({'tool': 'send_message', 'args': reply})
+            continue
+        if verdict == 'forward':
+            local = sessions.get(LOCAL_SEAT)
+            rec = forward_dir(a.work) / f'{mid}.json'
+            if not local:
+                raise RuntimeError(f'seats.yaml has no session for {LOCAL_SEAT}')
+            if rec.exists():
+                if not json.loads(rec.read_text()).get('forwarded'):
+                    raise RuntimeError(f'{rec}: forward unconfirmed; check list_tasks for thread:{local} before retrying')
+                continue  # forwarded on an earlier tick whose ack failed
+            if a.go:
+                rec.parent.mkdir(parents=True, exist_ok=True)
+                rec.write_text(json.dumps({'from': sender}) + '\n')
+                sent = result({'tool': 'send_message', 'args': {
+                    'to': f'thread:{local}', 'type': 'task', 'matter': 'station',
+                    'summary': f"local slice ({order['repo']}): {order['task'].splitlines()[0][:120]}",
+                    'task': local_task(order)}}, session)
+                rec.write_text(json.dumps({'from': sender, 'forwarded': sent['message_id']}) + '\n')
+            follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
+                           'summary': 'work order forwarded to the local 4090 runner on mini-01; its result comes back to you'}})
             continue
         slug = mid.lower().removeprefix('m_')[-10:]
         d = run_dir(a.work, mid)
