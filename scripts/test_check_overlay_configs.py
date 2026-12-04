@@ -37,10 +37,18 @@ except ImportError:
 spec = importlib.util.spec_from_file_location('check_overlay_configs', pathlib.Path(__file__).with_name('check_overlay_configs.py'))
 coc = importlib.util.module_from_spec(spec); spec.loader.exec_module(coc)
 
+# The server block carries every listen port the real core requires (account, research, market): with only
+# monitor_port the clean case passed under the stub above and failed beside bifrost-trade-core (2026-12-04,
+# Station's review of the local 4090 order that wrote this file).
 CLEAN = """\
 server:
   architecture:
     monitor_port: 8765
+  account:
+    account_port: 8769
+  research:
+    research_port: 8773
+    market_port: 8772
 ops:
   daemon_scale_guard: freeze
   platform_audit:
@@ -53,6 +61,11 @@ BAD = """\
 server:
   architecture:
     monitor_port: 8765
+  account:
+    account_port: 8769
+  research:
+    research_port: 8773
+    market_port: 8772
 ops:
   audit:
     enabled: true
@@ -93,7 +106,7 @@ class ProblemsTest(unittest.TestCase):
     def test_bad_overlay_reports_each_problem_it_checks(self):
         found = coc.problems('stg', self.write('bad.yaml', BAD))
         self.assertEqual(len(found), 5)
-        self.assertIn("duplicate key 'ib_operator' at line 10 (first at line 8): YAML keeps only the last one", found)
+        self.assertIn("duplicate key 'ib_operator' at line 15 (first at line 13): YAML keeps only the last one", found)
         self.assertIn("ops.daemon_scale_guard must be 'freeze' while D10 is BLOCKED", found)
         self.assertIn("ops.platform_audit.enabled must be true (Ops actuations need an audit trail)", found)
         self.assertIn('ops.audit is a dead key (nothing reads it); use ops.platform_audit', found)
