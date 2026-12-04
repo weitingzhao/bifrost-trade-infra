@@ -320,6 +320,37 @@ function hookNames(vendor, payload) {
  * we report. `collector` is the collector module in collector mode: its event
  * table, the host id, no title, and the identity fields (body.identity).
  */
+/**
+ * The model and the harness's version, for the badge each line wears on Ops. The model is in the
+ * SessionStart input (Claude, Codex); a later turn_start reuses the last one this thread reported,
+ * kept beside the thread keys. Claude's version is read from its executable's path
+ * (.../claude-code/<version>/...); CODEX_VERSION when a Codex sets it. Either may be absent: nothing
+ * is guessed.
+ */
+function harnessOf(vendor, payload, thread) {
+  const clean = v => String(v || '').trim().replace(/[^A-Za-z0-9_.:/@+-]/g, '').slice(0, 96)
+  let model = clean(typeof payload.model === 'string' ? payload.model : payload.model && payload.model.id)
+  const file = home('.cache', 'bifrost', 'thread-model', `${vendor}-${String(thread).replace(/[^A-Za-z0-9_.-]/g, '_')}`)
+  try {
+    if (model) {
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+      fs.writeFileSync(file, model, { mode: 0o600 })
+    } else {
+      model = clean(fs.readFileSync(file, 'utf8'))
+    }
+  } catch {
+    // no model known for this thread yet
+  }
+  let version = ''
+  if (vendor === 'claude') {
+    const m = String(process.env.CLAUDE_CODE_EXECPATH || '').match(/claude-code\/(\d+\.\d+\.\d+[A-Za-z0-9.-]*)\//)
+    version = m ? m[1] : clean(process.env.CLAUDE_CODE_VERSION)
+  } else if (vendor === 'codex') {
+    version = clean(process.env.CODEX_VERSION)
+  }
+  return { model, version }
+}
+
 function beatFor(vendor, payload, collector) {
   const map = collector ? collector.eventMap(vendor, EVENTS) : EVENTS[vendor]
   if (!map || !payload || typeof payload !== 'object') return null
@@ -330,6 +361,11 @@ function beatFor(vendor, payload, collector) {
     if (!WAITING_NOTIFICATIONS.has(kind)) return null
     event = 'waiting_owner'
     reason = kind
+  }
+  // The model is in the SessionStart input, which without a collector is not a beat: keep it for the turn_start.
+  if (!event && payload.model) {
+    const sid = String(payload.session_id || payload.conversation_id || '').trim()
+    if (sid) harnessOf(vendor, payload, sid)
   }
   if (!event) return null
   if (collector) {
@@ -364,6 +400,11 @@ function beatFor(vendor, payload, collector) {
   if (event === 'session_start') {
     const hooks = hookNames(vendor, payload)
     if (hooks) body.hooks = hooks
+  }
+  if (event === 'session_start' || event === 'turn_start') {
+    const harness = harnessOf(vendor, payload, thread)
+    if (harness.model) body.model = harness.model
+    if (harness.version) body.harness_version = harness.version
   }
   if (collector) body.identity = collector.identity(vendor, payload)
   return attachSidebar(body)
@@ -1176,6 +1217,7 @@ if (require.main === module) {
 
 module.exports = {
   beatFor,
+  harnessOf,
   spawnedFromDesktop,
   hookNames,
   toolTimeoutSeconds,

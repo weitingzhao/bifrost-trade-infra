@@ -880,6 +880,7 @@ async function main() {
   await endToEnd()
   await sidebarFieldFollowsEnvironment()
   spawnedFromFollowsDesktopRecord()
+  modelAndVersion()
   console.log('thread-heartbeat: ok')
 }
 
@@ -887,3 +888,24 @@ main().catch(err => {
   console.error(err)
   process.exit(1)
 })
+
+// Origin: 2026-12-03, the Crew badge (UI/Console line): each line's harness is known, its model and the harness's
+// version were reported nowhere. session_start carries them; a later turn_start reuses the model this thread gave.
+function modelAndVersion() {
+  const saved = process.env.CLAUDE_CODE_EXECPATH
+  process.env.CLAUDE_CODE_EXECPATH = '/Users/x/Library/Application Support/Claude/claude-code/2.1.334/0a42/claude'
+  try {
+    // Without a collector SessionStart is no beat, but its model is kept for the turn_start.
+    assert.equal(beatFor('claude', claude('SessionStart', { source: 'startup', model: 'claude-opus-5-5' })), null)
+    const turn = beatFor('claude', claude('UserPromptSubmit', { prompt: 'x' }))
+    assert.equal(turn.model, 'claude-opus-5-5')
+    assert.equal(turn.harness_version, '2.1.334')
+    // control: a tool beat stays as small as before
+    const tool = beatFor('claude', claude('PostToolUse', { tool_name: 'Bash' }))
+    assert.equal(tool.model, undefined)
+    assert.equal(tool.harness_version, undefined)
+  } finally {
+    if (saved === undefined) delete process.env.CLAUDE_CODE_EXECPATH
+    else process.env.CLAUDE_CODE_EXECPATH = saved
+  }
+}
