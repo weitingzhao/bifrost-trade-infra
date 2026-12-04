@@ -100,8 +100,9 @@ def manifest(ref, since=False):
     out = {
         'ref': ref, 'commit': commit,
         'claude': {'hooks': hooks, 'skills': skills, 'digest': digest(hooks, skills)},
-        'codex': {'hooks': CODEX_HOOKS, 'skills': None, 'digest': None,
-                  'note': "hooks the guard checker requires; Codex skills are not kept in this repository"},
+        # Codex gets the same skills, linked from this folder by agent-config/codex/sync-skills.py.
+        'codex': {'hooks': CODEX_HOOKS, 'skills': skills, 'digest': digest(CODEX_HOOKS, skills),
+                  'note': "hooks the guard checker requires; skills linked by agent-config/codex/sync-skills.py"},
     }
     if since:
         dirs = skill_dirs(files, SKILLS)
@@ -109,7 +110,8 @@ def manifest(ref, since=False):
             'hooks': {h: first_time(commit, f'-S{h}.', '--', SETTINGS) for h in hooks},
             'skills': {k: first_time(commit, '--diff-filter=A', '--', f'{SKILLS}{dirs[k]}/SKILL.md') for k in skills},
         }
-        out['codex']['since'] = {'hooks': {h: first_time(commit, f'-S{h}', '--', CODEX_FILES) for h in CODEX_HOOKS}}
+        out['codex']['since'] = {'hooks': {h: first_time(commit, f'-S{h}', '--', CODEX_FILES) for h in CODEX_HOOKS},
+                                 'skills': out['claude']['since']['skills']}
     return out
 
 

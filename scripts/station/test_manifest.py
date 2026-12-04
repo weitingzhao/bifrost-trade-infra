@@ -45,6 +45,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(set(since['hooks']), set(out['claude']['hooks']))
         self.assertTrue(all(v and v[:2] == '20' for v in list(since['skills'].values()) + list(since['hooks'].values())))
         self.assertIn('codex-pretooluse', out['codex']['since']['hooks'])
+        # 2026-12-04: Codex gets the same skills through sync-skills.py, so its expected list is Claude's.
+        self.assertEqual(out['codex']['skills'], out['claude']['skills'])
 
 
 if __name__ == '__main__':

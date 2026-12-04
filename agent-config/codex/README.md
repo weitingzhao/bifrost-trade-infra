@@ -55,6 +55,10 @@ R5:5.5-12 S1-4 给 Claude 加了 SessionStart、PreCompact、SessionEnd、StopFa
 
 Codex 经 shell 跑这条命令，所以 `${BIFROST_WORKSPACE:-$HOME/Desktop/stocks}` 会展开：工作区在别处时设 `BIFROST_WORKSPACE`，否则取 `~/Desktop/stocks`。路径解析不到时 Codex 把这条 hook 当出错、照样放行工具调用，所以 `check-codex-guard.py` 会用同一条命令真跑一次 `git add -A`（要 deny）和 `git status`（要放行）。W-36（10-10）由写死的路径改成这一版，重新 trust 后 `codex exec` 实测 `git add -A` 被拦、`git status --short` exit 0。
 
+Skill：Codex 只从 `~/.codex/skills/<名字>/SKILL.md` 读 Skill（格式和 Claude 的相同），读不到工作区的 `.claude/skills`。
+`agent-config/codex/sync-skills.py` 把工作区的每个 Skill 在那里建成符号链接（源头只有 `agent-config/claude/skills` 一份，
+共享检出更新了 Codex 就读到新的）；`--check` 只报不改。新机器装 Codex、或 Skill 有增删时跑一次。
+
 `~/.codex/config.toml` 里本项加的部分（其余是 App 自己写的模型、插件、桌面设置，不动；`<workspace>`、`<home>` 填本机的绝对路径，Codex 只认绝对路径）：
 
 ```toml
