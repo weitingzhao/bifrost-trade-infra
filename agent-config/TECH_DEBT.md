@@ -425,7 +425,7 @@
 
 **P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
 
-- **状态**：在做（Foundation，2026-12-02）。12-03 读到：market-data PROD 0.87.3 带令牌写入 200、0 次 401；flex-query PROD 0.14.1 的 `/health` 是 `write_auth: open`（probe-20261203143807）。
+- **状态**：部分完成，余下暂缓（Foundation，2026-12-04）。research 0.205.1 在集群里忽略覆盖变量，已完成；market-data「没设令牌就拒」进了 main（9993da94），PROD 本来就是 armed，镜像跟下一次插件发布走；flex-query 仍是 `write_auth: open`，暂缓，判断和重新评估的条件见台账 0-foundation-decouple/D27（武装要建 Secret，走 Owner 卡；入站 NetworkPolicy 会因源地址转换误挡读请求）。
 - **证据**：market-data `src/bifrost_market_data/api/deps.py:398`、flex-query `src/bifrost_flex_query/api/deps.py:28`：期望令牌为空就直接 return。flex-query 另有两处：`deps.py:40-42` 带 `X-Bifrost-Trade-Gateway: 1` 头的请求不验令牌，这个头本该由 Trade Traefik 注入，但 `k8s/base/network-policy.yaml` 只管出站，集群里任何 Pod 都能直连 `flex-query-api:8791` 伪造它；平台 proxy（platform `api/internal/flexquery/proxy.go:68`）有 FLEX_QUERY_WRITE_TOKEN 才带，infra 清单没接这个变量。Dagster 已从 `bifrost-research-secrets` 的 `flex-query-write-token` 带令牌（research `k8s/orchestration/dagster.yaml:133`）。research `src/bifrost_research/copilot/harness/trust_gate.py:66`：`BIFROST_LOOP_TRUST_L0_OVERRIDE` 绕过信任矩阵。立法线第六轮清查（sweep6 payload.md）。
 - **修法**：①已做：两插件 `/health` 报 `write_auth`（flex-query 0.14.1 `4b4d626`，market-data 0.87.3）；research 0.205.1 在集群里忽略覆盖变量（`48bb3bd`，钉版本 `1dbe795`）。②flex-query：入站 NetworkPolicy 只放 Trade Traefik、research Dagster、platform 和 monitoring；`flex-query-secrets` 的 `write-token` 和 Dagster 用的同一个值（Secret，Owner 的执行卡）；平台 proxy 接 FLEX_QUERY_WRITE_TOKEN；之后把「为空放行」改成「为空拒绝」。③market-data 同样读到 armed 后改为空拒绝。
 - **防线**：各仓库新测试（`test_health_write_auth.py` ×2、`tests/copilot/test_trust_override_dev_only.py`）；②落地时加「写令牌为空时写路由 401」「没有网关头又没有令牌时 401」的测试。
