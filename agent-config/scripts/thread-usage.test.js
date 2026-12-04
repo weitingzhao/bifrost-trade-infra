@@ -102,6 +102,20 @@ test('subagent transcripts are part of the thread', () => {
   assert.equal(claudeUsage(t).w5h.output, 11)
 })
 
+// Origin: audit sha256:65446d86 (2026-12-04): a response a subagent's transcript repeats from the main one
+// counted twice. Control: the subagent test above, whose own response still counts.
+test('a response two of the thread\'s files hold counts once', () => {
+  const t = transcript([claudeRec('dup1', NOW - 60e3, [0, 0, 0, 5]), claudeRec('main2', NOW - 50e3, [0, 0, 0, 1])])
+  const sub = path.join(t.dir, t.id, 'subagents')
+  fs.mkdirSync(sub, { recursive: true })
+  fs.writeFileSync(path.join(sub, 'agent-1.jsonl'), claudeRec('dup1', NOW - 60e3, [0, 0, 0, 5], { isSidechain: true }) + claudeRec('sub2', NOW - 30e3, [0, 0, 0, 10], { isSidechain: true }))
+  assert.equal(claudeUsage(t).w5h.output, 16)
+  // A later turn with the cache, and a main transcript read again from the start, still count it once.
+  assert.equal(claudeUsage(t).w5h.output, 16)
+  fs.writeFileSync(t.tp, claudeRec('dup1', NOW - 60e3, [0, 0, 0, 5]))
+  assert.equal(claudeUsage(t).w5h.output, 15)
+})
+
 function codexRollout(lines, session) {
   const day = new Date(NOW)
   const pad = v => String(v).padStart(2, '0')

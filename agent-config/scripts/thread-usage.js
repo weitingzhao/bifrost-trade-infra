@@ -41,7 +41,7 @@ const W7D_MS = 7 * 24 * 60 * MIN_MS
 const CHUNK = 8 << 20
 const MAX_LINE = 64 << 20
 const RECENT_IDS = 500
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 // Bucket: [input, cache_read, cache_write, output, missing mask]; a bit set means a counted record
 // lacked that count, so the window that holds it reports it absent.
 const KEYS = ['input', 'cache_read', 'cache_write', 'output']
@@ -57,11 +57,14 @@ function cacheFile(vendor, thread) {
 function loadCache(file) {
   try {
     const c = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (c && c.v === CACHE_VERSION && c.files && typeof c.files === 'object') return c
+    if (c && c.v === CACHE_VERSION && c.files && typeof c.files === 'object') {
+      if (!c.ids || typeof c.ids !== 'object') c.ids = {}
+      return c
+    }
   } catch {
     // no cache, or one that does not read: start over
   }
-  return { v: CACHE_VERSION, files: {} }
+  return { v: CACHE_VERSION, files: {}, ids: {} }
 }
 
 function saveCache(file, cache) {
@@ -101,7 +104,10 @@ function addBucket(st, ms, counts) {
   })
 }
 
-function claudeLine(st, d, seen) {
+// A subagent's transcript can repeat a response the main transcript (or another subagent's) already
+// holds (audit sha256:65446d86, 2026-12-04: 2 of 12 sessions, output about 0.3% high). cache.ids keeps
+// each counted response id across the thread's files as [file, minute], so it counts once.
+function claudeLine(st, d, seen, ids, file) {
   if (!d || d.type !== 'assistant' || !d.message || typeof d.message.usage !== 'object' || !d.message.usage) return
   const ms = Date.parse(d.timestamp)
   if (!Number.isFinite(ms)) return
@@ -109,6 +115,8 @@ function claudeLine(st, d, seen) {
   if (id) {
     if (seen.has(id)) return
     seen.add(id)
+    if (ids[id] && ids[id][0] !== file) return
+    ids[id] = [file, Math.floor(ms / MIN_MS)]
   }
   const u = d.message.usage
   addBucket(st, ms, {
@@ -193,6 +201,8 @@ function readFile(vendor, file, cache, deadline) {
     let st = cache.files[file]
     if (!st || st.ino !== stat.ino || stat.size < st.off) {
       st = cache.files[file] = { ino: stat.ino, off: 0, recent: [], buckets: {} }
+      // Read again from the start: the ids it counted are counted again from it.
+      if (cache.ids) for (const id of Object.keys(cache.ids)) if (cache.ids[id][0] === file) delete cache.ids[id]
     }
     const seen = new Ids(st.recent)
     const markers = MARKERS[vendor]
@@ -226,7 +236,7 @@ function readFile(vendor, file, cache, deadline) {
         } catch {
           d = null
         }
-        if (vendor === 'claude') claudeLine(st, d, seen)
+        if (vendor === 'claude') claudeLine(st, d, seen, cache.ids, file)
         else codexLine(st, d, seen, cache)
         pos = stop + 1
       }
@@ -315,6 +325,7 @@ function usageOf(vendor, payload, thread, opts = {}) {
   const file = cacheFile(vendor, thread)
   const cache = loadCache(file)
   for (const f of Object.keys(cache.files)) if (!files.includes(f)) delete cache.files[f]
+  for (const id of Object.keys(cache.ids)) if (!files.includes(cache.ids[id][0])) delete cache.ids[id]
   let done = true
   for (const f of files) {
     if (!readFile(vendor, f, cache, deadline)) {
@@ -336,6 +347,8 @@ function usageOf(vendor, payload, thread, opts = {}) {
     }
     for (const b of [st.buckets, st.records && st.records.buckets, st.counts && st.counts.buckets]) if (b) prune(b, now)
   }
+  const from = Math.floor((now - W7D_MS) / MIN_MS) - 60
+  for (const id of Object.keys(cache.ids)) if (cache.ids[id][1] < from) delete cache.ids[id]
   saveCache(file, cache)
   if (!done || bad || !sets.length) return null
   const out = { at: new Date(now).toISOString(), w5h: windowOf(sets, now, W5H_MS), w7d: windowOf(sets, now, W7D_MS) }
