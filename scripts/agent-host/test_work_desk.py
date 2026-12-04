@@ -69,7 +69,7 @@ class Desk(unittest.TestCase):
                 else {'ok': True})} for call in c]
         with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
              patch.object(wd, 'desk_session', return_value='desk'), \
-             patch.object(wd.cq, 'seat_sessions', return_value={wd.LOCAL_SEAT: 'local_runner'}), \
+             patch.object(wd, 'local_session', return_value='local_runner'), \
              patch.object(wd.cq, 'running', return_value=0), patch.object(wd.subprocess, 'Popen') as launch:
             wd.main(['--go', '--work', t])
             launch.assert_not_called()
@@ -90,6 +90,10 @@ class Desk(unittest.TestCase):
             self.assertEqual(len(sent), 1)
             self.assertEqual((sent[0]['to'], sent[0]['task_id'], sent[0]['deliver']), ('thread:owner', mid, parts))
 
+    # 2026-12-04 first local order: the runner's row is under temporary:, and the desk read only seats:.
+    def test_local_session_comes_from_the_real_roster(self):
+        self.assertTrue(wd.local_session(wd.INFRA / 'agent-config/charters/seats.yaml').startswith('local_'))
+
     # Control for the forward record: a send that died after the record was written stops the tick, not resends.
     def test_unconfirmed_forward_stops(self):
         mid = 'm_01M90Y00000000000000000002'
@@ -99,7 +103,7 @@ class Desk(unittest.TestCase):
                               else {'messages': []})} for x in c]
         with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=reply), \
              patch.object(wd, 'desk_session', return_value='desk'), \
-             patch.object(wd.cq, 'seat_sessions', return_value={wd.LOCAL_SEAT: 'local_runner'}):
+             patch.object(wd, 'local_session', return_value='local_runner'):
             wd.forward_dir(t).mkdir()
             (wd.forward_dir(t) / f'{mid}.json').write_text('{"from": "thread:owner"}')
             with self.assertRaises(RuntimeError):

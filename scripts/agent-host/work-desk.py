@@ -146,6 +146,16 @@ def decide(order, seat, week, running, max_runs, per_seat_week):
     return 'take', 'codex'
 
 
+def local_session(path):
+    """The local runner's thread; its row is a temporary seat, which cq.seat_sessions does not read."""
+    import yaml
+    doc = yaml.safe_load(pathlib.Path(path).read_text()) or {}
+    for row in (doc.get('seats') or []) + (doc.get('temporary') or []):
+        if row.get('id') == LOCAL_SEAT and row.get('session') and not row.get('ended'):
+            return row['session']
+    return None
+
+
 def seat_of(sender, sessions):
     """The roster seat whose session is the sender's thread, else the thread itself."""
     thread = sender.removeprefix('thread:')
@@ -331,7 +341,7 @@ def main(argv=None):
             follow.append({'tool': 'send_message', 'args': reply})
             continue
         if verdict == 'forward':
-            local = sessions.get(LOCAL_SEAT)
+            local = local_session(INFRA / 'agent-config/charters/seats.yaml')
             rec = forward_dir(a.work) / f'{mid}.json'
             if not local:
                 raise RuntimeError(f'seats.yaml has no session for {LOCAL_SEAT}')
