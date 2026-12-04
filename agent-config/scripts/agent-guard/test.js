@@ -297,6 +297,10 @@ const cases = [
   ['own', 'ALLOW', '变量赋值后 --kubeconfig $KC', bash('KC=$HOME/' + KUBE_OK + '; kubectl --kubeconfig $KC get pods')],
   ['own', 'ALLOW', '${KUBECONFIG:-默认} 是只读 kubeconfig', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/' + KUBE_OK + '}" get pods')],
   ['own', 'DENY', '变量赋值后 --kubeconfig $KC 指向别的文件', bash('KC=$HOME/.kube/admin.yaml; kubectl --kubeconfig $KC get pods')],
+  // 2026-12-03 I44：沿用环境里已有的 KUBECONFIG 等于没设置，放行；第三行 DENY 是这两条的阳性对照
+  ['own', 'ALLOW', 'heredoc 里的 KUBECONFIG=${KUBECONFIG} 文字', bash("python3 - <<'EOF'\ns = s.replace('echo KUBECONFIG=${KUBECONFIG}', 'echo ok')\nEOF")],
+  ['own', 'ALLOW', '--kubeconfig "$KUBECONFIG" 沿用已有的值', bash('kubectl --kubeconfig "$KUBECONFIG" get pods')],
+  ['own', 'DENY', 'KUBECONFIG=${KUBECONFIG}.bak 拼出别的路径', bash('KUBECONFIG=${KUBECONFIG}.bak kubectl get pods')],
   ['own', 'DENY', '${KUBECONFIG:-默认} 默认是别的文件', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/.kube/admin.yaml}" get pods')],
   ['own', 'DENY', '没赋值的变量', bash('kubectl --kubeconfig $KC get pods')],
   // walls review 2026-11-25 (LAW-17 three): a word that mixes quoted and bare parts is one value; the DENY rows are the controls.

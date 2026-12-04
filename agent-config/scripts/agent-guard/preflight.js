@@ -1150,6 +1150,12 @@ function foreignKubeconfig(cmd) {
       }
       re.lastIndex = end
     }
+    // `KUBECONFIG=$KUBECONFIG` (or `--kubeconfig "${KUBECONFIG}"`) keeps the value the environment already holds, the
+    // same as not setting it, which this wall lets through. Any other value is still checked against the allow-list.
+    // Origin: 2026-12-03, a script edit carrying the text `KUBECONFIG=${KUBECONFIG}` was refused (I44).
+    // Inside another language's string the closing quote's tail can join the value (`'…=${KUBECONFIG}', x` reads
+    // `${KUBECONFIG},`); a trailing , ) ] } names no other file. `${KUBECONFIG}.bak` still is checked.
+    if (/^\$(?:KUBECONFIG|\{KUBECONFIG\})[,)\]}]*$/.test(value.replace(/["']/g, ''))) continue
     if (!kubeconfigValueAllowed(resolveKubeVars(value, text))) return value
   }
   return null
