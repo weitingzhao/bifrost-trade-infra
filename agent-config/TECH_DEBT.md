@@ -487,11 +487,11 @@
 
 ### TD-608
 
-**P3 · station · Codex 会话不上报「记下了」计数**
+**P3 · station · Codex 会话的「记下了」计数平台不收**
 
-- **状态**：开（工坊，2026-12-02）。Owner 原话那一半 2026-12-03 已接：`codex-stop.js` 调 `report-owner-said.js` 的 Codex 分支（只收他打字的桌面和终端会话，`harness: codex`）。
-- **证据**：`agent-config/claude/hooks/report-noted.js` 用 `law-reply-check.js` 的 `turnEntries` 读 Claude 记录，只收 `local_` 会话号、harness 写死 `claude`；`codex-stop.js` 没调它。
-- **修法**：先问平台 `noted-counts` 收不收非 `local_` 的会话号（不收是平台合约，归平台）；收就按 rollout 格式（`response_item` 的 assistant message、function_call / custom_tool_call）写 Codex 分支，挂进 codex-stop.js。
+- **状态**：开（工坊，2026-12-02）。本机这一侧 2026-12-03 已接完：Owner 原话走 `report-owner-said.js` 的 Codex 分支；计数走 `report-noted.js` 的 Codex 分支（rollout 最后一轮，会话号是 session_meta 的 UUID，turn 是 Stop 的 turn_id），都由 `codex-stop.js` 调。
+- **证据**：平台 `api/internal/agentrt/coord/memory_noted.go` 的 `notedSessionRE` 只收 `local_<id>`，Codex 会话号是 UUID，发上去回 400（钩子吞掉）。
+- **修法**：通信台（8-2，coord 包的主人）放宽为 harness 不是 claude 时收小写 UUID（已发信，m_01M8ZQ0CECKCFMYW8X1ERY9EPD）；放宽后在一个真实 Codex 会话里说一句「记下了」，核平台 `memory-noted:<uuid>` 流有这一轮，然后删本条。
 - **防线**：`report-owner-said.test.js` 的 `codexRollouts` 管原话那一半；计数这一半补同样的用例。
 
 ### TD-600

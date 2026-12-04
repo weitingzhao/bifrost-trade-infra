@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// not-a-wall: Codex Stop 时上报 Owner 原话、按回复规范检查最后一条回复；欠款就续一轮补一句，不拦工具
+// not-a-wall: Codex Stop 时上报 Owner 原话和「记下了」计数、按回复规范检查最后一条回复；欠款就续一轮补一句，不拦工具
 'use strict'
 /**
  * Codex `Stop` hook: the reply check Claude sessions get from on-session-stop.js (law-reply-check.js).
@@ -8,13 +8,14 @@
  * `transcript_path` (the rollout jsonl), `turn_id` and `stop_hook_active`; printing
  * {"decision":"block","reason":…} makes Codex run one more turn with the reason as a hook prompt, and that
  * turn's Stop arrives with stop_hook_active true. The Owner's words in the rollout go to the platform the way
- * report-owner-said.js sends Claude's (harness codex; only sessions he types into). The noted count is not
- * wired here (TD-608). Any error prints nothing.
+ * report-owner-said.js sends Claude's (harness codex; only sessions he types into); the turn's noted count goes
+ * the way report-noted.js sends Claude's (harness codex, every session). Any error prints nothing.
  */
 const fs = require('node:fs')
 const path = require('node:path')
 const { check } = require(path.join(__dirname, '..', 'claude', 'hooks', 'law-reply-check.js'))
 const { reportOwnerSaid } = require(path.join(__dirname, '..', 'claude', 'hooks', 'report-owner-said.js'))
+const { reportNoted } = require(path.join(__dirname, '..', 'claude', 'hooks', 'report-noted.js'))
 
 function codexReason(payload) {
   if (!payload || payload.stop_hook_active === true) return null
@@ -31,6 +32,11 @@ async function main() {
   if (payload.stop_hook_active !== true) {
     try {
       await reportOwnerSaid(payload, { harness: 'codex' })
+    } catch {
+      // never block a session
+    }
+    try {
+      await reportNoted(payload, { harness: 'codex' })
     } catch {
       // never block a session
     }
