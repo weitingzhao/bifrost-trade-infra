@@ -32,7 +32,8 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 | 块 | 答什么 | 画法 |
 |---|---|---|
 | `services` | 有哪几类服务、各用了多少 | 只有表格 |
-| `services-current` | 服务到没到各线（每个会话的 MCP 是否最新） | 只有表格 |
+| `services-current` | 服务到没到各线（每个会话的 MCP 是否最新，按线名） | 只有表格 |
+| `services-reach` | 进了 main 的到没到：各仓库在 STG、PROD 差几个提交、差多久；共享检出、MCP、Skill 正文 | 只有表格 |
 | `services-tools` | 哪个工具用得多、哪个没人用、贵不贵 | share |
 | `services-can` | 我这个领域能自己做什么、什么要出卡 | 只有表格 |
 | `services-actions` | 有哪些平台动作 | share |
@@ -57,6 +58,7 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 | CI 变慢了吗 | `#brief?b=ci-duration,ci-queue` |
 | Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |
 | 新工具到各线了没有 | `#brief?b=services-current` |
+| 进了 main 发没发、到没到 | `#brief?b=services-reach` |
 | 哪条线用得多、读得多 | `#brief?b=services-lines,services-users` |
 | 我能自己做什么、什么要出卡 | `#brief?b=services-can&domain=<你的领域>` |
 | 哪些工具没人用 | `#brief?b=services-tools`（排在最后的就是） |

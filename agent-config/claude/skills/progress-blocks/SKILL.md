@@ -6,12 +6,13 @@ description: >-
   where CI fails, whether anything stands out, for a trend or who takes the most, how long runs or queues take,
   what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v6 12-04
+  Also whether what landed on main has reached STG, PROD and the sessions.
+  试点：CI 线（3-4-verify-release-ci）。 版本 v7 12-04
 ---
 
 # 用块回答进展
 
-版本 v6 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v7 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -30,12 +31,13 @@ description: >-
 - 这周：同上，不写 `days`
 - 有什么特别的问题：`b=ci-highlights,ci-failures`
 - 趋势：`b=ci-runs,ci-duration,ci-failures&view=trend`
+- 进了 main 到没到环境和各会话：`b=services-reach`
 
-别的块（服务类 12 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
+别的块（服务类 13 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
 
 ## 打开
 
-Claude 桌面版：`mcp__Claude_Browser__preview_start`（`url` 填整个地址），接着 `mcp__ccd_view__show_pane`（`pane: "preview"`）。切不了就把地址发出来并直说。别的 harness：发一行链接。
+Claude 桌面版：`mcp__Claude_Browser__preview_start`（`url` 填整个地址），接着 `mcp__ccd_view__show_pane`（`pane: "preview"`）。照回执说一句确定的话：回执说显示了，就说「页面在右侧」；回执说会话没开在窗口里、或开在后面的标签，就说「页面地址：<地址>」。不写「若不是，请切到…」。别的 harness：发一行链接。
 
 ## 文字块
 
