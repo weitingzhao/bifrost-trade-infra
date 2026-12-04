@@ -6,19 +6,21 @@ description: >-
   where CI fails, whether anything stands out, for a trend or who takes the most, how long runs or queues take,
   what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
-  试点：CI 线（3-4-verify-release-ci）。
+  试点：CI 线（3-4-verify-release-ci）。 版本 v4 12-04
 ---
 
 # 用块回答进展
+
+版本 v4 12-04。这页正文一个会话只载入一次，之后改了你不会知道：harness 列出的简介末尾的版本记号和这里不一样时，重新调一次这个 Skill 再答。
 
 两种用法，先分清是哪种：
 
 | 什么时候 | 做什么 | 读不读数 |
 |---|---|---|
-| 回答用户的例行问题（CI 怎么样、服务用得怎样） | 拼块、打开、把面板切到用户眼前，然后停 | 不读。你本来就知道点什么（原因、你昨天做过什么、建议）时，交成文字块放进页面（第 3 节）；没有就不放 |
+| 回答用户的例行问题（CI 怎么样、服务用得怎样） | 拼块、打开、把面板切到用户眼前，然后停 | 不读。你本来就知道点什么（原因、你昨天做过什么、建议）时，先交成文字块，再放进地址（第 3 节）；没有就不放 |
 | 你自己干活要用数（判断自己的改动有没有用、排查、定下一步），或用户问块答不了的「为什么」 | 读 `&as=text` 或调 `get_brief`，`b` 只写要用的那几块（第 2a 节） | 读，只读要用的几块。这是给你自己用的，不是给例行回答加一道工序 |
 
-例行回答的顺序：从块目录挑块、拼地址（第 1 节）→ 打开并切面板（第 2 节）→ 停。你只需要知道每块能答什么，不需要知道块里现在是什么数；变好变差由块自己标。
+例行回答的顺序：有话要说 → 先 `put_brief_note` 拿 id（第 3 节）→ 从块目录挑块、拼地址，含 `note-<id>`（第 1 节）→ 打开并切面板（第 2 节）→ 对话里一行指路 → 停。没话要说就跳过第一步，对话里可以一句不写。你只需要知道每块能答什么，不需要知道块里现在是什么数；变好变差由块自己标。
 
 ## 1. 拼地址
 
@@ -96,10 +98,14 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 - 零读取的例行回答：拼地址、切面板、写一两句，没有读任何数。
 - 需要读数的分析回答：记下读了什么（哪个地址或哪次 `get_brief`、哪几块、多少字符）。
 
-## 3. 对话里写什么
+## 3. 你要说的话：交成文字块
 
-- 例行回答可以一句不写。只在你本来就知道点什么时才写：原因、你昨天做过什么、建议。不为了凑一句判断去读数；没话就不放文字块。
-- 要写的话，优先交成文字块放进页面，对话里只留一行指路（「页面在右侧，第二块是我的说明」）。做法：调 MCP `put_brief_note`（`text` 纯文本，最多 4000 字），拿回 `b_token`（`note-<id>`），写进地址的 `b` 里你要它出现的位置，例如 `#brief?b=ci-highlights,note-<id>,ci-failures`。页面把它框出来，写明哪个会话、什么时间写的，并注明里面的数是你的自述、不是读数（LAW-8）。文字块只增不改：要改就再交一次，拿新 id；页面显示 90 天内的文字块。别的 harness 一样：交文字，发链接；手边没有 `put_brief_note` 的，用 `put_artifact`（`kind` 写 `brief`，`media_type` 写 `application/json`，`content` 写 `{"kind":"brief-note","text":"…"}`），id 取回执 `artifact_id` 去掉 `sha256:` 后的前 12 位。纯文本存的不算文字块，页面会写「this id is not a brief note」。
+- 例行回答可以一句不写。只在你本来就知道点什么时才写：原因、你昨天做过什么、建议。不为了凑一句判断去读数；没话就不交文字块。
+- 有话要说，就交成文字块，对话里只留一行指路（「页面在右侧，第二块是我的说明」）。不把这些话写在对话里。
+- 做法：调 MCP `put_brief_note`（`text` 纯文本，最多 4000 字），拿回 `b_token`（`note-<id>`），写进地址的 `b` 里你要它出现的位置，例如 `#brief?b=ci-highlights,note-<id>,ci-failures`。页面把它框出来，写明哪个会话、什么时间写的，并注明里面的数是你的自述、不是读数（LAW-8）。文字块只增不改：要改就再交一次，拿新 id；页面显示 90 天内的文字块。
+- 工具列表里 `put_brief_note` 是延迟加载的名字（只有名字、没有参数）时，用 ToolSearch 取（`select:mcp__bifrost-platform__put_brief_note`），取到就能调，不用重连 MCP。列表里根本没有这个名字，说明 MCP 进程是 12-04 15:42 CT 之前起的：用 `put_artifact`（`kind` 写 `brief`，`media_type` 写 `application/json`，`content` 写 `{"kind":"brief-note","text":"…"}`），id 取回执 `artifact_id` 去掉 `sha256:` 后的前 12 位。别的 harness 也这样做。
+- 只有这两样都用不了时，才把话写在对话里，并写明为什么没交成文字块。
+- 交完自己打开地址看一眼：框里有你的正文才算成。框里写「not shown」时，照它写的原因办。
 - 不重抄页面上的数。要指一个数，写它在哪块哪行（「ci-failures 的 test-console 那行」）。
 - 页面写「not measured」或「too few」的，就是没量，不要自己补算；写「not read here」的，是 STG 没有 PROD 的记录，换 PROD 地址看。
 - 变好变差由块自己标（CI 块顶上那行「Worse than before」），你不用读了再写一遍。
