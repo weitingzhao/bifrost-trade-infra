@@ -49,6 +49,11 @@ except Exception: print("")' || true)
 done
 if [ "$ok" = 1 ]; then echo RECIPE=gpu-strata-profile OK; exit 0; fi
 echo "not serving $CTX after ~230s: restoring $B and restarting"
+# What Strata said instead (card #883 2026-12-03: q4 held 23 GB for 3 minutes yet never reported 131072,
+# and the card's output did not say what it reported). The card keeps only 2048 bytes: keep this short.
+echo "last health: $(curl -s -m 3 http://127.0.0.1:8082/health 2>/dev/null | head -c 300)"
+journalctl -u bifrost-strata-iq3.service --since "-5min" --no-pager -o cat 2>/dev/null \
+  | grep -iE 'context|ctx|out of memory|oom|error|fail' | tail -6 | cut -c1-160 || true
 cp -p "$B/iq3_s-32k.json" "$B/ud-q4_k_xl-32k.json" $L/
 rm -rf "$DROP"; [ -d "$B/dropin" ] && cp -pr "$B/dropin" "$DROP" || true
 systemctl daemon-reload; systemctl restart --no-block bifrost-strata-iq3.service
