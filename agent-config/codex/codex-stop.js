@@ -9,13 +9,15 @@
  * {"decision":"block","reason":…} makes Codex run one more turn with the reason as a hook prompt, and that
  * turn's Stop arrives with stop_hook_active true. The Owner's words in the rollout go to the platform the way
  * report-owner-said.js sends Claude's (harness codex; only sessions he types into); the turn's noted count goes
- * the way report-noted.js sends Claude's (harness codex, every session). Any error prints nothing.
+ * the way report-noted.js sends Claude's (harness codex, every session); the turn's lines go to the live stream
+ * through report-said-stream.js (harness codex, every session, a detached child). Any error prints nothing.
  */
 const fs = require('node:fs')
 const path = require('node:path')
 const { check } = require(path.join(__dirname, '..', 'claude', 'hooks', 'law-reply-check.js'))
 const { reportOwnerSaid } = require(path.join(__dirname, '..', 'claude', 'hooks', 'report-owner-said.js'))
 const { reportNoted } = require(path.join(__dirname, '..', 'claude', 'hooks', 'report-noted.js'))
+const { spawnReport } = require(path.join(__dirname, '..', 'claude', 'hooks', 'report-said-stream.js'))
 
 function codexReason(payload) {
   if (!payload || payload.stop_hook_active === true) return null
@@ -40,6 +42,12 @@ async function main() {
     } catch {
       // never block a session
     }
+  }
+  try {
+    // The turn's lines to the live stream (8-2-comm-desk/I26), every Codex session, in a detached child.
+    if (payload.transcript_path) spawnReport(payload.transcript_path, 'codex')
+  } catch {
+    // never block a session
   }
   try {
     const reason = codexReason(payload)

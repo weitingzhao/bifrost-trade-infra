@@ -70,6 +70,41 @@ const env = { ...process.env, CLAUDE_CODE_HOST_SESSION_ID: 'local_6ab1ad67-09a8-
   r = await reportSaidStream({ transcript_path: transcript }, { fetchImpl, env: { ...env, BIFROST_SAID_STREAM: '0' } })
   assert.equal(r.why, 'off')
 
+  // 2026-12-03, ledger 8-2-comm-desk/I26: Codex sessions showed nothing on the Crew page. A Codex rollout is keyed
+  // by its session_meta id, its typed text is only the user.text parts, and reasoning and developer text stay home.
+  const cid = '01a204b7-327b-7ad1-b8c4-f82d3cfc6657'
+  const rollout = path.join(tmp, 'codex', `rollout-2026-12-03T19-00-00-${cid}.jsonl`)
+  fs.mkdirSync(path.dirname(rollout), { recursive: true })
+  const ri = (payload) => line({ timestamp: at, type: 'response_item', payload })
+  fs.writeFileSync(
+    rollout,
+    line({ timestamp: at, type: 'session_meta', payload: { id: cid, source: 'exec' } }) +
+      ri({ type: 'message', id: 'msg_a', role: 'user', content: [{ type: 'input_text', text: '# AGENTS.md' }, { type: 'input_text', text: '修一下 token=abcdefabcdefabcdef' }], internal_chat_message_metadata_passthrough: { content_item_kinds: ['agents_md.instructions', 'user.text'] } }) +
+      ri({ type: 'message', id: 'msg_d', role: 'developer', content: [{ type: 'input_text', text: 'base instructions' }] }) +
+      ri({ type: 'reasoning', id: 'rs_1', encrypted_content: 'gAAA' }) +
+      ri({ type: 'message', id: 'msg_b', role: 'assistant', content: [{ type: 'output_text', text: '我先看看' }] }) +
+      ri({ type: 'function_call', id: 'fc_1', name: 'exec_command', arguments: '{"cmd":"ls","description":"List files"}', call_id: 'c1' }) +
+      ri({ type: 'function_call_output', id: 'fco_1', call_id: 'c1', output: 'a\nb' }) +
+      ri({ type: 'custom_tool_call', id: 'ctc_1', name: 'exec', input: 'text(1)', call_id: 'c2' }) +
+      ri({ type: 'custom_tool_call_output', id: 'ctco_1', call_id: 'c2', output: [{ type: 'input_text', text: 'Script completed' }] }),
+  )
+  calls.length = 0
+  r = await reportSaidStream({ transcript_path: rollout }, { fetchImpl, env, harness: 'codex' })
+  assert.equal(r.sent, 6)
+  const cs = calls[0].body.lines
+  assert.deepEqual(cs.map((l) => [l.role, l.kind, l.id]), [
+    ['user', 'text', 'msg_a'], ['assistant', 'text', 'msg_b'], ['assistant', 'tool_use', 'fc_1'],
+    ['tool', 'tool_result', 'fco_1'], ['assistant', 'tool_use', 'ctc_1'], ['tool', 'tool_result', 'ctco_1'],
+  ])
+  assert.equal(cs[0].text, '修一下 token=[redacted]')
+  assert.equal(cs[0].redacted, true)
+  assert.equal(cs[2].text, 'exec_command List files')
+  assert.equal(cs[5].text, 'Script completed')
+  assert.ok(cs.every((l) => l.transcript === cid && l.harness === 'codex' && l.thread === undefined))
+  // Its offset is its own: a second Stop with nothing new sends nothing.
+  r = await reportSaidStream({ transcript_path: rollout }, { fetchImpl, env, harness: 'codex' })
+  assert.equal(calls.length, 1)
+
   fs.rmSync(tmp, { recursive: true, force: true })
   console.log('report-said-stream: ok')
 })().catch((e) => {

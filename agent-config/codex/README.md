@@ -106,7 +106,8 @@ trusted_hash = "sha256:54ead03e5d5092a3d63f264a99879a710eb716396910dee4542061b0b
 | 身份卡：问人之前提醒 | `seat-card.py`（PreToolUse：AskUserQuestion、ask_owner、request_owner、request_action） | 缺 |
 | 会话标题 | `sessionTitle` 取名册的 title | 不适用（Codex 不读这个字段） |
 | 回复规范检查 | `on-session-stop.js` → `law-reply-check.js` | `codex-stop.js` → 同一个 `law-reply-check.js` |
-| Owner 原话上报（`owner_said`） | `on-session-stop.js`、`report-said-stream.js` | `codex-stop.js`（收工时；没有边打边报的 said-stream） |
+| Owner 原话上报（`owner_said`） | `on-session-stop.js` | `codex-stop.js`（收工时） |
+| 会话直播流（said-stream） | `report-said-stream.js`（PostToolUse、Stop，边做边报） | `codex-stop.js` 起 `report-said-stream.js` 的 Codex 分支（每轮收工时报一批，每个会话都报，会话号取 rollout 的 session_meta id） |
 | 「记下了」计数 | `report-noted.js` | 本机已发，平台收之前被拒（TD-608） |
 | 写文件时提示别抄他的话 | `owner-words-hint.py`（PostToolUse：Edit、Write） | 缺 |
 | 门铃保护 | `doorbell-guard.py`（Stop） | 不适用（Codex 没有后台任务，不挂门铃） |
