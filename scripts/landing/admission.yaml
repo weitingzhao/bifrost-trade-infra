@@ -89,6 +89,7 @@ refusals:   # 合入会说的每一句；id 进证据账 pipeline_seen.refusal_i
   - {id: gitea-merge-error, match: "refused: Gitea", kind: system, do: "Gitea 合并出错，找 CI 线"}
   - {id: merge-failed, match: "refused: merge failed", kind: system, do: "找 CI 线"}
   - {id: run-list-paged, match: "refused: the run list is paged", kind: system, do: "找 CI 线"}
+  - {id: superseded, match: "refused: superseded: ", kind: you, do: "不用做什么：拒绝里写着的那次后推的运行带着同一个 Change-Id，由它合入；旧的 ready/ 分支在那版进 main 后由合入流水线删掉"}
 
 ci_red:   # CI 红的几类（7 天：test-api 57、infra check 20、test-console 12；系统存档 agentrt.evidence）
   - {task: test-api, means: "Go 测试或 codeguard 守卫（领域墙、归属行、测试越界、读取声明、导出名）红", do: "日志里 failed-tests 给测试名；守卫的提示句写了缺什么"}

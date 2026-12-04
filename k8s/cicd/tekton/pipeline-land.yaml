@@ -272,6 +272,7 @@ spec:
                   ('refused: Gitea', 'gitea-merge-error'),
                   ('refused: merge failed', 'merge-failed'),
                   ('refused: the run list is paged', 'run-list-paged'),
+                  ('refused: superseded: ', 'superseded'),
               )
               # refusal ids: end.
 
@@ -972,6 +973,42 @@ spec:
                   except Exception:
                       return []
 
+              def later_pushes(token, api, run, repo, runs=cluster_runs, most=20):
+                  """[(run name, {Change-Id})] of the unfinished landings of `repo` pushed after `run`, in push
+                  order, at most `most`; the ids are those of the commits each pushed commit holds that main
+                  lacks. A run whose commits cannot be read is left out; [] when the queue cannot be read."""
+                  try:
+                      waiting = sorted((r for r in runs('bifrost-land') if not r.get('status', {}).get('completionTime')
+                                        and r['metadata'].get('labels', {}).get('bifrost.io/repo') == repo),
+                                       key=lambda r: (r['metadata']['creationTimestamp'], r['metadata']['name']))
+                      names = [r['metadata']['name'] for r in waiting]
+                      behind = waiting[names.index(run) + 1:] if run in names else []
+                  except Exception:
+                      return []
+                  out = []
+                  for r in behind[:most]:
+                      commit = values(r['spec'].get('params')).get('revision') or ''
+                      if not re.fullmatch(r'[0-9a-f]{40}', commit):
+                          continue
+                      code, rows = call(token, 'GET', api + '/commits?sha=%s&not=main&limit=50&stat=false&files=false' % commit)
+                      if code != 200 or not isinstance(rows, list):
+                          continue
+                      ids = {change_id(((x or {}).get('commit') or {}).get('message') or '') for x in rows} - {None, ''}
+                      out.append((r['metadata']['name'], ids))
+                  return out
+
+              def superseded(mine, later):
+                  """Why a landing holding Change-Ids `mine` is superseded: the first of `later` ((run name,
+                  {Change-Id}), pushed after it) that holds one of them, which lands that change instead; ''
+                  when none does. TD-619 (2026-12-04, trains land-pdqn5 and land-z7fzn): a rebased change
+                  is pushed again under a new ready/ name, since an agent can neither delete nor force-push
+                  the old one; the old version's run then took its turn or rode a train, stale and red."""
+                  for name, ids in later:
+                      hit = sorted(set(mine) & ids)
+                      if hit:
+                          return '%s (pushed later) holds its Change-Id %s and lands that change' % (name, hit[0])
+                  return ''
+
               def member(token, api, policy, repo, ci, branch, commit, base, held_paths, held_ids, runs=cluster_runs,
                          disjoint=True):
                   """(its commits oldest first, their Change-Ids, their paths, '') when the queued landing of
@@ -1061,7 +1098,14 @@ spec:
                           git('init', '-q')
                           git('fetch', '-q', '--depth=%d' % (len(head_ids) + 1), remote, head)
                           git('checkout', '-q', '--detach', head)
+                          pushes = later_pushes(token, api, run, repo, runs)
+                          pushed = [n for n, _ in pushes]
                           for name, branch, commit in queued(run, repo, most, runs):
+                              at = pushed.index(name) if name in pushed else None
+                              why = superseded(pushes[at][1], pushes[at + 1:]) if at is not None else ''
+                              if why:
+                                  print('%s: %s left out: superseded: %s' % (label, name, why), flush=True)
+                                  continue
                               commits, its_ids, its_paths, why = member(token, api, policy, repo, ci, branch, commit, base,
                                                                         paths, ids, runs, disjoint)
                               if not why:
@@ -1159,7 +1203,7 @@ spec:
 
               def land(token, table, policy, repo, ref, commit, wait=ci_wait, failed=None, gitea=GITEA, tries=24, pause=5,
                        budget=50 * 60, push=None, turn=lambda: True, tidy=lambda api: None, queue=3 * 60 * 60, rewrite=None,
-                       carry=None, carried=None, batcher=None, unbatch=lambda ref: None):
+                       carry=None, carried=None, batcher=None, unbatch=lambda ref: None, later=lambda: []):
                   """(what landed, refusal): ({'outcome': 'landed', 'commit': ..., 'change-ids': ...}, '') or
                   ({}, why not). One push is one run: a branch behind main is rebased by Gitea and this
                   run goes on with the new commit, as often as main moves, until it is merged or the
@@ -1167,7 +1211,9 @@ spec:
                   `carry(commit, base, paths, ids)` pushes the tested commit with queued landings on top
                   (train); `carried(commit)` says whether a landing ahead carried this one (train_landed).
                   `batcher(commit, base, paths, ids)`, when CI must run on a rebased commit anyway, pushes it
-                  with queued landings on top for one CI run (batch); `unbatch(ref)` deletes that branch."""
+                  with queued landings on top for one CI run (batch); `unbatch(ref)` deletes that branch.
+                  `later()` gives the landings pushed after this one (later_pushes): at its turn a run whose
+                  change one of them holds ends as superseded (TD-619)."""
                   found = re.fullmatch(r'refs/heads/(ready/[A-Za-z0-9._/-]{1,100})', ref)
                   if not found or not re.fullmatch(r'[0-9a-f]{40}', commit):
                       return {}, 'refused: not a ready/ branch with a full commit id'
@@ -1196,6 +1242,14 @@ spec:
                           return {}, 'refused: older landings took %d minutes; push ready/ again' % (queue // 60)
                       polls += 1
                       time.sleep(pause * 3)
+                  behind = later()
+                  if behind:  # nothing pushed after this run: nothing to read
+                      code, rows = call(token, 'GET', api + '/commits?sha=%s&not=main&limit=50&stat=false&files=false' % commit)
+                      mine = {change_id(((x or {}).get('commit') or {}).get('message') or '') for x in rows} - {None, ''} \
+                          if code == 200 and isinstance(rows, list) else set()
+                      why = superseded(mine, behind)
+                      if why:
+                          return {}, 'refused: superseded: ' + why
                   deadline = time.time() + budget
                   tidy(api)
                   pull, problem = pull_request(token, api, branch, commit, repo)
@@ -1430,7 +1484,8 @@ spec:
                                        user, secret, api, remote, os.environ['RUN'], repo, (row(table, repo) or {}).get('ci'),
                                        policy, commit, base, paths, ids, most)) if (row(table, repo) or {}).get('batch') else None,
                                    unbatch=lambda ref: call(secret, 'DELETE', api + '/branches/' + urllib.parse.quote(
-                                       ref[len('refs/heads/'):], safe='')))
+                                       ref[len('refs/heads/'):], safe='')),
+                                   later=lambda: later_pushes(secret, api, os.environ['RUN'], repo))
                   if problem:
                       ids = pushed_change_ids(secret, os.environ['REPO'], os.environ['COMMIT'])
                       for name, value in (('outcome', 'refused'), ('refusal', problem[:2000]), ('change-ids', ids),

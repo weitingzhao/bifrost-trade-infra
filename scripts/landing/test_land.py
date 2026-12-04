@@ -417,6 +417,10 @@ class Gitea:
                 rows = [kw.get("listed", self.shown)] + ([self.shown_older] if self.older else [])
                 return 200, [{"sha": sha, "commit": {"message": self.commits.get(sha, {}).get("message", "")}}
                              for sha in rows]  # newest first, as Gitea lists them
+            if "&not=main" in path:  # the pushed commit's own commits, newest first
+                sha = path.split("sha=", 1)[1].split("&", 1)[0]
+                return 200, [{"sha": c, "commit": {"message": self.commits.get(c, {}).get("message", "")}}
+                             for c in ([sha] + ([self.older] if self.older and sha == self.head else []))]
             if "/commits?sha=main" in path:  # main's last commits; `stacked`: one carries the older commit's Change-Id
                 return 200, [{"sha": "6" * 40, "commit": {"message": "fix: first, landed\n\nChange-Id: Ifirst"
                                                            if kw.get("stacked") else "fix: other\n\nChange-Id: Iother"}}]
@@ -491,7 +495,8 @@ IDS = "I" + "1" * 40
 
 
 def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, push=None, turn=None, tidy=None,
-             failed=lambda commit, ci: "", rewrite=None, carry=None, carried=None, batcher=None, unbatch=None):
+             failed=lambda commit, ci: "", rewrite=None, carry=None, carried=None, batcher=None, unbatch=None,
+             later=None):
     """(outcome, refusal); the whole answer is left in gitea.landed."""
     waits = []
 
@@ -509,7 +514,8 @@ def run_land(gitea, ref=REF, commit=SHA, repo=PLATFORM, wait=None, budget=3000, 
                                           tidy=tidy or (lambda api: None), rewrite=rewrite, carry=carry,
                                           carried=(lambda c: scope["train_landed"]("tok", "land-me", repo, c, runs=carried,
                                                                                    gitea=gitea.HOST)) if carried else None,
-                                          batcher=batcher, unbatch=unbatch or (lambda ref: None))
+                                          batcher=batcher, unbatch=unbatch or (lambda ref: None),
+                                          later=later or (lambda: []))
     gitea.waits = waits
     return gitea.landed.get("outcome", ""), problem
 
@@ -1585,8 +1591,8 @@ class GitGitea:
         return 200, [self.commit(sha) for sha in self.git("rev-list", "--max-count=" + query["limit"][0], *args).stdout.split()]
 
 
-def change(tmp_path, server, name, parent, files, ref):
-    """A commit `name` with Change-Id I<name> on `parent` (or a root) writing `files`, pushed to `ref`."""
+def change(tmp_path, server, name, parent, files, ref, cid=None):
+    """A commit `name` with Change-Id I<cid or name> on `parent` (or a root) writing `files`, pushed to `ref`."""
     work = tmp_path / ("w-" + name)
     subprocess.run(["git", "init", "-q", "-b", "side", str(work)], check=True)
     git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -1597,7 +1603,7 @@ def change(tmp_path, server, name, parent, files, ref):
         (work / path).parent.mkdir(parents=True, exist_ok=True)
         (work / path).write_text(text)
     subprocess.run(git + ["add", "--", *files], check=True)
-    subprocess.run(git + ["commit", "-q", "-m", "%s\n\nChange-Id: I%s" % (name, name)], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "%s\n\nChange-Id: I%s" % (name, cid or name)], check=True)
     sha = subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     subprocess.run(git + ["push", "-q", str(server), sha + ":" + ref], check=True)
     return sha
@@ -1689,6 +1695,33 @@ def test_a_train_takes_up_to_eight_followers(repo):
     shas2 = [change(tmp2, server2, n, root2, {"%s/f.txt" % n: n + "\n"}, "refs/heads/ready/" + n) for n in names]
     (answer, taken), _ = run_train((tmp2, server2, root2, head2), queue(*zip(names, shas2), green=[(s, root2) for s in shas2]), most=4)
     assert answer == "landed" and len(taken) == 3
+
+
+# TD-619, 2026-12-04 (trains land-pdqn5, land-z7fzn): a rebased change pushed again under a new
+# ready/ name left its old version queued; that version rode the train, stale, and turned it red.
+# Control: the newer version, and a follower whose Change-Id no later push holds, are taken.
+def test_a_follower_a_later_push_supersedes_is_left_out_and_the_newer_version_is_taken(repo, capsys):
+    tmp_path, server, root, head = repo
+    old = change(tmp_path, server, "old", root, {"b/y.txt": "b-old\n"}, "refs/heads/ready/old", cid="same")
+    f1 = change(tmp_path, server, "f1", root, {"c/z.txt": "c2\n"}, "refs/heads/ready/f1")
+    new = change(tmp_path, server, "new", root, {"b/y.txt": "b-new\n"}, "refs/heads/ready/new", cid="same")
+    (answer, taken), _ = run_train(repo, queue(("old", old), ("f1", f1), ("new", new),
+                                               green=[(old, root), (f1, root), (new, root)]))
+    assert (answer, taken) == ("landed", ["land-f1@" + f1[:12], "land-new@" + new[:12]])
+    assert "train: land-old left out: superseded: land-new (pushed later) holds its Change-Id Isame" in capsys.readouterr().out
+    assert subprocess.run(["git", "-C", str(server), "show", "main:b/y.txt"], capture_output=True, text=True).stdout == "b-new\n"
+
+
+# TD-619, 2026-12-04: at its turn the old version's run ends before it opens a pull request.
+# Control: a later push holding another Change-Id leaves this run to land.
+def test_a_run_a_later_push_supersedes_ends_at_its_turn_and_opens_no_pull_request():
+    gitea = Gitea()
+    assert run_land(gitea, later=lambda: [("land-new", {IDS, "Iother"})]) == (
+        "", "refused: superseded: land-new (pushed later) holds its Change-Id %s and lands that change" % IDS)
+    assert not gitea.paths("/pulls")
+    assert module()["refusal_id"]("refused: superseded: land-new (pushed later) holds x") == "superseded"
+    gitea = Gitea()
+    assert run_land(gitea, later=lambda: [("land-new", {"Iother"})]) == ("landed", "")
 
 
 # landing train 2026-12-02: a follower that shares a directory with the train would need new CI.
