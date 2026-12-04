@@ -144,6 +144,33 @@ class Runner(unittest.TestCase):
         self.assertEqual(len([c for c in calls if c['tool'] == 'send_message']), 2)
         self.assertFalse([c for c in calls if c['tool'] == 'poweroff_compute_node'])
 
+    # 2026-12-04, harness bakeoff (I43): opencode and dsh take turns by task id; dsh stays out until its provider
+    # patch is in the runner.
+    def test_harness_for_splits_by_task_and_honours_spec(self):
+        both = lambda h: '/bin/' + h
+        tasks = [{**TASK, 'task_id': f'm_{i:026d}'} for i in range(40)]
+        with patch.object(lr, 'DSH_PATCH', None):
+            self.assertEqual({lr.harness_for(x, both) for x in tasks}, {'opencode'})
+        with patch.object(lr, 'DSH_PATCH', 'p'):
+            picks = [lr.harness_for(x, both) for x in tasks]
+            self.assertTrue(10 < picks.count('dsh') < 30)
+            self.assertEqual(picks, [lr.harness_for(x, both) for x in tasks])  # stable per order
+            self.assertEqual(lr.harness_for({**TASK, 'spec': {**SPEC, 'harness': 'dsh'}}, both), 'dsh')
+            self.assertEqual(lr.harness_for(TASK, lambda h: '/bin/opencode' if h == 'opencode' else None), 'opencode')
+
+    def test_harness_cmd_dsh_writes_patch_with_relay(self):
+        with tempfile.TemporaryDirectory() as t, patch.object(lr, 'DSH_PATCH', 'url: {relay}\nmodel: {model}\n'):
+            d = pathlib.Path(t)
+            cmd, env = lr.harness_cmd('dsh', d, d, 'do it', 'http://127.0.0.1:9/v1', {'A': '1'}, lambda h: '/x/dsh')
+            self.assertEqual(cmd[:2], ['/x/dsh', 'headless'])
+            self.assertEqual(cmd[-1], 'do it')
+            self.assertIn('--approval-policy', cmd)
+            self.assertEqual((d / 'dsh-model.yml').read_text(), f"url: http://127.0.0.1:9/v1\nmodel: {lr.MODEL.split('/', 1)[-1]}\n")
+            self.assertEqual(env['STRATA_API_KEY'], 'local')
+            cmd, env = lr.harness_cmd('opencode', d, d, 'do it', 'http://127.0.0.1:9/v1', {})
+            self.assertEqual(cmd[:2], ['opencode', 'run'])
+            self.assertIn('OPENCODE_CONFIG_CONTENT', env)
+
     # 2026-12-04: the mini-01 checkout had no updater, so every runner fix needed a login on mini-01.
     def test_self_update_moves_to_origin_main_and_restarts_once(self):
         with tempfile.TemporaryDirectory() as t:

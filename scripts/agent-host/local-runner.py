@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Local runner (Station, 11-station/I43): run work-desk slice orders on the 4090 model through OpenCode.
+"""Local runner (Station, 11-station/I43): run work-desk slice orders on the 4090 model through OpenCode
+or DeepSeek Harness (dsh), half the orders each while both are set up (harness_for).
 
 Runs on mini-01 (192.168.10.52), one of the two hosts Strata admits, from a user LaunchAgent every few
 minutes. The work desk forwards executor-local slice orders here as task letters; each tick takes the first
@@ -11,7 +12,7 @@ and waited on CI. A tick with more than one slot stays up until nothing runs and
    WAKE_EVERY seconds: a host that is up with Strata stopped gains nothing from a packet every tick) and
    leaves the task queued for a later tick;
 2. clone the repository from Gitea into ~/agent-work/local-w-<id>/, branch from origin/main;
-3. `opencode run` with the order as its prompt, under a time cap (I38 used 2400 s);
+3. `opencode run` or `dsh headless` with the order as its prompt, under a time cap (I38 used 2400 s);
 4. no change: deliver that; a change: commit it with Work and Change-Id trailers, push
    refs/heads/ready/local-w-<id> and park the order in <work>/local-pending/ without waiting, so the GPU takes
    the next order; every tick first checks each parked order's bifrost-land run (one 5 s call) and delivers its
@@ -181,6 +182,35 @@ def opencode_env(base, relay_url, model=MODEL):
     return {**base, 'OPENCODE_CONFIG_CONTENT': json.dumps({'provider': {provider: {'options': {'baseURL': relay_url}}}})}
 
 
+HARNESSES = ('opencode', 'dsh')
+# dsh's provider patch (llm-pi-ai), as the I38 bakeoff ran it; {relay} and {model} are filled per run. None keeps
+# dsh out of the rotation.
+DSH_PATCH = None
+
+
+def harness_for(task, which=shutil.which):
+    """The order's spec.harness when that one is usable; else the usable harnesses take turns by task id, so a batch
+    splits evenly and the same order always gets the same harness (the harness bakeoff, I43)."""
+    have = [h for h in HARNESSES if which(h) and (h != 'dsh' or DSH_PATCH)]
+    want = task['spec'].get('harness')
+    if want in have:
+        return want
+    if len(have) < 2:
+        return have[0] if have else 'opencode'
+    return have[int(hashlib.sha1(task['task_id'].encode()).hexdigest(), 16) % len(have)]
+
+
+def harness_cmd(harness, repo, d, text, relay_url, env, which=shutil.which):
+    """The command and environment that run one order's prompt in repo through harness, against the relay."""
+    if harness == 'dsh':
+        patch = d / 'dsh-model.yml'
+        patch.write_text(DSH_PATCH.format(relay=relay_url, model=MODEL.split('/', 1)[-1]))
+        cmd = [which('dsh') or 'dsh', 'headless', '--patch', str(patch), '--json', '--permission-mode', 'workspace-write',
+               '--approval-policy', 'never', text]
+        return cmd, {**env, 'STRATA_API_KEY': env.get('STRATA_API_KEY') or 'local'}
+    return ['opencode', 'run', '--pure', '--dir', str(repo), '--model', MODEL, text], opencode_env(env, relay_url)
+
+
 def slug(task_id):
     return task_id.lower().removeprefix('m_')[-10:]
 
@@ -270,22 +300,23 @@ def execute(task, session, work, cap):
     env = {**os.environ, 'PWD': str(repo), 'XDG_DATA_HOME': str(d / 'xdg/data'),
            'XDG_STATE_HOME': str(d / 'xdg/state'), 'XDG_CACHE_HOME': str(d / 'xdg/cache')}
     t0 = time.time()
-    with open(d / 'opencode.log', 'w') as log, StrataRelay() as relay:
+    harness = harness_for(task)
+    with open(d / 'harness.log', 'w') as log, StrataRelay() as relay:
+        cmd, run_env = harness_cmd(harness, repo, d, text, relay.url, env)
         try:
-            oc = subprocess.run(['opencode', 'run', '--pure', '--dir', str(repo), '--model', MODEL, text], cwd=repo,
-                                env=opencode_env(env, relay.url), stdin=subprocess.DEVNULL, stdout=log,
+            oc = subprocess.run(cmd, cwd=repo, env=run_env, stdin=subprocess.DEVNULL, stdout=log,
                                 stderr=subprocess.STDOUT, timeout=cap)
             rc = oc.returncode
         except subprocess.TimeoutExpired:
             rc = 'timeout'
     secs = int(time.time() - t0)
-    cost = f'OpenCode on the 4090 ({MODEL}): {secs} s, exit {rc}; no paid model'
+    cost = f'{harness} on the 4090 ({MODEL}): {secs} s, exit {rc}; no paid model'
     where = f'mini-01 {d}; list_tasks {tid}'
     run(['git', 'add', '-A', '--', '.'], repo)  # the runner's own clone: everything in it is this order's
     stat = run(['git', 'diff', '--cached', '--stat'], repo).stdout.strip()
     if not stat:
-        tail = (d / 'opencode.log').read_text(errors='replace')[-600:]
-        return {'done': 'Not done: the model produced no change', 'evidence': f'opencode exit {rc}; log tail: {tail}',
+        tail = (d / 'harness.log').read_text(errors='replace')[-600:]
+        return {'done': 'Not done: the model produced no change', 'evidence': f'{harness} exit {rc}; log tail: {tail}',
                 'where': where, 'unverified': 'Nothing to verify', 'cost': cost,
                 'after': 'Return or re-route the order to codex'}
     title = spec['task'].splitlines()[0][:60]
