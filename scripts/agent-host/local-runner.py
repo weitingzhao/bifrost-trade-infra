@@ -229,21 +229,21 @@ def gitea_probe(url=GITEA):
 
 
 def git_retry(cmd, cwd, tries=30):
-    """Gitea clone and push fail now and then (I24, not yet explained); retry like the I38 cells.
+    """Gitea clone and push, retried like the I38 cells (I24).
 
-    The first local order (2026-12-04) got "Couldn't connect" in 1 ms from Homebrew git under launchd, 30 times,
-    while python and node in the same tick reached the LAN: from the third failure on, every other try uses the
-    system git, which macOS may treat differently for local network access. The error says which git was used
-    and whether python itself connects.
+    Under launchd macOS refuses LAN connections from Homebrew git (no Local Network grant; "Couldn't connect" in
+    1 ms), while the Apple-signed /usr/bin/git connects: mini-01 logged "worked with /usr/bin/git after 4 tries"
+    on every order. So the system git goes first and the PATH git is the alternate. The error says which gits
+    were used and whether python itself connects.
     """
     gits = [cmd[0]]
     if pathlib.Path(SYSTEM_GIT).exists() and SYSTEM_GIT != shutil.which(cmd[0]):
-        gits.append(SYSTEM_GIT)
+        gits.insert(0, SYSTEM_GIT)
     for i in range(tries):
-        git = gits[i % len(gits)] if i >= 2 else gits[0]
+        git = gits[i % len(gits)]
         r = run([git, *cmd[1:]], cwd)
         if r.returncode == 0:
-            if git != gits[0]:
+            if i:
                 print(f'{cmd[1]} worked with {git} after {i + 1} tries')
             return r
         time.sleep(min(2 + i, 10))

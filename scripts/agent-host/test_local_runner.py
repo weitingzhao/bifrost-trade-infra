@@ -226,9 +226,10 @@ class Runner(unittest.TestCase):
         self.assertTrue(lr.poweroff_is_b(opener=opener(b)))
         self.assertFalse(lr.poweroff_is_b(opener=opener(d)))
 
-    # 2026-12-04 first local order: Homebrew git could not connect under launchd; the system git is tried too,
-    # and the failure names both gits and whether python connects.
-    def test_git_retry_alternates_to_system_git_and_reports(self):
+    # 2026-12-04 first local order: Homebrew git could not connect under launchd; compute's reading of mini-01's log
+    # the same day: the system git worked first try on every order, so it goes first. The failure names both gits
+    # and whether python connects.
+    def test_git_retry_tries_system_git_first_and_reports(self):
         seen = []
         def fake_run(cmd, cwd, **kw):
             seen.append(cmd[0])
@@ -237,15 +238,14 @@ class Runner(unittest.TestCase):
              patch.object(lr.shutil, 'which', side_effect=lambda g: '/opt/homebrew/bin/git' if g == 'git' else g), \
              patch.object(lr.pathlib.Path, 'exists', return_value=True):
             lr.git_retry(['git', 'clone', 'u', 'd'], '.')
-        self.assertEqual(seen[:2], ['git', 'git'])
-        self.assertEqual(seen[-1], lr.SYSTEM_GIT)
+        self.assertEqual(seen, [lr.SYSTEM_GIT])
         with patch.object(lr, 'run', return_value=subprocess.CompletedProcess([], 128, '', "Couldn't connect")), \
              patch.object(lr.time, 'sleep'), patch.object(lr, 'gitea_probe', return_value='python connects'), \
              patch.object(lr.shutil, 'which', side_effect=lambda g: '/opt/homebrew/bin/git' if g == 'git' else g), \
              patch.object(lr.pathlib.Path, 'exists', return_value=True):
             with self.assertRaises(RuntimeError) as e:
                 lr.git_retry(['git', 'push', 'o', 'r'], '.', tries=4)
-        self.assertIn('/opt/homebrew/bin/git, /usr/bin/git', str(e.exception))
+        self.assertIn('/usr/bin/git, /opt/homebrew/bin/git', str(e.exception))
         self.assertIn('python connects', str(e.exception))
 
     # End to end on a local bare repository with a fake opencode: commit carries Work and Change-Id, push goes to
