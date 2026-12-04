@@ -3,7 +3,8 @@
 The CronJob's script runs as written with jq; kubectl is a local stand-in that serves
 fixtures and records every delete (no cluster, no kubeconfig). Pass 1: terminal
 PipelineRuns older than 2 days (7 until 2026-11-17). Pass 2: pods of finished TaskRuns, Succeeded after 1 hour,
-Failed after 1 day. Pass 3: standalone TaskRuns older than 2 days, the newest 5 of each task kept.
+Failed after 1 day. Pass 3: standalone TaskRuns, the newest 5 of each task kept; past that a failed
+one after 1 day, a succeeded one after 1 hour (unit runs 2 hours).
 Pass 4 (TD-492): workspace PVCs of PipelineRuns finished more than 1 day ago; the runs stay.
 
     python3 -m unittest scripts/test_pipelinerun_ttl.py
@@ -163,8 +164,9 @@ class Janitor(unittest.TestCase):
                     {"state": {"terminated": {"finishedAt": iso(int(NOW - age_days * DAY))}}}]}}
 
     @staticmethod
-    def tr(name: str, task: str, age_days: float | None) -> dict:
-        status = {} if age_days is None else {"completionTime": iso(int(NOW - age_days * DAY)) .replace("Z", ".123Z")}
+    def tr(name: str, task: str, age_days: float | None, ok: bool = False) -> dict:
+        status = {} if age_days is None else {"completionTime": iso(int(NOW - age_days * DAY)) .replace("Z", ".123Z"),
+                                              "conditions": [{"type": "Succeeded", "status": "True" if ok else "False"}]}
         return {"metadata": {"name": name, "labels": {"tekton.dev/task": task}}, "spec": {"taskRef": {"name": task}},
                 "status": status}
 
@@ -219,6 +221,28 @@ class Janitor(unittest.TestCase):
         self.assertEqual(sorted(n for k, n, _ in deleted if k == "taskrun"), ["sync-5", "sync-6", "sync-7"])
         self.assertIn("standalone-taskrun-ttl done deleted=3 of=11 keepPerTask=5", self.out)
 
+    def test_succeeded_standalone_taskruns_go_after_an_hour_unit_runs_after_two(self) -> None:
+        # 事故 2026-12-03 (6-compute/I24): 6,576 standalone TaskRuns kept a day, 5,402 of them unit
+        # runs that unitexec lists on every receive. A unit run waits 2h, since a commit's shards
+        # are settled from the TaskRuns still in the cluster (247 commits: max span 5019s).
+        # Positive control: a failed one of the same age keeps its day, and the newest five stay.
+        H = 1 / 24
+        trs = [self.tr(f"sync-new-{i}", "bifrost-github-sync", 0.1 * H * i, ok=True) for i in range(5)]
+        trs += [self.tr("sync-ok-90m", "bifrost-github-sync", 1.5 * H, ok=True),
+                self.tr("sync-ok-30m", "bifrost-github-sync", 0.6 * H, ok=True),
+                self.tr("sync-bad-90m", "bifrost-github-sync", 1.5 * H)]
+        trs += [self.tr(f"{task}-new-{i}", task, 0.1 * H * i, ok=True)
+                for task in ("bifrost-unit-run-db", "bifrost-unit-run") for i in range(5)]
+        trs += [self.tr("unit-ok-90m", "bifrost-unit-run-db", 1.5 * H, ok=True),
+                self.tr("unit-ok-3h", "bifrost-unit-run-db", 3 * H, ok=True),
+                self.tr("unit-run-ok-3h", "bifrost-unit-run", 3 * H, ok=True),
+                self.tr("unit-bad-3h", "bifrost-unit-run-db", 3 * H),
+                self.tr("unit-bad-25h", "bifrost-unit-run-db", 25 * H)]
+        deleted = self.run_janitor([], [], trs)
+        self.assertEqual(sorted(n for k, n, _ in deleted if k == "taskrun"),
+                         ["sync-ok-90m", "unit-bad-25h", "unit-ok-3h", "unit-run-ok-3h"])
+        self.assertIn("succeededMaxAge=3600s/7200s", self.out)
+
     def test_workspaces_go_after_a_day_and_the_runs_stay(self) -> None:
         prs = [self.pr("done-36h", 1.5), self.pr("done-6h", 0.25), self.pr("running", None), self.pr("old", 8)]
         pvcs = [self.pvc("ws-done-36h", "done-36h"), self.pvc("ws-done-6h", "done-6h"), self.pvc("ws-running", "running"),
@@ -246,11 +270,15 @@ class Janitor(unittest.TestCase):
         self.assertEqual({k: env[k] for k in ("MAX_AGE_SECONDS", "WORKSPACE_MAX_AGE_SECONDS",
                                               "WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS", "POD_MAX_AGE_SECONDS",
                                               "FAILED_POD_MAX_AGE_SECONDS", "KEEP_PER_TASK",
-                                              "GATE_SUCCEEDED_MAX_AGE_SECONDS", "GATE_PIPELINES")},
+                                              "GATE_SUCCEEDED_MAX_AGE_SECONDS", "GATE_PIPELINES",
+                                              "STANDALONE_SUCCEEDED_MAX_AGE_SECONDS", "UNIT_SUCCEEDED_MAX_AGE_SECONDS",
+                                              "UNIT_TASKS")},
                          {"MAX_AGE_SECONDS": str(DAY), "WORKSPACE_MAX_AGE_SECONDS": str(DAY),
                           "WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS": str(3 * 3600),
                           "POD_MAX_AGE_SECONDS": "3600", "FAILED_POD_MAX_AGE_SECONDS": str(DAY), "KEEP_PER_TASK": "5",
-                          "GATE_SUCCEEDED_MAX_AGE_SECONDS": "3600", "GATE_PIPELINES": "^bifrost-(land|ci-.+)$"})
+                          "GATE_SUCCEEDED_MAX_AGE_SECONDS": "3600", "GATE_PIPELINES": "^bifrost-(land|ci-.+)$",
+                          "STANDALONE_SUCCEEDED_MAX_AGE_SECONDS": "3600", "UNIT_SUCCEEDED_MAX_AGE_SECONDS": "7200",
+                          "UNIT_TASKS": "^bifrost-unit-run(-db)?$"})
         # a green gate run and its pods go together: no TaskRun is left walking a missing pod
         self.assertEqual(env["GATE_SUCCEEDED_MAX_AGE_SECONDS"], env["POD_MAX_AGE_SECONDS"])
         self.assertLessEqual(int(env["WORKSPACE_MAX_AGE_SECONDS"]), int(env["MAX_AGE_SECONDS"]))

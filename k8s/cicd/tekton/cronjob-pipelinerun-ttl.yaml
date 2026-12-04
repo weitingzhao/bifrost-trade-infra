@@ -26,9 +26,15 @@
 #     "pods … not found" reconcile error and one Event per deleted pod, then leaves the
 #     TaskRun Succeeded/Failed as it was. 1h / 1d since cards #331/#334 (2026-11-07);
 #  3. deletes standalone TaskRuns (no tekton.dev/pipelineRun label: github-sync and
-#     mirror-sync from the webhook, the platform's Dockerfile refresh) older than 2d,
-#     keeping the newest KEEP_PER_TASK of each task (W-31 4.6 S7, TD-299: 481 on
-#     2026-10-24, the oldest from 2026-06-17; nothing deleted them);
+#     mirror-sync from the webhook, the platform's Dockerfile refresh, the platform's unit
+#     runs), keeping the newest KEEP_PER_TASK of each task (W-31 4.6 S7, TD-299: 481 on
+#     2026-10-24, the oldest from 2026-06-17; nothing deleted them). A failed one goes after
+#     MAX_AGE_SECONDS; a succeeded one after STANDALONE_SUCCEEDED_MAX_AGE_SECONDS (1h), or
+#     UNIT_SUCCEEDED_MAX_AGE_SECONDS (2h) for UNIT_TASKS: unitexec settles a commit from the
+#     unit TaskRuns still in the cluster, and a shard deleted while another of the same commit
+#     queues is run again. Measured 2026-12-03 over 247 commits: p99 3759s, max 5019s, none
+#     past 2h. The verdicts are in the evidence ledger, so the objects carry no record
+#     (事故 2026-12-03, 6-compute/I24: 5,402 unit TaskRuns, each listed on every receive);
 #  4. deletes the workspace PVCs (owner: a PipelineRun) of runs that succeeded more than 3h ago
 #     (WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS; 2026-11-19: 653 workspaces, the root disks of four
 #     nodes growing 32-47 GB a day) and of other finished runs after 1d
@@ -96,6 +102,12 @@ spec:
                   value: "10800"
                 - name: KEEP_PER_TASK
                   value: "5"
+                - name: STANDALONE_SUCCEEDED_MAX_AGE_SECONDS
+                  value: "3600"
+                - name: UNIT_SUCCEEDED_MAX_AGE_SECONDS
+                  value: "7200"
+                - name: UNIT_TASKS
+                  value: "^bifrost-unit-run(-db)?$"
               resources:
                 requests:
                   cpu: 50m
@@ -121,6 +133,9 @@ spec:
                   WORKSPACE_MAX_AGE_SECONDS="${WORKSPACE_MAX_AGE_SECONDS:-86400}"
                   WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS="${WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS:-10800}"
                   KEEP_PER_TASK="${KEEP_PER_TASK:-5}"
+                  STANDALONE_SUCCEEDED_MAX_AGE_SECONDS="${STANDALONE_SUCCEEDED_MAX_AGE_SECONDS:-${MAX_AGE_SECONDS}}"
+                  UNIT_SUCCEEDED_MAX_AGE_SECONDS="${UNIT_SUCCEEDED_MAX_AGE_SECONDS:-${MAX_AGE_SECONDS}}"
+                  UNIT_TASKS="${UNIT_TASKS:-a^}"   # unset: matches no task
                   NOW="${NOW_EPOCH:-$(date -u +%s)}"
                   # DRY_RUN=1: same listing and counts, every delete sent as a server-side dry run.
                   DRY=""
@@ -215,8 +230,10 @@ spec:
                   pdeleted=$(wc -l <"${work}/pods.del" | tr -d ' ')
                   xargs -r -n 50 kubectl delete pod -n "${NS}" --wait=false ${DRY} <"${work}/pods.del" >/dev/null
                   echo "taskrun-pod-ttl done${DRY:+ (dry-run)} deleted=${pdeleted} kept=${pkept} maxAge=${POD_MAX_AGE_SECONDS}s/${FAILED_POD_MAX_AGE_SECONDS}s"
-                  # Pass 3: standalone TaskRuns (no tekton.dev/pipelineRun label) older than
-                  # MAX_AGE_SECONDS, keeping the newest KEEP_PER_TASK finished ones of each task.
+                  # Pass 3: standalone TaskRuns (no tekton.dev/pipelineRun label), keeping the newest
+                  # KEEP_PER_TASK finished ones of each task; past that a failed one goes after
+                  # MAX_AGE_SECONDS, a succeeded one after STANDALONE_SUCCEEDED_MAX_AGE_SECONDS,
+                  # or UNIT_SUCCEEDED_MAX_AGE_SECONDS when its task matches UNIT_TASKS.
                   # Paged like passes 1 and 2 (950 of them on 2026-11-16, and unit tasks add more
                   # every run): each page leaves name, task and completion time.
                   : >"${work}/tr.slim"
@@ -231,21 +248,25 @@ spec:
                       | select(.status.completionTime != null)
                       | {name: .metadata.name,
                          task: (.metadata.labels["tekton.dev/task"] // .spec.taskRef.name // "-"),
+                         ok: ([.status.conditions[]? | select(.type == "Succeeded") | .status] == ["True"]),
                          done: (try (.status.completionTime | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null)}
                       | select(.done != null)
                     ' "${work}/page.json" >>"${work}/tr.slim"
                     cont="$(jq -r '.metadata.continue // empty | @uri' "${work}/page.json")"
                     [ -z "${cont}" ] && break
                   done
-                  jq -r -s --argjson now "${NOW}" --argjson max "${MAX_AGE_SECONDS}" --argjson keep "${KEEP_PER_TASK}" '
+                  jq -r -s --argjson now "${NOW}" --argjson max "${MAX_AGE_SECONDS}" --argjson keep "${KEEP_PER_TASK}" \
+                    --argjson smax "${STANDALONE_SUCCEEDED_MAX_AGE_SECONDS}" --argjson umax "${UNIT_SUCCEEDED_MAX_AGE_SECONDS}" \
+                    --arg unit "${UNIT_TASKS}" '
                     group_by(.task)
-                    | map(sort_by(-.done) | .[$keep:] | map(select(($now - .done) >= $max)))
+                    | map(sort_by(-.done) | .[$keep:]
+                          | map(select(($now - .done) >= (if .ok then (if (.task | test($unit)) then $umax else $smax end) else $max end))))
                     | flatten
                     | .[].name
                   ' "${work}/tr.slim" >"${work}/tr.del"
                   tdeleted=$(wc -l <"${work}/tr.del" | tr -d ' ')
                   xargs -r -n 50 kubectl delete taskrun -n "${NS}" --wait=false ${DRY} <"${work}/tr.del" >/dev/null
-                  echo "standalone-taskrun-ttl done${DRY:+ (dry-run)} deleted=${tdeleted} of=${ttotal} keepPerTask=${KEEP_PER_TASK} maxAge=${MAX_AGE_SECONDS}s"
+                  echo "standalone-taskrun-ttl done${DRY:+ (dry-run)} deleted=${tdeleted} of=${ttotal} keepPerTask=${KEEP_PER_TASK} maxAge=${MAX_AGE_SECONDS}s succeededMaxAge=${STANDALONE_SUCCEEDED_MAX_AGE_SECONDS}s/${UNIT_SUCCEEDED_MAX_AGE_SECONDS}s"
                   # Pass 4: workspace PVCs owned by a PipelineRun that succeeded more than
                   # WORKSPACE_SUCCEEDED_MAX_AGE_SECONDS ago, or otherwise finished more than
                   # WORKSPACE_MAX_AGE_SECONDS ago (matched by owner uid; the run object stays).
