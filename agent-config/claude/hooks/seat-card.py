@@ -2,8 +2,11 @@
 # not-a-wall: 递身份卡，不返回许可决定、不拦
 """Put the seat's identity card in front of the agent (LAW-5).
 
-The card itself is Crew's (charters/seats.yaml + charters/cards/<id>.yaml, rendered by
-scripts/render-card.py). Station only delivers it, at three moments:
+The card itself is Crew's (charters/seats.yaml + charters/cards/<id>.yaml). Station only delivers it.
+It is read from the platform first (GET /api/v1/catalog/seat?thread=<sidebar id>: the roster and the card as
+infra main has them, so a seat added or a card changed since this checkout was pulled is already right),
+and rendered from this checkout (scripts/render-card.py) only when the platform does not answer. It is
+delivered at three moments:
 
   SessionStart (startup / resume / clear / compact): the whole card, so a fresh session and a
       session that has just been compacted both start from the same boundaries.
@@ -73,14 +76,71 @@ def seat_for(session_id):
     return None
 
 
+SECTIONS = (('我握的', 'owns'), ('对外答应的口子', 'promises'), ('我自己定、不用问', 'decide_alone'),
+            ('别人来问我必须答', 'must_answer'), ('墙', 'walls'))
+
+
+def card_lines(seat, card):
+    """The card in the shape scripts/render-card.py prints, from the platform's seat row and card."""
+    if seat.get('kind') == 'owner':
+        who = '主人席位'
+    else:
+        who = f"临时席位（{seat.get('invited_by') or '-'} 请来）"
+    lines = [f"【{seat.get('seat')}】{who} · 领域 {seat.get('domain') or '-'} · 坐的是 {seat.get('harness') or '-'}"
+             f"（{str(card.get('as_of', ''))[:10]}）",
+             '合约：' + '；'.join(str(x) for x in card.get('laws') or [])]
+    for title, key in SECTIONS:
+        lines.append(f'{title}：')
+        lines += ['  - ' + str(x) for x in card.get(key) or []]
+    lines.append('不是我的：')
+    lines += [f"  - {x.get('what')} → {x.get('to')}" for x in card.get('not_mine') or [] if isinstance(x, dict)]
+    return lines
+
+
+def card_cache(session_id):
+    return STATE / ('card-' + hashlib.sha256(session_id.encode()).hexdigest()[:16] + '.json')
+
+
+def platform_card(session_id):
+    """The seat's card as the platform computes it from infra main, or None. A thread that only receives a
+    seat's mail as its liaison does not sit that seat and gets no card from here."""
+    tok = reporter_token()
+    if not session_id or not tok:
+        return None
+    q = urllib.parse.urlencode({'thread': session_id})
+    headers = {'Authorization': f'Bearer {tok}', 'X-Bifrost-Session': session_id}
+    req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/catalog/seat?{q}', headers=headers)
+    with urllib.request.urlopen(req, timeout=3) as resp:
+        doc = json.loads(resp.read())
+    seat, card = doc.get('seat') or {}, doc.get('card')
+    if not isinstance(card, dict) or seat.get('via') == 'liaison':
+        return None
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        card_cache(session_id).write_text(json.dumps(card, ensure_ascii=False))
+    except OSError:
+        pass
+    roster = doc.get('roster') or {}
+    return '\n'.join(card_lines(seat, card) + [
+        f"（卡由平台现算：名册 {roster.get('repo', '')}@{str(roster.get('commit', ''))[:8]}，hash {str(doc.get('hash', ''))[:12]}）"])
+
+
 def full_card(seat):
     r = subprocess.run([sys.executable, str(RENDER), seat], capture_output=True, text=True, timeout=5)
     return r.stdout.strip() if r.stdout.strip() else None
 
 
-def ask_reminder(seat):
-    import yaml
-    c = yaml.safe_load((CARDS / f'{seat}.yaml').read_text()) or {}
+def ask_reminder(seat, session_id=''):
+    c = None
+    try:
+        c = json.loads(card_cache(session_id).read_text()) if session_id else None
+    except (OSError, ValueError):
+        c = None
+    if not isinstance(c, dict):
+        if not seat:
+            return None
+        import yaml
+        c = yaml.safe_load((CARDS / f'{seat}.yaml').read_text()) or {}
     lines = [ASK_HEAD, '我自己定、不用问：'] + ['  - ' + x for x in c.get('decide_alone', [])]
     lines += ['墙：'] + ['  - ' + x for x in c.get('walls', [])]
     return '\n'.join(lines + [ASK_TAIL])
@@ -169,13 +229,19 @@ def context_for(payload, session_id):
     event = payload.get('hook_event_name', '')
     seat = seat_for(session_id)
     if event == 'SessionStart':
-        card = full_card(seat) if seat else None
+        card = None
+        try:
+            card = platform_card(session_id)
+        except Exception:
+            card = None
+        if not card and seat:
+            card = full_card(seat)
         more = extras(payload, seat)
         return ((card or WAY_IN.format(sid=session_id or '无')) + '\n' + SERVICE
                 + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
                 + ('\n' + '\n'.join(more) if more else ''))
     if event == 'PreToolUse':
-        return ask_reminder(seat) if seat else (ASK_LAW or None)
+        return ask_reminder(seat, session_id) or (ASK_LAW or None)
     return None
 
 

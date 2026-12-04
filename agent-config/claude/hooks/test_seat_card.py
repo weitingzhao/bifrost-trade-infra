@@ -49,6 +49,7 @@ class SeatCard(unittest.TestCase):
 
     def run_hook(self, payload, sid=SID):
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
+        env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'  # the platform does not answer: the local render is used
         if sid is not None:
             env['CLAUDE_CODE_HOST_SESSION_ID'] = sid
         r = subprocess.run([sys.executable, str(self.hook)], input=payload, capture_output=True, text=True, env=env)
@@ -177,3 +178,55 @@ class McpFreshness(unittest.TestCase):
         self.write('send_message')
         self.m.mcp_freshness({'session_id': 's2', 'source': 'startup'})
         self.assertEqual(self.m.mcp_freshness({'session_id': 's2', 'source': 'resume'}), [])
+
+
+class PlatformCard(unittest.TestCase):
+    """Origin: 2026-12-03, ledger I25: the card was rendered from this machine's checkout of infra, which nobody
+    pulls (10-27 it was 54 commits behind), so a seat added or a card changed on main reached no session. The card
+    is now read from the platform's GET /catalog/seat first."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('seat_card_pc', HERE / 'seat-card.py')
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def answer(self, doc):
+        import io
+        seen = []
+
+        def fake_open(req, timeout=0):
+            seen.append(req.full_url)
+            return io.BytesIO(json.dumps(doc).encode())
+        return fake_open, seen
+
+    CARD = {'as_of': '2026-12-03', 'laws': [67], 'owns': ['the bench'], 'promises': ['p'], 'decide_alone': ['how'],
+            'must_answer': ['q'], 'walls': ['no trading'], 'not_mine': [{'what': 'verdicts', 'to': 'audit'}]}
+
+    def test_card_comes_from_the_platform(self):
+        from unittest import mock
+        doc = {'seat': {'seat': 'x1', 'kind': 'owner', 'domain': 'station', 'harness': 'claude'}, 'card': self.CARD,
+               'hash': 'abcdef1234567890', 'roster': {'repo': 'bifrost-trade-infra', 'commit': '1234567890ab'}}
+        fake, seen = self.answer(doc)
+        with mock.patch.object(self.m, 'reporter_token', lambda: 'x'), mock.patch.object(self.m, 'STATE', self.tmp), \
+                mock.patch.object(self.m.urllib.request, 'urlopen', fake):
+            text = self.m.platform_card('local_abc')
+            ask = self.m.ask_reminder(None, 'local_abc')
+        self.assertIn('/api/v1/catalog/seat?thread=local_abc', seen[0])
+        self.assertTrue(text.startswith('【x1】主人席位 · 领域 station · 坐的是 claude（2026-12-03）'))
+        self.assertIn('  - verdicts → audit', text)
+        self.assertIn('bifrost-trade-infra@12345678', text)
+        # the reminder before asking a person reads the cached platform card, with no local seat
+        self.assertIn('  - how', ask)
+        self.assertIn('  - no trading', ask)
+
+    def test_a_liaison_gets_no_card(self):
+        # Control of test_card_comes_from_the_platform: the same answer for a thread that only receives mail.
+        from unittest import mock
+        doc = {'seat': {'seat': 'x1', 'kind': 'owner', 'via': 'liaison'}, 'card': self.CARD}
+        fake, _ = self.answer(doc)
+        with mock.patch.object(self.m, 'reporter_token', lambda: 'x'), mock.patch.object(self.m, 'STATE', self.tmp), \
+                mock.patch.object(self.m.urllib.request, 'urlopen', fake):
+            self.assertIsNone(self.m.platform_card('local_abc'))
