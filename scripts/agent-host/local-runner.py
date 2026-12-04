@@ -281,8 +281,7 @@ def execute(task, session, work, cap):
         raise RuntimeError('commit failed: ' + r.stderr.strip()[-300:])
     sha = run(['git', 'rev-parse', 'HEAD'], repo).stdout.strip()
     git_retry(['git', 'push', '-q', 'origin', f'{sha}:refs/heads/ready/{branch}'], repo)
-    land = mcp([{'tool': 'wait_for_pipeline_run', 'args': {
-        'pipeline': 'bifrost-land', 'revision': sha, 'timeout_seconds': 900}}], session)[0]
+    land = wait_land(sha, session)
     outcome = (land.get('results') or {}).get('outcome') or land.get('status')
     landed = outcome == 'landed'
     return {
@@ -295,6 +294,22 @@ def execute(task, session, work, cap):
         'cost': cost,
         'after': 'Accept or return the task; a refused landing is read from the land run' if not landed else 'Accept or return the task',
     }
+
+
+def wait_land(sha, session, total=900, step=45, clock=time.monotonic):
+    """The land run for sha, waited in short calls: one MCP request is cut off at 60 s (MCP error -32001), so each
+    call waits at most step seconds and the loop stops when the run finished or total passed. A call that fails
+    (not found yet, a timeout) is retried until then."""
+    end = clock() + total
+    land = {}
+    while True:
+        try:
+            land = mcp([{'tool': 'wait_for_pipeline_run', 'args': {
+                'pipeline': 'bifrost-land', 'revision': sha, 'timeout_seconds': step}}], session)[0]
+        except RuntimeError as e:
+            land = {'status': 'unknown', 'error': str(e)[-200:]}
+        if land.get('finished') or clock() >= end:
+            return land
 
 
 def poweroff_is_b(url=ACTIONS_URL, opener=urllib.request.urlopen):

@@ -283,5 +283,26 @@ class Runner(unittest.TestCase):
         self.assertEqual(env['A'], '1')
         self.assertEqual(json.loads(env['OPENCODE_CONFIG_CONTENT']), {'provider': {'strata': {'options': {'baseURL': 'http://127.0.0.1:9/v1'}}}})
 
+    # 2026-12-04 fourth local order (I43): the change landed (024faa06) but the runner reported a failure, because
+    # one 900 s wait_for_pipeline_run call was cut off by the MCP client at 60 s. It now waits in short calls.
+    def test_wait_land_polls_in_short_calls_and_survives_a_timeout(self):
+        replies = [RuntimeError('MCP error -32001: Request timed out'), {'finished': False},
+                   {'finished': True, 'status': 'Succeeded', 'results': {'outcome': 'landed'}}]
+        seen = []
+
+        def fake(calls, session):
+            seen.append(calls[0]['args']['timeout_seconds'])
+            r = replies.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return [r]
+        with patch.object(lr, 'mcp', side_effect=fake):
+            land = lr.wait_land('a' * 40, 's')
+        self.assertTrue(land['finished'])
+        self.assertTrue(all(t < 60 for t in seen) and len(seen) == 3)
+        t = iter(range(0, 10000, 500))
+        with patch.object(lr, 'mcp', side_effect=lambda c, s: [{'finished': False}]):
+            self.assertFalse(lr.wait_land('a' * 40, 's', total=900, clock=lambda: next(t))['finished'])
+
 if __name__ == '__main__':
     unittest.main()
