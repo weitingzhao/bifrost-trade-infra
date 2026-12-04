@@ -90,6 +90,8 @@ spec:
       description: The command's count of what it ran, one line (the first 200 bytes)
     - name: fail-class
       description: The command's word for why it failed (the first 32 bytes)
+    - name: install
+      description: How the install went, "<seconds> <hit|miss|off> <errno or ->" (the first 64 bytes)
   volumes:
     - name: src
       emptyDir: {}
@@ -247,5 +249,6 @@ spec:
         take failed-tests 1500 "$(results.failed-tests.path)"
         take tests 200 "$(results.tests.path)"
         take fail-class 32 "$(results.fail-class.path)"
+        take install 64 "$(results.install.path)"
         echo "=== exit ${code} after $(( $(date +%s) - started ))s ==="
         exit "$code"

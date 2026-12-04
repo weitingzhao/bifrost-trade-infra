@@ -181,6 +181,20 @@ def test_run_passes_the_unit_on_and_reports_what_the_command_wrote(tmp_path):
     assert (tmp_path / 'results/tests').read_text() == 'a/b test k'
     assert (tmp_path / 'results/failed-tests').read_text() == 'x' * 1500
     assert (tmp_path / 'results/fail-class').read_text() == ''
+    assert (tmp_path / 'results/install').read_text() == ''
+
+
+def test_run_passes_the_install_word_on(tmp_path):
+    """I23 (2026-12-04): scripts/ci/unit-node's install word reaches the result as written."""
+    (tmp_path / 'unit/src/repo').mkdir(parents=True)
+    result = tmp_path / 'unit/result'
+    result.mkdir()
+    done = subprocess.run(['sh', str(step_script('run', tmp_path))], env={
+        **os.environ, 'UNIT_SRC': f'{tmp_path}/unit/src', 'UNIT_WORKDIR': 'repo',
+        'UNIT_COMMAND': 'echo "1 hit -" > "$UNIT_RESULT_DIR/install"',
+        'UNIT_SHARD_INDEX': '0', 'UNIT_SHARD_TOTAL': '1', 'UNIT_RESULT_DIR': str(result)})
+    assert done.returncode == 0
+    assert (tmp_path / 'results/install').read_text() == '1 hit -\n'
 
 
 @pytest.mark.parametrize('path', [PLAIN, WITH_DB])
@@ -192,7 +206,7 @@ def test_the_run_step_gets_the_unit_and_a_result_directory(path):
         '$(params.unit)', '$(params.task)', '$(params.plan-arg)', '/unit/result')
     assert {'name': 'result', 'mountPath': '/unit/result'} in run['volumeMounts']
     assert {'name': 'result', 'emptyDir': {}} in spec['volumes']
-    assert {r['name'] for r in spec['results']} >= {'failed-tests', 'tests', 'fail-class'}
+    assert {r['name'] for r in spec['results']} >= {'failed-tests', 'tests', 'fail-class', 'install'}
     assert all(p.get('default') == '' for p in spec['params'] if p['name'] in ('unit', 'task', 'plan-arg'))
 
 
