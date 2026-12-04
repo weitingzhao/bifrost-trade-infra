@@ -397,9 +397,9 @@ def test_test_console_runs_the_related_tests_and_every_test_that_reads_disk(tmp_
         assert r.returncode == 0, r.stderr
         (call,) = [l for l in r.stdout.splitlines() if l.startswith("npx ")]
         return call
-    assert ran("*") == ran(None) == "npx vitest run --maxWorkers=6"
+    assert ran("*") == ran(None) == "npx vitest run --maxWorkers=4"
     disk = ["src/a/__tests__/disk.test.ts", "src/a/__tests__/raw.test.tsx"]  # grep's order is the directory's
-    head = "npx vitest related --run --maxWorkers=6".split()
+    head = "npx vitest related --run --maxWorkers=4".split()
     call = ran("src/a/a.ts ../mcp/x.ts").split()
     assert call[:7] == head + ["src/a/a.ts", "../mcp/x.ts"] and sorted(call[7:]) == disk
     call = ran("none").split()
@@ -407,7 +407,7 @@ def test_test_console_runs_the_related_tests_and_every_test_that_reads_disk(tmp_
     # Positive control for the fallback: with no test that reads from disk, every test runs.
     for rel in ("src/a/__tests__/disk.test.ts", "src/a/__tests__/raw.test.tsx"):
         (console / rel).unlink()
-    assert ran("src/a/a.ts") == "npx vitest run --maxWorkers=6"
+    assert ran("src/a/a.ts") == "npx vitest run --maxWorkers=4"
 
 
 CASES = [
