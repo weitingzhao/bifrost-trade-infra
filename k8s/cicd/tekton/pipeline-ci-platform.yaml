@@ -392,17 +392,17 @@ spec:
               # while its node of sixteen was 5-17% used; the tests are 110 s of
               # the step's 172 s, and the step is what makes a run of everything
               # 202 s against 74 s for the Go side alone.
-              # Request 3, limit 6 since 2026-12-03: the pod is pinned to the
-              # node of its workspace PVC, and a six-CPU request waited 242 s at
-              # p90 to be scheduled (216 "Insufficient cpu" events in cicd);
-              # three is the midpoint between that queue and the 2026-10-11
-              # timeouts under a smaller share. Re-measure queue p90 and test
-              # timeouts before moving it again.
+              # Four since 2026-12-04: the pod is pinned to the node of its
+              # workspace PVC, and a six-CPU request waited 242 s at p90 to be
+              # scheduled (216 "Insufficient cpu" events in cicd). The request
+              # stays equal to the limit and --maxWorkers (test_console_gate):
+              # the 2026-10-11 timeouts came from a share below the workers.
+              # Re-measure queue p90 and step time before moving it again.
               requests:
-                cpu: "3"
+                cpu: "4"
                 memory: 1Gi
               limits:
-                cpu: "6"
+                cpu: "4"
                 memory: 4Gi
             env:
               - name: REUSE
@@ -489,11 +489,11 @@ spec:
               # Measured 2026-10-11: without it, 7 of 814 tests time out.
               if [ "${mode}" = all ]; then
                 echo "==> vitest run"
-                npx vitest run --maxWorkers=6
+                npx vitest run --maxWorkers=4
               else
                 echo "==> vitest related: ${changed:-no changed file} and $(printf '%s\n' "${read_disk}" | wc -l) tests that read from disk"
                 # shellcheck disable=SC2086
-                npx vitest related --run --maxWorkers=6 ${changed} ${read_disk}
+                npx vitest related --run --maxWorkers=4 ${changed} ${read_disk}
               fi
 
               echo "==> npm run build"

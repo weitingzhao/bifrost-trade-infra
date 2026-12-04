@@ -131,11 +131,11 @@ changed=""
 # Measured 2026-10-11: without it, 7 of 814 tests time out.
 if [ "${mode}" = all ]; then
   echo "==> vitest run"
-  npx vitest run --maxWorkers=6
+  npx vitest run --maxWorkers=4
 else
   echo "==> vitest related: ${changed:-no changed file} and $(printf '%s\\n' "${read_disk}" | wc -l) tests that read from disk"
   # shellcheck disable=SC2086
-  npx vitest related --run --maxWorkers=6 ${changed} ${read_disk}
+  npx vitest related --run --maxWorkers=4 ${changed} ${read_disk}
 fi
 
 echo "==> npm run build"
@@ -179,8 +179,8 @@ EXPECTED_CONSOLE = {
                 "image": "node:20-slim",
                 "volumeMounts": [{"name": "build-cache", "mountPath": "/ci-cache"}],
                 "computeResources": {
-                    "requests": {"cpu": "6", "memory": "1Gi"},
-                    "limits": {"cpu": "6", "memory": "4Gi"},
+                    "requests": {"cpu": "4", "memory": "1Gi"},
+                    "limits": {"cpu": "4", "memory": "4Gi"},
                 },
                 "env": [{"name": "REUSE", "value": "$(params.reuse)"},
                         {"name": "RUN_MODULES", "value": "$(params.run-modules)"},
@@ -757,12 +757,12 @@ class ConsoleGateTests(unittest.TestCase):
     def test_the_related_line_keeps_the_pin_and_its_exit(self) -> None:
         # 2026-11-21: branch runs narrowed to vitest related (CI line, LAW-5); the
         # narrowed line must not lose what the vitest run line is held to.
-        self.assertEqual(related_problems(CANONICAL, "6"), [])
-        related = "npx vitest related --run --maxWorkers=6 ${changed} ${read_disk}"
+        self.assertEqual(related_problems(CANONICAL, "4"), [])
+        related = "npx vitest related --run --maxWorkers=4 ${changed} ${read_disk}"
         self.assertIn(related, CANONICAL)
-        self.assertTrue(related_problems(CANONICAL.replace(related, related.replace(" --maxWorkers=6", "")), "6"))
-        self.assertTrue(related_problems(CANONICAL.replace(related, related + " || true"), "6"))
-        self.assertTrue(related_problems(CANONICAL.replace(related, related + "\n  npx vitest related --run x"), "6"))
+        self.assertTrue(related_problems(CANONICAL.replace(related, related.replace(" --maxWorkers=4", "")), "4"))
+        self.assertTrue(related_problems(CANONICAL.replace(related, related + " || true"), "4"))
+        self.assertTrue(related_problems(CANONICAL.replace(related, related + "\n  npx vitest related --run x"), "4"))
 
 
 if __name__ == "__main__":
