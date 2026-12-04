@@ -21,7 +21,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import tomllib
+try:
+    import tomllib
+except ImportError:  # the Mac minis' /usr/bin/python3 is 3.9; 2026-12-04 the checker died there before checking anything
+    tomllib = None
 
 CODEX_HOME = pathlib.Path(os.environ.get("CODEX_HOME", pathlib.Path.home() / ".codex"))
 ADAPTER = "agent-guard/codex-pretooluse.js"
@@ -227,6 +230,31 @@ def probe() -> list[str]:
     return fails
 
 
+def load_config(text: str) -> dict:
+    """config.toml as far as this checker reads it: top-level strings and [projects."<path>"] trust_level.
+    tomllib when there is one; without it (Python < 3.11) a reader for exactly those lines."""
+    if tomllib is not None:
+        return tomllib.loads(text)
+    import re
+    cfg: dict = {}
+    section = None
+    for line in text.splitlines():
+        line = line.strip()
+        head = re.fullmatch(r'\[(.+)\]', line)
+        if head:
+            m = re.fullmatch(r'projects\."(.+)"', head.group(1).strip())
+            section = cfg.setdefault('projects', {}).setdefault(m.group(1), {}) if m else False
+            continue
+        kv = re.fullmatch(r'([A-Za-z0-9_]+)\s*=\s*"([^"]*)"', line)
+        if not kv:
+            continue
+        if section is None:
+            cfg[kv.group(1)] = kv.group(2)
+        elif section is not False:
+            section[kv.group(1)] = kv.group(2)
+    return cfg
+
+
 def main() -> int:
     root = workspace_root()
     fails: list[str] = []
@@ -236,7 +264,7 @@ def main() -> int:
         print("\n".join("✗ " + f for f in fails))
         return 1
 
-    cfg = tomllib.loads((CODEX_HOME / "config.toml").read_text())
+    cfg = load_config((CODEX_HOME / "config.toml").read_text())
     if cfg.get("sandbox_mode") != "workspace-write":
         fails.append(f"sandbox_mode is {cfg.get('sandbox_mode')!r}, expected 'workspace-write'")
     if cfg.get("approval_policy") != "on-request":

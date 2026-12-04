@@ -102,5 +102,41 @@ class HookCoverage(unittest.TestCase):
         self.assertEqual(resp["result"]["data"][0]["hooks"][0]["trustStatus"], "untrusted")
 
 
+class ConfigWithoutTomllib(unittest.TestCase):
+    # 2026-12-04: on the Mac minis (/usr/bin/python3 3.9) the checker died on `import tomllib`, so the
+    # untrusted gate there went unreported. The fallback reads the same three things tomllib gives it.
+    TEXT = """# comment
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+model = "x"
+
+[projects."/Users/v/Desktop/stocks"]
+trust_level = "trusted"
+
+[hooks.state."/Users/v/.codex/hooks.json:pre_tool_use:0:0"]
+trusted_hash = "sha256:abc"
+
+[projects."/Users/v/agent-work"]
+trust_level = "untrusted"
+"""
+
+    def test_fallback_matches_tomllib_on_what_the_checker_reads(self):
+        with patch.object(guard, "tomllib", None):
+            cfg = guard.load_config(self.TEXT)
+        self.assertEqual(cfg["sandbox_mode"], "workspace-write")
+        self.assertEqual(cfg["approval_policy"], "on-request")
+        self.assertEqual(cfg["projects"]["/Users/v/Desktop/stocks"]["trust_level"], "trusted")
+        self.assertEqual(cfg["projects"]["/Users/v/agent-work"]["trust_level"], "untrusted")
+        self.assertNotIn("trusted_hash", cfg, "keys under other tables stay out of the top level")
+        try:
+            import tomllib  # noqa: F401
+        except ImportError:
+            return
+        real = guard.load_config(self.TEXT)
+        for key in ("sandbox_mode", "approval_policy"):
+            self.assertEqual(real[key], cfg[key])
+        self.assertEqual(real["projects"], cfg["projects"])
+
+
 if __name__ == "__main__":
     unittest.main()
