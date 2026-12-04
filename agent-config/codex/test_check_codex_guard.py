@@ -110,13 +110,13 @@ sandbox_mode = "workspace-write"
 approval_policy = "on-request"
 model = "x"
 
-[projects."/Users/v/Desktop/stocks"]
+[projects."/ws/v/Desktop/stocks"]
 trust_level = "trusted"
 
-[hooks.state."/Users/v/.codex/hooks.json:pre_tool_use:0:0"]
+[hooks.state."/ws/v/.codex/hooks.json:pre_tool_use:0:0"]
 trusted_hash = "sha256:abc"
 
-[projects."/Users/v/agent-work"]
+[projects."/ws/v/agent-work"]
 trust_level = "untrusted"
 """
 
@@ -125,8 +125,8 @@ trust_level = "untrusted"
             cfg = guard.load_config(self.TEXT)
         self.assertEqual(cfg["sandbox_mode"], "workspace-write")
         self.assertEqual(cfg["approval_policy"], "on-request")
-        self.assertEqual(cfg["projects"]["/Users/v/Desktop/stocks"]["trust_level"], "trusted")
-        self.assertEqual(cfg["projects"]["/Users/v/agent-work"]["trust_level"], "untrusted")
+        self.assertEqual(cfg["projects"]["/ws/v/Desktop/stocks"]["trust_level"], "trusted")
+        self.assertEqual(cfg["projects"]["/ws/v/agent-work"]["trust_level"], "untrusted")
         self.assertNotIn("trusted_hash", cfg, "keys under other tables stay out of the top level")
         try:
             import tomllib  # noqa: F401
