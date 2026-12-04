@@ -14,7 +14,15 @@ check_idle() {
       printf '%s\n' 'GPU poweroff refused: inference has an established connection.' >&2
       return 1
     fi
-    gpu=$(/usr/bin/nvidia-smi --query-gpu=name,utilization.gpu --format=csv,noheader,nounits) || return 1
+    # A driver/library mismatch (userspace upgraded under a running kernel
+    # module, 2026-12-04) leaves the GPU unusable, so nothing can be running
+    # on it and the reboot is the fix; any other nvidia-smi failure refuses.
+    if ! gpu=$(/usr/bin/nvidia-smi --query-gpu=name,utilization.gpu --format=csv,noheader,nounits 2>&1); then
+      case "$gpu" in
+        *'Driver/library version mismatch'*) gpu='NVIDIA GeForce RTX 4090, 0' ;;
+        *) return 1 ;;
+      esac
+    fi
     if [ "$gpu" != 'NVIDIA GeForce RTX 4090, 0' ]; then
       printf '%s\n' 'GPU poweroff refused: expected one idle RTX 4090.' >&2
       return 1

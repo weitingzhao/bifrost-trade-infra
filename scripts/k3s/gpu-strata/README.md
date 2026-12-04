@@ -43,3 +43,12 @@ Real harness sessions peaked at 30–45K tokens. About 15 KB of KV per token (0.
 Wake: platform `wake_compute_node` (WOL job). Poweroff: platform `poweroff_compute_node` (tier D) or the
 Console Command page; it checks the host is idle first. Nothing powers the 4090 off automatically when idle
 (the old 01 service that tried, and always failed, was retired by #708).
+
+## NVIDIA driver is not auto-upgraded
+
+`51bifrost-no-auto-nvidia` goes to `/etc/apt/apt.conf.d/` on the 4090. Automatic
+upgrades of the NVIDIA packages replaced the userspace under the running kernel
+module on 2026-12-04 and Strata could not load until a reboot. Upgrade the driver by
+hand (`sudo apt-get install --only-upgrade 'nvidia-*' 'libnvidia-*'`) and reboot in
+the same step. Check: `unattended-upgrade --dry-run -d 2>&1 | grep -i nvidia` lists
+them as blacklisted.

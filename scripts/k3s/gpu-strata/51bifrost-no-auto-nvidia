@@ -1,0 +1,9 @@
+// Installed at /etc/apt/apt.conf.d/51bifrost-no-auto-nvidia on gpu-server (ubt-ai-4090).
+// unattended-upgrades swapped the NVIDIA userspace under the running kernel
+// module on 2026-12-04 (NVML driver/library mismatch; Strata down until reboot).
+// The driver now moves only by hand, together with a planned reboot.
+Unattended-Upgrade::Package-Blacklist {
+    "nvidia-";
+    "libnvidia-";
+    "xserver-xorg-video-nvidia-";
+};
