@@ -11,7 +11,9 @@ queued one, at most one at a time:
 2. clone the repository from Gitea into ~/agent-work/local-w-<id>/, branch from origin/main;
 3. `opencode run` with the order as its prompt, under a time cap (I38 used 2400 s);
 4. no change: deliver that; a change: commit it with Work and Change-Id trailers, push
-   refs/heads/ready/local-w-<id>, wait for the bifrost-land run of that commit, deliver its outcome.
+   refs/heads/ready/local-w-<id> and park the order in <work>/local-pending/ without waiting, so the GPU takes
+   the next order; every tick first checks each parked order's bifrost-land run (one 5 s call) and delivers its
+   outcome once it finished, or as not landed after LAND_GIVE_UP seconds.
 5. idle (6-compute/I44; the compute line sets the policy): no queued order, the last one delivered IDLE_OFF
    seconds ago and Strata up: poweroff_compute_node gpu-server, at most once per tick. Only while the
    platform's public catalog says that poweroff is tier B for gpu-server: at D the call would put a card on
@@ -56,6 +58,7 @@ GPU_NODE = os.environ.get('BIFROST_GPU_NODE', 'gpu-server')
 LANDING_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
 WAKE_EVERY = 900
 IDLE_OFF = 1800
+LAND_GIVE_UP = 1800
 ACTIONS_URL = os.environ.get('BIFROST_ACTIONS_URL', 'http://192.168.10.100:30876/api/v1/actions')
 DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
 
@@ -281,35 +284,51 @@ def execute(task, session, work, cap):
         raise RuntimeError('commit failed: ' + r.stderr.strip()[-300:])
     sha = run(['git', 'rev-parse', 'HEAD'], repo).stdout.strip()
     git_retry(['git', 'push', '-q', 'origin', f'{sha}:refs/heads/ready/{branch}'], repo)
-    land = wait_land(sha, session)
+    # The land run takes minutes; the runner does not wait for it here, so the GPU can take the next order.
+    return {'pending': {'task_id': tid, 'from': task['from'], 'sha': sha, 'branch': branch, 'title': title,
+                        'stat': stat, 'where': where, 'cost': cost, 'pushed_at': time.time()}}
+
+
+def land_parts(rec, land):
+    """The deliver parts for a pushed order once its land run is known (or given up on)."""
     outcome = (land.get('results') or {}).get('outcome') or land.get('status')
     landed = outcome == 'landed'
+    waited = int(time.time() - rec.get('pushed_at', time.time()))
     return {
-        'done': ('Landed' if landed else 'Pushed, not landed') + f': {title}',
-        'evidence': f"commit {sha} on ready/{branch}; bifrost-land {land.get('run')} {land.get('status')} outcome={outcome}"
-                    f" refusal={(land.get('results') or {}).get('refusal', '')}\n{stat}",
-        'where': where + f'; Gitea ready/{branch}; Ops delivery bifrost-land',
+        'done': ('Landed' if landed else 'Pushed, not landed') + f": {rec['title']}",
+        'evidence': f"commit {rec['sha']} on ready/{rec['branch']}; bifrost-land {land.get('run')} {land.get('status')} outcome={outcome}"
+                    f" refusal={(land.get('results') or {}).get('refusal', '')}\n{rec['stat']}",
+        'where': rec['where'] + f"; Gitea ready/{rec['branch']}; Ops delivery bifrost-land",
         'unverified': 'The order\'s acceptance was judged by the model and CI only; the runner ran no other check'
-                      + ('' if land.get('finished') else '; the land run had not finished after 900 s'),
-        'cost': cost,
+                      + ('' if land.get('finished') else f'; the land run had not finished {waited} s after the push'),
+        'cost': rec['cost'],
         'after': 'Accept or return the task; a refused landing is read from the land run' if not landed else 'Accept or return the task',
     }
 
 
-def wait_land(sha, session, total=900, step=45, clock=time.monotonic):
-    """The land run for sha, waited in short calls: one MCP request is cut off at 60 s (MCP error -32001), so each
-    call waits at most step seconds and the loop stops when the run finished or total passed. A call that fails
-    (not found yet, a timeout) is retried until then."""
-    end = clock() + total
-    land = {}
-    while True:
+def pending_dir(work):
+    return pathlib.Path(work) / 'local-pending'
+
+
+def settle_pending(a, give_up=LAND_GIVE_UP):
+    """Deliver each pushed order whose land run finished (or that waited past give_up); one short call each."""
+    n = 0
+    for f in sorted(pending_dir(a.work).glob('*.json')):
+        rec = json.loads(f.read_text())
         try:
             land = mcp([{'tool': 'wait_for_pipeline_run', 'args': {
-                'pipeline': 'bifrost-land', 'revision': sha, 'timeout_seconds': step}}], session)[0]
-        except RuntimeError as e:
+                'pipeline': 'bifrost-land', 'revision': rec['sha'], 'timeout_seconds': 5}}], a.session)[0]
+        except RuntimeError as e:  # not found yet, a timeout: ask again next time
             land = {'status': 'unknown', 'error': str(e)[-200:]}
-        if land.get('finished') or clock() >= end:
-            return land
+        if not land.get('finished') and time.time() - rec['pushed_at'] < give_up:
+            continue
+        parts = land_parts(rec, land)
+        mcp([{'tool': 'send_message', 'args': {'to': rec['from'], 'type': 'deliver', 'task_id': rec['task_id'],
+             'summary': f"local: {parts['done']}"[:200], 'deliver': parts}}], a.session)
+        f.unlink()
+        (pathlib.Path(a.work) / 'local-runner.last').touch()
+        n += 1
+    return n
 
 
 def poweroff_is_b(url=ACTIONS_URL, opener=urllib.request.urlopen):
@@ -352,6 +371,8 @@ def idle_poweroff(a, now=None):
 
 
 def tick(a):
+    if a.go:
+        settle_pending(a)
     tasks = mcp([{'tool': 'list_tasks', 'args': {'state': 'open'}}], a.session)[0]['tasks']
     queued = sorted((t for t in tasks if t['to'] == f'thread:{a.session}' and t['state'] == 'queued'),
                     key=lambda t: t.get('position') or 0)
@@ -388,6 +409,11 @@ def tick(a):
     except Exception as e:  # deliver the failure; a silent claimed task waits forever
         parts = {'done': 'Failed: ' + str(e)[:800], 'evidence': 'local-runner exception', 'where': 'mini-01 ' + a.work,
                  'unverified': 'Everything after the failure', 'cost': 'One local run', 'after': 'Station reads the run dir'}
+    if 'pending' in parts:
+        d = pending_dir(a.work)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{task['task_id']}.json").write_text(json.dumps(parts['pending']))
+        return 'pushed'
     mcp([{'tool': 'send_message', 'args': {'to': task['from'], 'type': 'deliver', 'task_id': task['task_id'],
          'summary': f"local: {parts['done']}"[:200], 'deliver': parts}}], a.session)
     pathlib.Path(a.work).mkdir(parents=True, exist_ok=True)

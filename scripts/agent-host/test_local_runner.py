@@ -228,7 +228,10 @@ class Runner(unittest.TestCase):
             with patch.object(lr, 'GITEA', str(origin)), \
                  patch.dict(lr.os.environ, {'PATH': f"{bindir}:{lr.os.environ['PATH']}"}), \
                  patch.object(lr, 'mcp', side_effect=lambda c, s: calls.extend(c) or [land]):
-                parts = lr.execute(TASK, 'local_runner', str(t / 'work'), 30)
+                rec = lr.execute(TASK, 'local_runner', str(t / 'work'), 30)['pending']
+            self.assertEqual(calls, [], 'execute does not wait for the land run')
+            parts = lr.land_parts(rec, land)
+            calls.append({'args': {'revision': rec['sha']}})
             self.assertTrue(parts['done'].startswith('Landed'))
             branch = 'ready/local-w-' + lr.slug(TASK['task_id'])
             sha = subprocess.run(['git', '-C', str(origin), 'rev-parse', branch], capture_output=True, text=True).stdout.strip()
@@ -284,25 +287,47 @@ class Runner(unittest.TestCase):
         self.assertEqual(json.loads(env['OPENCODE_CONFIG_CONTENT']), {'provider': {'strata': {'options': {'baseURL': 'http://127.0.0.1:9/v1'}}}})
 
     # 2026-12-04 fourth local order (I43): the change landed (024faa06) but the runner reported a failure, because
-    # one 900 s wait_for_pipeline_run call was cut off by the MCP client at 60 s. It now waits in short calls.
-    def test_wait_land_polls_in_short_calls_and_survives_a_timeout(self):
-        replies = [RuntimeError('MCP error -32001: Request timed out'), {'finished': False},
-                   {'finished': True, 'status': 'Succeeded', 'results': {'outcome': 'landed'}}]
-        seen = []
+    # one 900 s wait_for_pipeline_run call was cut off by the MCP client at 60 s; and the GPU idled while the runner
+    # waited for CI. A pushed order is now parked and delivered by a later tick, one 5 s call per check.
+    def test_pushed_order_is_parked_then_delivered_when_land_finishes(self):
+        with tempfile.TemporaryDirectory() as t:
+            rec = {'task_id': TASK['task_id'], 'from': 'thread:desk', 'sha': 'a' * 40, 'branch': 'local-w-x', 'title': 'x',
+                   'stat': '1 file', 'where': 'w', 'cost': 'c', 'pushed_at': lr.time.time()}
+            calls = []
+            with patch.object(lr, 'execute', return_value={'pending': rec}), \
+                 patch.object(lr, 'strata_up', return_value=True), \
+                 patch.object(lr, 'mcp', side_effect=platform([TASK], calls)):
+                self.assertEqual(lr.tick(args(work=t)), 'pushed')
+            self.assertFalse([c for c in calls if c['tool'] == 'send_message'])
+            self.assertTrue((lr.pending_dir(t) / f"{TASK['task_id']}.json").exists())
+            answers = [RuntimeError('MCP error -32001'), {'finished': False},
+                       {'finished': True, 'run': 'land-1', 'status': 'Succeeded', 'results': {'outcome': 'landed'}}]
+            sent = []
 
-        def fake(calls, session):
-            seen.append(calls[0]['args']['timeout_seconds'])
-            r = replies.pop(0)
-            if isinstance(r, Exception):
-                raise r
-            return [r]
-        with patch.object(lr, 'mcp', side_effect=fake):
-            land = lr.wait_land('a' * 40, 's')
-        self.assertTrue(land['finished'])
-        self.assertTrue(all(t < 60 for t in seen) and len(seen) == 3)
-        t = iter(range(0, 10000, 500))
-        with patch.object(lr, 'mcp', side_effect=lambda c, s: [{'finished': False}]):
-            self.assertFalse(lr.wait_land('a' * 40, 's', total=900, clock=lambda: next(t))['finished'])
+            def fake(c, s):
+                if c[0]['tool'] == 'send_message':
+                    sent.append(c[0]['args'])
+                    return [{}]
+                self.assertLess(c[0]['args']['timeout_seconds'], 60)
+                r = answers.pop(0)
+                if isinstance(r, Exception):
+                    raise r
+                return [r]
+            with patch.object(lr, 'mcp', side_effect=fake):
+                a = args(work=t)
+                self.assertEqual(lr.settle_pending(a), 0)
+                self.assertEqual(lr.settle_pending(a), 0)
+                self.assertEqual(lr.settle_pending(a), 1)
+            self.assertTrue(sent[0]['deliver']['done'].startswith('Landed'))
+            self.assertEqual(sent[0]['task_id'], TASK['task_id'])
+            self.assertFalse(list(lr.pending_dir(t).glob('*.json')))
+            # control: an unfinished run past the give-up time is delivered as not landed
+            (lr.pending_dir(t) / 'm_old.json').write_text(json.dumps({**rec, 'task_id': 'm_old', 'pushed_at': 0}))
+            sent.clear()
+            answers[:] = [{'finished': False}]
+            with patch.object(lr, 'mcp', side_effect=fake):
+                self.assertEqual(lr.settle_pending(args(work=t)), 1)
+            self.assertTrue(sent[0]['deliver']['done'].startswith('Pushed, not landed'))
 
 if __name__ == '__main__':
     unittest.main()
