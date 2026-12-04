@@ -6,12 +6,12 @@ description: >-
   where CI fails, whether anything stands out, for a trend or who takes the most, how long runs or queues take,
   what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v4 12-04
+  试点：CI 线（3-4-verify-release-ci）。 版本 v5 12-04
 ---
 
 # 用块回答进展
 
-版本 v4 12-04。这页正文一个会话只载入一次，之后改了你不会知道：harness 列出的简介末尾的版本记号和这里不一样时，重新调一次这个 Skill 再答。
+版本 v5 12-04。这页正文一个会话只载入一次，之后改了你不会知道：harness 列出的简介末尾的版本记号和这里不一样时，重新调一次这个 Skill 再答。
 
 两种用法，先分清是哪种：
 
@@ -105,6 +105,7 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 - 做法：调 MCP `put_brief_note`（`text` 纯文本，最多 4000 字），拿回 `b_token`（`note-<id>`），写进地址的 `b` 里你要它出现的位置，例如 `#brief?b=ci-highlights,note-<id>,ci-failures`。页面把它框出来，写明哪个会话、什么时间写的，并注明里面的数是你的自述、不是读数（LAW-8）。文字块只增不改：要改就再交一次，拿新 id；页面显示 90 天内的文字块。
 - 工具列表里 `put_brief_note` 是延迟加载的名字（只有名字、没有参数）时，用 ToolSearch 取（`select:mcp__bifrost-platform__put_brief_note`），取到就能调，不用重连 MCP。列表里根本没有这个名字，说明 MCP 进程是 12-04 15:42 CT 之前起的：用 `put_artifact`（`kind` 写 `brief`，`media_type` 写 `application/json`，`content` 写 `{"kind":"brief-note","text":"…"}`），id 取回执 `artifact_id` 去掉 `sha256:` 后的前 12 位。别的 harness 也这样做。
 - 只有这两样都用不了时，才把话写在对话里，并写明为什么没交成文字块。
+- 文字块里要讲「变好、变差、升了、降了」时，先让地址的 `days` 和你要讲的那段时间对上：你知道的是昨天的事，就用 `days=1`，并在 `put_brief_note` 里带同一个 `days`（工具的参数里有 `days` 时；页面会标出这块是按几天写的，和页面窗口不同时会提醒）。对不上或拿不准方向，就读要用的那一两行再写（这属于表里第二种用法）。只讲原因、做过什么、建议，不提方向的，照旧不用读。
 - 交完自己打开地址看一眼：框里有你的正文才算成。框里写「not shown」时，照它写的原因办。
 - 不重抄页面上的数。要指一个数，写它在哪块哪行（「ci-failures 的 test-console 那行」）。
 - 页面写「not measured」或「too few」的，就是没量，不要自己补算；写「not read here」的，是 STG 没有 PROD 的记录，换 PROD 地址看。
