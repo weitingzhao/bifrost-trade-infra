@@ -119,11 +119,14 @@ spec:
         - name: source
           workspace: build-context
     # 76 runs to 2026-12-03: 1-5 min, one 17.8 min; run 1796335737 hung in npm ci for
-    # 15 min until its Pod was deleted. A stuck install is cut at 12 min and the build
-    # runs once more (kaniko pushes to the candidate tag, so a second run is harmless).
+    # 15 min until its Pod was deleted. A stuck install is cut and the build runs once
+    # more (kaniko pushes to the candidate tag, so a second run is harmless). 6 min, not
+    # 12: 83 green runs to 2026-12-04 had p50 73 s, p90 166 s, longest single try 300 s,
+    # and run 1796377856 hung 11 min in npm ci, under the old 12 min, until its Pod was
+    # deleted by hand.
     - name: build-platform-console
       runAfter: [clone-platform, clone-ui, clone-infra]
-      timeout: 12m
+      timeout: 6m
       retries: 1
       taskRef:
         name: bifrost-kaniko-platform-console-stg

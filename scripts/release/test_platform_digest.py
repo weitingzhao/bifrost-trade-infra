@@ -213,7 +213,8 @@ build-platform-console:
   name: build-platform-console
   runAfter: [clone-platform, clone-ui, clone-infra]
   # 2026-12-03, run 1796335737 hung in npm ci for 15 min: a stuck build is cut and run once more.
-  timeout: 12m
+  # 2026-12-04, run 1796377856 hung 11 min, under 12: cut at 6 (longest green try 300 s of 83).
+  timeout: 6m
   retries: 1
   taskRef:
     name: bifrost-kaniko-platform-console-stg
