@@ -242,3 +242,25 @@ def test_a_ready_push_never_reuses_an_increment():
     to_main = copy.deepcopy(ready)
     to_main['metadata']['labels']['triggers.tekton.dev/trigger'] = 'platform-ci'
     assert M['select']([incremental()], to_main, IDENTITIES, 'repo', '') is not None
+
+
+def test_a_ready_push_never_reuses_a_run_that_named_a_base():
+    # 2026-12-04, land-48vfh and land-b4rm5: bifrost-platform 5448ab211 pushed again to
+    # ready/ after main moved; the run reused ci-platform-7dp9x, a console-scope original
+    # whose base-commit was the old main 477eadefe, and the landing refused it each time.
+    ready = {'metadata': {'creationTimestamp': CURRENT['metadata']['creationTimestamp'],
+                          'labels': {'bifrost.io/trigger': 'gitea-webhook',
+                                     'triggers.tekton.dev/trigger': 'platform-ci-ready'}}}
+    console = candidate()
+    results = console['status']['results']
+    next(r for r in results if r['name'] == 'api-scope')['value'] = 'console'
+    results.append({'name': 'base-commit', 'value': '477eadefe0b56b2f8020c4ed4f2b6245d49fc968'})
+    assert M['select']([console], ready, IDENTITIES, 'repo', '') is None
+    # Positive control for the case above: the push to main still reuses it, and a ready
+    # push still reuses a whole-suite run that named no base.
+    assert M['select']([console], CURRENT, IDENTITIES, 'repo', '') == console
+    for no_base in ('none', None):
+        whole = candidate()
+        if no_base:
+            whole['status']['results'].append({'name': 'base-commit', 'value': no_base})
+        assert M['select']([whole], ready, IDENTITIES, 'repo', '') == whole

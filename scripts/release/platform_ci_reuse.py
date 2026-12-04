@@ -1,6 +1,7 @@
 """Select an original green platform run; API failures deliberately mean fresh CI."""
 import json
 import os
+import re
 import ssl
 import urllib.request
 from datetime import datetime
@@ -64,6 +65,22 @@ def same_increment(current):
     return params.get('api-scope-request', '') != 'full'
 
 
+def judged_on_old_main(current, results):
+    # 2026-12-04 (land-48vfh, land-b4rm5): a ready/ push reused ci-platform-7dp9x, a
+    # console-scope run that named main 477eadefe as its base; main had moved, the landing
+    # counted the run stale, and a push of the same commit again reused it again. Any
+    # original naming a base commit was judged against main as it was then, whatever its
+    # scope, so a ready push runs fresh rather than inherit that base. A whole-suite run
+    # with no base ('none' or absent) still counts on any main and is still reused.
+    try:
+        labels = current.get('metadata', {}).get('labels') or {}
+    except AttributeError:
+        return True
+    if labels.get('triggers.tekton.dev/trigger') != 'platform-ci-ready':
+        return False
+    return re.fullmatch(r'[0-9a-f]{40}', results.get('base-commit', '')) is not None
+
+
 def select(runs, current, identities, repo, base):
     matches = []
     for run in runs:
@@ -78,7 +95,8 @@ def select(runs, current, identities, repo, base):
                     or any(results.get(k) != v for k, v in identities.items())
                     or results.get('api-scope') not in ('full', 'console', 'incremental')
                     or any(k not in results for k in FIELDS)
-                    or (results['api-scope'] == 'incremental' and not same_increment(current))):
+                    or (results['api-scope'] == 'incremental' and not same_increment(current))
+                    or judged_on_old_main(current, results)):
                 continue
             matches.append(run)
         except (KeyError, TypeError, ValueError):
