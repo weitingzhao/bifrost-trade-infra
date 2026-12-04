@@ -30,7 +30,7 @@ class SeatCard(unittest.TestCase):
         shutil.copy(HERE.parents[1] / 'scripts/render-card.py', ac / 'scripts/render-card.py')
         (ac / 'charters/seats.yaml').write_text(textwrap.dedent(f'''\
             seats:
-              - {{id: t1, name: test, charter: t1.md, domain: "99", kind: owner, harness: claude, session: {SID}}}
+              - {{id: t1, name: test, title: "9 Test 测试", charter: t1.md, domain: "99", kind: owner, harness: claude, session: {SID}}}
             '''))
         (ac / 'charters/cards/t1.yaml').write_text(textwrap.dedent('''\
             as_of: 2026-11-21
@@ -230,3 +230,28 @@ class PlatformCard(unittest.TestCase):
         with mock.patch.object(self.m, 'reporter_token', lambda: 'x'), mock.patch.object(self.m, 'STATE', self.tmp), \
                 mock.patch.object(self.m.urllib.request, 'urlopen', fake):
             self.assertIsNone(self.m.platform_card('local_abc'))
+
+
+class SessionTitle(SeatCard):
+    """Origin: 2026-12-03, the Owner could not match people on Crew: a seat's thread had one name in the sidebar
+    and another on Ops. The roster's title is the one display name, and a new session takes it as its title."""
+
+    def run_raw(self, payload):
+        env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
+        env['CLAUDE_CODE_HOST_SESSION_ID'] = SID
+        env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'
+        r = subprocess.run([sys.executable, str(self.hook)], input=payload, capture_output=True, text=True, env=env)
+        return json.loads(r.stdout)['hookSpecificOutput'] if r.stdout.strip() else {}
+
+    def test_a_new_session_takes_the_roster_title(self):
+        out = self.run_raw('{"hook_event_name":"SessionStart","source":"startup"}')
+        self.assertEqual(out.get('sessionTitle'), '9 Test 测试')
+
+    def test_a_custom_title_is_never_overwritten(self):
+        # Control of test_a_new_session_takes_the_roster_title: the person renamed the session.
+        out = self.run_raw('{"hook_event_name":"SessionStart","source":"startup","session_title":"mine"}')
+        self.assertNotIn('sessionTitle', out)
+
+    def test_compact_does_not_retitle(self):
+        out = self.run_raw('{"hook_event_name":"SessionStart","source":"compact"}')
+        self.assertNotIn('sessionTitle', out)

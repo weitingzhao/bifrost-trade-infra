@@ -97,6 +97,26 @@ def card_lines(seat, card):
     return lines
 
 
+SEAT_TITLES = {}
+TITLE_SOURCES = ('startup', 'resume', 'fork')
+
+
+def session_title(payload, session_id, seat):
+    """The seat's display name (the roster's title) as this session's title, at SessionStart only, and only
+    when the session has no title of its own yet (session_title in the input is a custom one: a rename by the
+    person or by --name is never overwritten). A seat with no title in the roster leaves the title alone."""
+    if payload.get('hook_event_name') != 'SessionStart' or payload.get('source') not in TITLE_SOURCES:
+        return None
+    if payload.get('session_title') or not session_id:
+        return None
+    title = SEAT_TITLES.get(session_id)
+    if not title and seat and SEATS.is_file():
+        import yaml
+        row = next((x for x in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []) if x.get('id') == seat), {})
+        title = row.get('title')
+    return str(title) if title else None
+
+
 def card_cache(session_id):
     return STATE / ('card-' + hashlib.sha256(session_id.encode()).hexdigest()[:16] + '.json')
 
@@ -120,6 +140,8 @@ def platform_card(session_id):
         card_cache(session_id).write_text(json.dumps(card, ensure_ascii=False))
     except OSError:
         pass
+    if seat.get('title'):
+        SEAT_TITLES[session_id] = str(seat['title'])
     roster = doc.get('roster') or {}
     return '\n'.join(card_lines(seat, card) + [
         f"（卡由平台现算：名册 {roster.get('repo', '')}@{str(roster.get('commit', ''))[:8]}，hash {str(doc.get('hash', ''))[:12]}）"])
@@ -248,10 +270,17 @@ def context_for(payload, session_id):
 def main():
     try:
         payload = json.loads(sys.stdin.read() or '{}')
-        text = context_for(payload, os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', ''))
-        if text:
-            print(json.dumps({'hookSpecificOutput': {
-                'hookEventName': payload.get('hook_event_name'), 'additionalContext': text}}, ensure_ascii=False))
+        sid = os.environ.get('CLAUDE_CODE_HOST_SESSION_ID', '')
+        text = context_for(payload, sid)
+        out = {'hookEventName': payload.get('hook_event_name'), 'additionalContext': text} if text else {}
+        try:
+            title = session_title(payload, sid, seat_for(sid))
+        except Exception:
+            title = None
+        if title:
+            out.update({'hookEventName': payload.get('hook_event_name'), 'sessionTitle': title})
+        if out:
+            print(json.dumps({'hookSpecificOutput': out}, ensure_ascii=False))
     except Exception:
         pass
     return 0
