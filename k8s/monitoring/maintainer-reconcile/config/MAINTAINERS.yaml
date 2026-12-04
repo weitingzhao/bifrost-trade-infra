@@ -294,7 +294,7 @@ maintainers:
     members:
       - research_ensure_partitions_schedule
   - id: dagster/sensors/failure-alerts
-    what: "Run-failure and asset-check sensors. Both RUNNING. They POST alerts into Alertmanager; they do not fix the run."
+    what: "Alert sensors. bifrost_alert_delivery is RUNNING: it drains research's durable alert outbox into Alertmanager with retries (TD-304). The two older direct-POST sensors stay defined but default STOPPED. None of them fixes the run."
     runs_on: cluster:research/dagster
     schedule: "daemon sensor tick"
     env: prod
@@ -302,6 +302,7 @@ maintainers:
     detected_by: BifrostDagsterDaemonHeartbeatStale
     status: active
     members:
+      - bifrost_alert_delivery
       - bifrost_run_failure_alert
       - bifrost_asset_check_alert
   - id: platform/prod/ib-autorepair
