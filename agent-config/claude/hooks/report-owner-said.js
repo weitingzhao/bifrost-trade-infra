@@ -98,8 +98,57 @@ function ownerText(rec) {
   return redact(text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim())
 }
 
+/**
+ * The Owner's typed text in a Codex rollout record, or null. Only parts the rollout marks user.text are his: the
+ * AGENTS.md block, the environment context and a hook's continuation prompt are other kinds. The record id is
+ * msg_<uuid>; the platform keys the message by that uuid.
+ */
+function codexRecord(rec) {
+  const p = rec && rec.type === 'response_item' && rec.payload
+  if (!p || p.type !== 'message' || p.role !== 'user' || !Array.isArray(p.content)) return null
+  const kinds = (p.internal_chat_message_metadata_passthrough || {}).content_item_kinds || []
+  const text = p.content
+    .filter((c, i) => kinds[i] === 'user.text' && c && typeof c.text === 'string')
+    .map((c) => c.text)
+    .join('\n')
+    .trim()
+  const id = String(p.id || '').replace(/^msg_/, '')
+  if (!text || !UUID.test(id) || !rec.timestamp) return null
+  return { message_id: id, said_at: rec.timestamp, text: redact(text) }
+}
+
+function claudeRecord(line) {
+  if (!line.includes('"type":"user"') || !line.includes('"human"')) return null
+  const rec = JSON.parse(line)
+  const text = ownerText(rec)
+  return text && UUID.test(rec.uuid || '') && rec.timestamp ? { message_id: rec.uuid, said_at: rec.timestamp, text } : null
+}
+
+function codexLine(line) {
+  return line.includes('"role":"user"') ? codexRecord(JSON.parse(line)) : null
+}
+
+/**
+ * The Codex session id when the rollout is one the Owner types into (the desktop app or the terminal UI), else ''.
+ * A dispatched `codex exec` (source exec) carries a brief another agent wrote, and a subagent's source is an object:
+ * neither is his.
+ */
+function codexSession(file) {
+  try {
+    const fd = fs.openSync(file, 'r')
+    const buf = Buffer.alloc(64 * 1024)
+    const n = fs.readSync(fd, buf, 0, buf.length, 0)
+    fs.closeSync(fd)
+    const meta = JSON.parse(buf.toString('utf8', 0, n).split('\n')[0])
+    const p = meta.type === 'session_meta' ? meta.payload || {} : {}
+    return (p.source === 'vscode' || p.source === 'cli') && UUID.test(p.id || '') ? p.id : ''
+  } catch {
+    return ''
+  }
+}
+
 /** The Owner's messages appended since st.offset; advances st.offset to the last complete line. */
-function scan(file, st) {
+function scan(file, st, parse = claudeRecord) {
   const out = []
   let size
   try {
@@ -120,11 +169,9 @@ function scan(file, st) {
       const lines = (carry + buf.toString('utf8', 0, n)).split('\n')
       carry = lines.pop()
       for (const line of lines) {
-        if (!line.includes('"type":"user"') || !line.includes('"human"')) continue
         try {
-          const rec = JSON.parse(line)
-          const text = ownerText(rec)
-          if (text && UUID.test(rec.uuid || '') && rec.timestamp) out.push({ message_id: rec.uuid, said_at: rec.timestamp, text })
+          const m = parse(line)
+          if (m) out.push(m)
         } catch {
           // a line that is not JSON is not a message
         }
@@ -137,16 +184,17 @@ function scan(file, st) {
   return out
 }
 
-async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, env = process.env } = {}) {
+async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, env = process.env, harness = 'claude' } = {}) {
   const transcriptPath = payload && payload.transcript_path
   if (!transcriptPath) return { sent: 0, why: 'no transcript_path' }
-  const id = path.basename(transcriptPath, '.jsonl')
-  if (!UUID.test(id)) return { sent: 0, why: 'not a session transcript' }
+  const codex = harness === 'codex'
+  const id = codex ? codexSession(transcriptPath) : path.basename(transcriptPath, '.jsonl')
+  if (!UUID.test(id)) return { sent: 0, why: codex ? 'not a session the Owner types into' : 'not a session transcript' }
   const stateFile = home('.cache', 'bifrost', 'owner-said.json')
   const state = readState(stateFile)
   const st = state[id] || {}
   const before = st.offset
-  const said = scan(transcriptPath, st)
+  const said = scan(transcriptPath, st, codex ? codexLine : claudeRecord)
   if (said.length === 0) {
     state[id] = st
     writeState(stateFile, state)
@@ -154,12 +202,12 @@ async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, e
   }
   const tok = token()
   if (!tok) return { sent: 0, why: 'no reporter token' } // offset not kept: read again once a token is there
-  const thread = LOCAL.test(env.CLAUDE_CODE_HOST_SESSION_ID || '') ? env.CLAUDE_CODE_HOST_SESSION_ID : undefined
+  const thread = !codex && LOCAL.test(env.CLAUDE_CODE_HOST_SESSION_ID || '') ? env.CLAUDE_CODE_HOST_SESSION_ID : undefined
   const host = (os.hostname().split('.')[0] || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || undefined
   const base = (env.PLATFORM_LINEAGE_URL || DEFAULT_URL).replace(/\/+$/, '')
   let sent = 0
   for (let i = 0; i < said.length; i += BATCH) {
-    const messages = said.slice(i, i + BATCH).map((m) => ({ ...m, transcript: id, thread, host }))
+    const messages = said.slice(i, i + BATCH).map((m) => ({ ...m, transcript: id, thread, host, harness: codex ? 'codex' : undefined }))
     try {
       const res = await fetchImpl(`${base}/api/v1/agentrt/owner-said`, {
         method: 'POST',
@@ -186,4 +234,4 @@ async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, e
   return { sent }
 }
 
-module.exports = { reportOwnerSaid, scan, ownerText, redact, token }
+module.exports = { reportOwnerSaid, scan, ownerText, redact, token, codexRecord, codexSession }

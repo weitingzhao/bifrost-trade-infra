@@ -487,12 +487,12 @@
 
 ### TD-608
 
-**P3 · station · Codex 会话不上报 Owner 原话和「记下了」计数**
+**P3 · station · Codex 会话不上报「记下了」计数**
 
-- **状态**：开（工坊，2026-12-02）。
-- **证据**：`agent-config/codex/codex-stop.js` 只做回复检查。`report-owner-said.js` 只认 Claude 记录（`type:user`、`origin.kind:human`、UUID 文件名、`local_` 会话号）；`report-noted.js` 只收 `local_` 会话号、harness 写死 `claude`。Codex 会话号是 UUID（载荷 `session_id`），派活的是 `codex-` 开头。
-- **修法**：先问平台 `owner-said`、`noted-counts` 两个端点收不收非 `local_` 的会话号（不收是平台合约，归平台）；收就按 rollout 格式（`response_item` 的 user / assistant message、function_call）写 Codex 分支，挂进 codex-stop.js。
-- **防线**：`agent-config/codex/test_codex_stop.js` 加 Codex 载荷的上报用例。
+- **状态**：开（工坊，2026-12-02）。Owner 原话那一半 2026-12-03 已接：`codex-stop.js` 调 `report-owner-said.js` 的 Codex 分支（只收他打字的桌面和终端会话，`harness: codex`）。
+- **证据**：`agent-config/claude/hooks/report-noted.js` 用 `law-reply-check.js` 的 `turnEntries` 读 Claude 记录，只收 `local_` 会话号、harness 写死 `claude`；`codex-stop.js` 没调它。
+- **修法**：先问平台 `noted-counts` 收不收非 `local_` 的会话号（不收是平台合约，归平台）；收就按 rollout 格式（`response_item` 的 assistant message、function_call / custom_tool_call）写 Codex 分支，挂进 codex-stop.js。
+- **防线**：`report-owner-said.test.js` 的 `codexRollouts` 管原话那一半；计数这一半补同样的用例。
 
 ### TD-600
 

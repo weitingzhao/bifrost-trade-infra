@@ -91,7 +91,38 @@ async function main() {
   // a path, a Change-Id and a hex run inside a path stay (2026-11-25: the first cut hid 422 of these in his history)
   for (const keep of ['frontend/src/pages/research/loop/HarnessConsolePage', 'Change-Id: I4c3c8efbf31991b6be395062a528cb76cec42f01',
     'run/80a8a4ab3b0d2a2470f24e670b101af357030215/SHA256SUMS']) assert.equal(redact(keep), keep)
+  await codexRollouts()
   console.log('report-owner-said: ok')
+}
+
+// TD-608 (2026-12-03): Codex sessions sent none of the Owner's words. Record shapes as measured on codex-cli
+// 0.171.0-alpha.13 rollouts: user.text parts are his; AGENTS.md, environment context and hook prompts are not; a
+// dispatched exec session's brief is another agent's.
+async function codexRollouts() {
+  const sid = '01a204b7-327b-7ad1-b8c4-f82d3cfc6657'
+  const msg = (n, kinds, texts) => line({ type: 'response_item', timestamp: `2026-12-03T10:0${n}:00Z`, payload: { type: 'message', id: `msg_01a204b7-3d9d-7010-9330-00000000000${n}`, role: 'user',
+    content: texts.map((text) => ({ type: 'input_text', text })), internal_chat_message_metadata_passthrough: { content_item_kinds: kinds } } })
+  const body = msg(1, ['agents_md.instructions', 'environments.environment_context'], ['# AGENTS.md', '<environment_context>']) +
+    msg(2, ['user.text'], ['先把心跳修了']) +
+    msg(3, ['unknown'], ['<hook_prompt>补一句</hook_prompt>']) +
+    line({ type: 'response_item', timestamp: '2026-12-03T10:04:00Z', payload: { type: 'message', id: 'msg_01a204b7-3d9d-7010-9330-000000000004', role: 'assistant', content: [{ type: 'output_text', text: '好' }] } })
+  const rollout = (source, name) => {
+    const f = path.join(tmp, 'codex', name)
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    fs.writeFileSync(f, line({ type: 'session_meta', payload: { id: sid, source } }) + body)
+    return f
+  }
+  const before = calls.length
+  let r = await reportOwnerSaid({ transcript_path: rollout('vscode', `rollout-a-${sid}.jsonl`) }, { fetchImpl, env, harness: 'codex' })
+  assert.equal(r.sent, 1)
+  const m = calls.at(-1).body.messages[0]
+  assert.deepEqual([m.message_id, m.text, m.transcript, m.harness, m.thread], ['01a204b7-3d9d-7010-9330-000000000002', '先把心跳修了', sid, 'codex', undefined])
+  // control for the row above: the same records in a dispatched exec session and in a subagent send nothing
+  r = await reportOwnerSaid({ transcript_path: rollout('exec', 'rollout-b.jsonl') }, { fetchImpl, env, harness: 'codex' })
+  assert.equal(r.sent, 0)
+  r = await reportOwnerSaid({ transcript_path: rollout({ subagent: { other: 'guardian' } }, 'rollout-c.jsonl') }, { fetchImpl, env, harness: 'codex' })
+  assert.equal(r.sent, 0)
+  assert.equal(calls.length, before + 1)
 }
 
 main().catch((err) => {
