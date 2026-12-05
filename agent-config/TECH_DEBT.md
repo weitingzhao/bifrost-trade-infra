@@ -478,7 +478,8 @@
 
 **P1 · foundation · 状态存在整份 JSON 的 ConfigMap 里：逼近 1MiB 上限、每写一条重写整份、审计读口只看得到最近 500 条**
 
-- **状态**：审计一半已做完：记录进 `agentrt.audit_record`（`dd25cbd9`），`GET /audit` 先读表（`333535e0`），停写审计文档（`58d1b824`，12-02 23:00 CT 上 PROD；之后两个审计 ConfigMap 不再变）。审批和问题已双写成行（`dac315b6`），一致性读数 `GET /readings/record-rows`（`321e0b76`）；切读新表、停写旧 ConfigMap 归审批线。
+- **状态**：审计一半已做完：记录进 `agentrt.audit_record`（`dd25cbd9`），`GET /audit` 先读表（`333535e0`），停写审计文档（`58d1b824`，12-02 23:00 CT 上 PROD；之后两个审计 ConfigMap 不再变）。审批和问题已双写成行（`dac315b6`），一致性读数 `GET /readings/record-rows`（`321e0b76`）；切读新表、停写旧 ConfigMap 归审批线。12-05 卡切到表：平台 `42dfdb65`，开关 `APPROVAL_STORE=table`（infra `e2497e5b`，03:24 CT 上 PROD；STG 撤回演练 `8b57d4d7` / `6b3a3b17`，撤法登记在 `charters/5-approvals.md`）。ConfigMap 降为每次写后重写的副本，副本仍按 800KB 裁剪；从表读不受字节上限约束，所以 PROD 读到 105 张卡（ConfigMap 68 张，多出的 37 张是按字节裁掉的已结卡）。问题的切换 `QUESTION_STORE=table` 已推 ready（平台 `bdb4eff5`）。
+- **下一步（审批线）**：问题切到表，照卡的做法先在 STG 撤回演练一次，再上 PROD；两边都在表上稳定跑 7 天后，停写两个 ConfigMap 副本，并把它们缩成空文档（撤法改为从表导出一份，导出先演练一次）。表的保留规则（LAW-12）：读的时候按 keepClosed / keepTerminal 只看最新的那些，表里的旧版本行不删，要另定清理作业，在停写副本之前定下来。
 - **领域**：`foundation`
 - **证据**：PROD `bifrost-platform-prod` 有 141 个 `platform-state-*` ConfigMap，共约 3MB；最大的 questions 545KB、audit-workers 454KB、approvals 427KB、patrol 320KB（2026-12-02 临时读数；ConfigMap 上限 1MiB）。`api/internal/actuation/audit.go:42` `maxAuditRecords = 500`，`audit.go:278-286` 每条记录都 `json.MarshalIndent` 全部记录后 `statefile.WriteFile` 整份写回。记录本身没丢：`emit` 每条打一行日志进 Loki，`server/ops_events_wire.go:22` 经 `actionrecord.SayAudit` 把操作者、动作、状态写进事件账本；丢的是 `GET /audit` 只看得到最近 500 条，而且账本那条不带 target、detail、origin。12 个包这样用：actuation、agentthreads、approvals、catalog、checklist、cidomains、dataclone、operatorplane、patrol、promote、questions、releasepolicy。限流事故（12-01，k8sstate 5/10）就发生在这条路上。
 - **修法**：按条追加的记录（审计、审批、问题）搬进 Postgres：审计读口改读事件账本（扩充 `actionrecord` 已写的那条，补上 target、detail、origin），停写审计 ConfigMap，审批和问题进各自的表（迁移只增不删，Foundation 落迁移、审批线定表）；ConfigMap 只留小的配置类状态。迁移期双写、读新表，核对一致后停写旧 ConfigMap。
