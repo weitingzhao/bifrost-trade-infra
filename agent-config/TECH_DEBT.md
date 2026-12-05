@@ -365,17 +365,6 @@
 - **修法**：二选一，先量再定。① 少发请求：90 天窗口里，已经并进 main 的分支只读 main 一次，其余分支用 Gitea 的 compare 接口只取 main 之外的提交，不再逐页翻每条分支的全历史。② 存快照：要一个跨 Pod 的存处（agentrt 库加表，或 ConfigMap 但大小有上限）；加表要先问统筹。
 - **防线**：lineage 的构建日志带 `slowest`，每次发版的冷启动耗时都可读；修完后加测试：90 天窗口的请求数不随分支数线性增长。
 
-### TD-616
-
-**P2 · verification · 集群里 apply 流水线读的级别表没人跟 main 对齐，两边一分歧所有 apply 都走不通**
-
-- **状态**：开（CI 线，2026-12-03；plugin-flex-query 修故障时撞上）。
-- **领域**：`verification`
-- **证据**：apply 流水线按 cicd 的 ConfigMap `bifrost-actuation-policy` 给对象定级别（`k8s/cicd/tekton/apply-manifest/pipeline.yaml` 挂 `/policy`），平台按自己镜像里的 `config/actuation-policy.yaml` 定级别。这份 ConfigMap 不归 Argo 管，applier 也不许写 cicd 的 ConfigMap（plan-6e59865f-1796310570 被拒：「kind ConfigMap (group -) is not allowed in that namespace」），只能靠执行卡换。12-03 读到它还是 12-02 之前那版：缺 12-02 加的三个 cicd CronJob 路径，create_job 一节也是旧的。platform 3e247247 把 research、插件、cicd 的 apply 降到 B、发上 PROD（08:39 CT）以后，平台判 B 不出卡、传 requireOnMain=false，流水线判 C 拒；flex-query 的 plan-b87d873f-1796308662 两条路都走不通，故障修复只好写 D 级执行卡 #858。到 bb85a239（改回 C）09:07 CT 上 PROD 才解开。11-30 #821 也是同一件事。
-- **已做**：platform b9578376 起，apply 取平台和 plan 两边更严的级别决定 requireOnMain，分歧时从 main 来的 apply 不再必败（测试 `api/internal/workactions/require_main_test.go`）。
-- **修法**：② 做了一半，补完就关：platform 的 `api/internal/cicddrift` 从 12-01 起每轮比对集群里这份表和平台的副本（`policy_same`），记录在 `GET /api/v1/delivery/cicd-drift`，但没有页面、没有工具读它，12-03 这次是手工撞上的。CI 线把它放上 Work > CI 页（选 infra 时显示一张卡，表不同就亮黄）。① 不做：infra 的 `k8s/cicd/tekton/apply-manifest/**` 是信任锚路径（`release-policy/paths.json` 的 no_trust_anchor_change），合入只查 D10 路径；现在改它要等 Owner 的卡换 ConfigMap 才生效，① 让它进 main 就生效，等于把信任根的这一步拿掉，属 CORE-1 五，要做也是 Owner 定。表不同时的处理照旧是执行卡换 ConfigMap（同 #858 的写法）。
-- **防线**：Console 测试 `console/src/pages/shell/ci/__tests__/CicdDrift.test.tsx`（表不同时卡片点名 ConfigMap）。
-
 ### TD-615
 
 **P3 · approvals · B 级的 apply 不要求提交在 main，monitoring 的准入又放开了特权**
