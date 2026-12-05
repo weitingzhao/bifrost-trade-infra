@@ -117,8 +117,9 @@ def started_this_week(work, now=None):
 
 def running():
     # Dispatched runs only: their prompt is the dispatch.sh one. A resident Codex woken by contract-wake.sh
-    # also runs codex exec and used to take a slot (2026-12-04).
-    r = subprocess.run(['pgrep', '-f', 'codex exec.*Read BRIEF.md in this directory'], capture_output=True, text=True)
+    # also runs codex exec and used to take a slot (2026-12-04). Match the codex binary only: the wrapper's
+    # python and bash lines carry the same prompt and would count each run three times.
+    r = subprocess.run(['pgrep', '-f', '/codex exec .*Read BRIEF.md in this directory'], capture_output=True, text=True)
     return len([x for x in r.stdout.split() if x.strip()])
 
 

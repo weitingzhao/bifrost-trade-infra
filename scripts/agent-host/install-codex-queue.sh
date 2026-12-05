@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install or remove the Codex work queue LaunchAgent on this Mac (Station, 11-station/I22).
-#   install-codex-queue.sh            render, install and load (runs every 15 minutes)
+#   install-codex-queue.sh            render, install and load (runs every 2 minutes)
 #   install-codex-queue.sh --render F only write the filled-in plist to F
 #   install-codex-queue.sh --remove   unload and delete it
 set -euo pipefail
@@ -14,6 +14,6 @@ case "${1:-}" in
   --remove) launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true; rm -f "$dest"; echo "removed $label" ;;
   "") mkdir -p "$HOME/agent-work" "$(dirname "$dest")"; render "$dest"
       launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-      launchctl bootstrap "gui/$(id -u)" "$dest"; echo "installed $label: every 15 minutes, log $log" ;;
+      launchctl bootstrap "gui/$(id -u)" "$dest"; echo "installed $label: every 2 minutes, log $log" ;;
   *) echo "usage: $0 [--render FILE | --remove]" >&2; exit 2 ;;
 esac
