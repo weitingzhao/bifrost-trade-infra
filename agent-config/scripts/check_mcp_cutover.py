@@ -6,6 +6,10 @@
 - bifrost-platform and bifrost-kubernetes must set MCP_WRITES=on (the at-merge state).
   Any other server that sets MCP_WRITES must also be on.
 - Token env values stay interpolations. This script never prints those values.
+- An entry with type http is a shared local server (2026-12-05): its url must be
+  http://127.0.0.1:<port>/mcp with headersHelper shared/headers.sh <same port>, and
+  the rules above apply to the env of the same-named entry in
+  bifrost-platform/mcp/platform/shared/servers.json (the server keeps its token).
 
 The default check reads .mcp.json. The workspace Cursor template
 (cursor/mcp.servers.json) was deleted in cleanup wave 2 (2026-11-12); --cursor
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -28,6 +33,33 @@ PROD = "http://192.168.10.100:30876"
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 WRITE_SWITCH = ("bifrost-platform", "bifrost-kubernetes")
 AGENT_CONFIG = Path(__file__).resolve().parents[1]
+SHARED = AGENT_CONFIG.parents[1] / "bifrost-platform" / "mcp" / "platform" / "shared" / "servers.json"
+SHARED_URL = re.compile(r"^http://127\.0\.0\.1:(\d{2,5})/mcp$")
+
+
+def shared_env(path: Path, name: str, spec: dict, shared: dict | None, errors: list[str]) -> dict | None:
+    """The env a type-http entry runs with: its shared server's, after checking the entry points at it."""
+    m = SHARED_URL.match(str(spec.get("url") or ""))
+    if not m:
+        errors.append(f"{path}: {name} url must be http://127.0.0.1:<port>/mcp")
+        return None
+    port = m.group(1)
+    helper = str(spec.get("headersHelper") or "").split()
+    if len(helper) != 2 or not helper[0].endswith("/shared/headers.sh") or helper[1] != port:
+        errors.append(f"{path}: {name} headersHelper must be shared/headers.sh {port}")
+    if "env" in spec:
+        errors.append(f"{path}: {name} is shared: its env lives in shared/servers.json")
+    if shared is None:
+        errors.append(f"{path}: {name} is shared but {SHARED} is missing")
+        return None
+    entry = shared.get(name)
+    if not isinstance(entry, dict):
+        errors.append(f"{path}: {name} is shared but has no entry in shared/servers.json")
+        return None
+    if str(entry.get("port")) != port:
+        errors.append(f"{path}: {name} port {port} differs from shared/servers.json ({entry.get('port')})")
+    env = entry.get("env") or {}
+    return env if isinstance(env, dict) else None
 
 
 def blob(server: dict) -> str:
@@ -44,7 +76,7 @@ def blob(server: dict) -> str:
     return "\n".join(parts)
 
 
-def check_servers(path: Path, role: str, data: dict) -> list[str]:
+def check_servers(path: Path, role: str, data: dict, shared: dict | None = None) -> list[str]:
     errors: list[str] = []
     servers = data.get("mcpServers")
     if not isinstance(servers, dict):
@@ -62,6 +94,11 @@ def check_servers(path: Path, role: str, data: dict) -> list[str]:
         if not isinstance(spec, dict):
             errors.append(f"{path}: {name} is not an object")
             continue
+        if spec.get("type") == "http":
+            env = shared_env(path, name, spec, shared, errors)
+            if env is None:
+                continue
+            spec = {"env": env}
         text = blob(spec)
         loopback = any(host in text for host in LOOPBACK)
         if loopback and name != "bifrost-local":
@@ -101,8 +138,9 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text())
 
 
-def check_paths(pairs: list[tuple[Path, str]]) -> list[str]:
+def check_paths(pairs: list[tuple[Path, str]], shared_path: Path = SHARED) -> list[str]:
     errors: list[str] = []
+    shared = load(shared_path) if shared_path.is_file() else None
     for path, role in pairs:
         if not path.is_file():
             errors.append(f"missing {path}")
@@ -112,7 +150,7 @@ def check_paths(pairs: list[tuple[Path, str]]) -> list[str]:
         except json.JSONDecodeError as exc:
             errors.append(f"{path}: invalid json ({exc})")
             continue
-        errors.extend(check_servers(path, role, data))
+        errors.extend(check_servers(path, role, data, shared))
     return errors
 
 
@@ -223,6 +261,30 @@ def self_test() -> int:
         bridged = check_paths([(cursor, "cursor")])
         if not any("MCP_WRITES" in item for item in bridged):
             print("self-test did not catch MCP_WRITES=off on a bridge server:", bridged)
+            return 1
+        # 2026-12-05 shared servers: an http entry is checked against shared/servers.json.
+        servers = root / "servers.json"
+        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD, "MCP_WRITES": "on", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"}},
+                                       "bifrost-local": {"port": 8807, "env": {"PLATFORM_API_URL": "http://127.0.0.1:8780"}}}))
+        shared_ok = json.loads(json.dumps(good_claude))
+        for name, port in (("bifrost-platform", 8801), ("bifrost-local", 8807)):
+            shared_ok["mcpServers"][name] = {"type": "http", "url": f"http://127.0.0.1:{port}/mcp", "headersHelper": f"${{BIFROST_WORKSPACE:-.}}/bifrost-platform/mcp/platform/shared/headers.sh {port}"}
+        claude.write_text(json.dumps(shared_ok))
+        fine = check_paths([(claude, "claude")], servers)
+        if fine:
+            print("self-test failed on the shared fixture:", fine)
+            return 1
+        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD, "MCP_WRITES": "off"}},
+                                       "bifrost-local": {"port": 8807, "env": {"PLATFORM_API_URL": PROD}}}))
+        shared_bad = check_paths([(claude, "claude")], servers)
+        if not any("MCP_WRITES" in item for item in shared_bad) or not any("bifrost-local" in item for item in shared_bad):
+            print("self-test did not check the shared server's env:", shared_bad)
+            return 1
+        wrong_port = json.loads(json.dumps(shared_ok))
+        wrong_port["mcpServers"]["bifrost-platform"]["headersHelper"] = "x/shared/headers.sh 8802"
+        claude.write_text(json.dumps(wrong_port))
+        if not any("headersHelper" in item for item in check_paths([(claude, "claude")], servers)):
+            print("self-test did not catch a headersHelper on another port")
             return 1
     print("self-test ok")
     return 0
