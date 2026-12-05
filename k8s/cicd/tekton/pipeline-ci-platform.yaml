@@ -512,3 +512,24 @@ spec:
       workspaces:
         - name: source
           workspace: source
+    # A probe, not a gate (LAW-17 six): ZONE-2's four counts (scan.py) and whether the
+    # progress-blocks skill catalog agrees with the block registry (gen_catalog.py --check),
+    # against the infra commit this run cloned. Both scripts exit 0; onError keeps it so.
+    - name: ui-blocks
+      runAfter: [clone, clone-ui, clone-infra]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: measure
+            image: python:3.11-slim-bookworm
+            onError: continue
+            workingDir: $(workspaces.source.path)
+            script: |
+              #!/bin/sh
+              python3 bifrost-platform/scripts/ui-blocks/scan.py
+              python3 bifrost-platform/scripts/ui-blocks/gen_catalog.py \
+                --check bifrost-trade-infra/agent-config/claude/skills/progress-blocks/catalog.md
