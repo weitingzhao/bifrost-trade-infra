@@ -132,6 +132,7 @@ Ops 游戏化的表现层：看图台、城市页面、部件库、布局文档�
 
 - 自己定、自己做：画面、交互、部件、词典、页面结构、前端依赖。
 - 走现有规则：进 main、STG、platform PROD 发布，只增不删的迁移。
+- 引擎镜像（STG / PROD）的后悔药：在 infra revert 改 `k8s/overlays/platform-{stg,prod}/ui-engine.yaml` digest 的那个提交，经 `ready/` 合入、Argo 同步，窗口约 5 分钟（前滚约 3 分钟）；回退后跑引擎仓库的 `scripts/step0.sh` 核对 live commit。2026-12-04 在 STG 演练过（infra d1066592 退回、a53c23f4 前滚），PROD 没演练。RULE，执行 LAW-6 一。
 - 不做：新增审批入口或绕过现有审批；碰信任锚、签名规则、D10；写死数字和状态。
 
 ## 11. 目标和读数
