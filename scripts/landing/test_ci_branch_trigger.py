@@ -191,3 +191,23 @@ def test_other_or_missing_pusher_runs_infra_ci(pusher):
     if pusher is not None:
         body["pusher"] = pusher
     assert "infra-ci" in fired(body)
+
+
+# 2026-12-05: metrics line asked to tell batch-candidate CI reds from a seat's own (ci_failures/wall_blocks double counts)
+@pytest.mark.parametrize("template, param, bound", [
+    ("bifrost-ci-platform-template", "branch", "bifrost-gitea-push-ready"),
+    ("bifrost-ci-infra-template", "ref", "bifrost-gitea-push-infra"),
+])
+def test_ci_run_records_the_pushed_branch(template, param, bound):
+    docs = {d["metadata"]["name"]: d for d in yaml.safe_load_all(TRIGGER.read_text()) if d}
+    spec = docs[template]["spec"]
+    params = {p["name"]: p for p in spec["params"]}
+    assert params[param].get("default") == ""
+    run = spec["resourcetemplates"][0]
+    assert run["metadata"]["annotations"]["bifrost.io/branch"] == f"$(tt.params.{param})"
+    binding = {p["name"]: p["value"] for p in docs[bound]["spec"]["params"]}
+    assert binding[param] == "$(body.ref)"
+    # A ready/train/<run> push by the merging account reaches the platform gate with that binding.
+    body = push("bifrost-platform", "refs/heads/ready/train/land-abcde")
+    body["pusher"] = {"login": "bifrost-merger", "username": "bifrost-merger"}
+    assert "platform-ci-ready" in fired(body) and "land" not in fired(body)

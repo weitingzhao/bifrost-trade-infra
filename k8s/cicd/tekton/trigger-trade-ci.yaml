@@ -336,6 +336,11 @@ spec:
       default: linux
     - name: ciNodeWhy
       default: not chosen
+    # The pushed ref (binding bifrost-gitea-push-ready); empty for a push to any other branch
+    # and for a ui push. Only recorded on the run: refs/heads/ready/train/<land run> marks a
+    # landing batch candidate, which the platform's pipeline_seen record carries as `batch`.
+    - name: branch
+      default: ""
   resourcetemplates:
     - apiVersion: tekton.dev/v1
       kind: PipelineRun
@@ -350,6 +355,7 @@ spec:
         annotations:
           bifrost.io/build-node: $(tt.params.ciNode)
           bifrost.io/build-node-why: $(tt.params.ciNodeWhy)
+          bifrost.io/branch: $(tt.params.branch)
       spec:
         pipelineRef:
           name: bifrost-ci-platform
@@ -424,7 +430,8 @@ spec:
     # TD-435: the listener does not check who posted the body (no webhook secret), so every
     # filter requires a 40-hex `after`: it becomes the pipelines' `revision`, which Task
     # scripts use as $(params.revision). CI does not take the branch name, so a CI trigger
-    # does not narrow it (review 546); github-sync passes the ref on and pins it.
+    # does not narrow it (review 546); github-sync passes the ref on and pins it. The platform
+    # and infra CI runs record the ref as the annotation bifrost.io/branch, data no step reads.
     # W-31 3.4 ② (决定 2026-10-21, D3 = A): CI runs on every branch push, not only main,
     # so a lane's commit has its CI before it is merged; push-main.sh requires a
     # Succeeded ci-* run for the exact commit it pushes. A push that deletes a branch
@@ -687,6 +694,9 @@ spec:
         bifrost.io/repo: bifrost-trade-infra
         bifrost.io/purpose: push
         bifrost.io/revision: $(tt.params.revision)
+      annotations:
+        # The pushed ref, recorded for the platform's pipeline_seen `batch` field.
+        bifrost.io/branch: $(tt.params.ref)
     spec:
       pipelineRef:
         name: bifrost-ci-infra
