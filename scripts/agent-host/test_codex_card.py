@@ -96,3 +96,11 @@ class CodexCard(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LookOnlyRefusal(unittest.TestCase):
+    """2026-12-04, order m_01M91SXNR9F94MXVQGEQPGPDFX: a refused ps stopped a finished run before its push."""
+
+    def test_card_says_a_refused_look_does_not_stop_the_run(self):
+        src = (pathlib.Path(__file__).with_name('codex-card.py')).read_text()
+        self.assertIn('只为看一眼而跑的命令', src)
