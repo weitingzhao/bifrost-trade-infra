@@ -9,6 +9,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('claim_seat', HERE / 'claim-seat.py')
 cs = importlib.util.module_from_spec(spec); spec.loader.exec_module(cs)
 REAL = (HERE.parent / 'charters' / 'seats.yaml').read_text()
+# Read from the live roster, not hard-coded: 2026-12-05 the account switch reseated company-coordinator and
+# added claude2@macpro, and the fixed values turned main's CI red.
+SEATED = next(r['session'] for r in yaml.safe_load(REAL)['seats'] if r['id'] == 'company-coordinator')
+FRESH_ACCOUNT = 'claude-test@nowhere'
 
 
 def changed(a, b):
@@ -31,24 +35,24 @@ class ClaimSeat(unittest.TestCase):
         self.assertIn('account: codex@macpro', row)
 
     def test_new_account_appends_one_row_and_still_checks(self):
-        out = cs.claim(REAL, '11-station', 'local_new', new_account='claude2@macpro', host='Mac Pro .40')
+        out = cs.claim(REAL, '11-station', 'local_new', new_account=FRESH_ACCOUNT, host='Mac Pro .40')
         self.assertEqual(len(out.splitlines()), len(REAL.splitlines()) + 1)
         t = yaml.safe_load(out)
-        self.assertIn('claude2@macpro', {a['id'] for a in t['accounts']})
+        self.assertIn(FRESH_ACCOUNT, {a['id'] for a in t['accounts']})
         row = next(r for r in t['seats'] if r['id'] == '11-station')
-        self.assertEqual((row['session'], row['account']), ('local_new', 'claude2@macpro'))
+        self.assertEqual((row['session'], row['account']), ('local_new', FRESH_ACCOUNT))
 
     def test_refusals(self):
         with self.assertRaises(SystemExit):
             cs.claim(REAL, 'no-such-seat', 'local_new')
-        seated = 'local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a'  # company-coordinator's session
+        seated = SEATED
         with self.assertRaises(SystemExit):
             cs.claim(REAL, '11-station', seated)
         with self.assertRaises(SystemExit):
             cs.claim(REAL, 'station-claude-mini02', 'local_new')  # a temporary row, not a seat
 
     def test_move_clears_the_old_row(self):
-        seated = 'local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a'
+        seated = SEATED
         out = cs.claim(REAL, '11-station', seated, move=True)
         t = yaml.safe_load(out)
         sessions = {r['id']: r['session'] for r in t['seats']}
