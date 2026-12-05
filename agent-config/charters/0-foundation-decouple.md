@@ -23,6 +23,7 @@
 
 ## 4. 权限
 - 自己定自己做：搬包、删没人用的代码、改墙的口径（只减不增的基线下调、本席位判、写明撤法的例外）、名单里同层的变动、推 `ready/`、STG 发布、规则覆盖时的 platform PROD 发布、只增不删的 agentrt 迁移。
+- platform PROD overlay 里底座管的资源设置（`k8s/overlays/platform-prod/platform-api-memory.patch.yaml`、`platform-workers-resources.patch.yaml` 的申报值、上限、GOMEMLIMIT）的后悔药：在 infra revert 那个提交，经 `ready/` 合入、Argo 自动同步 `bifrost-platform-prod`，窗口约 5 分钟；回退后读两个 Deployment 的 resources 和新 Pod 是否 Running。12-03 5aaaccd8、0e11deb4 和 12-04 f14cc548 都是前滚；回退还没真撤过一次，待验证（下一次同类改动前先在 platform-stg 演练一次）。RULE，执行 LAW-6 一。
 - 要 Owner：分层这条法；跨层往上（升到共享、地基）；删库、换主人；公开到 GitHub；有数据的删改；Secret、RBAC；改裁判规则（新加、改严、改松一道检查，LAW-9 三）。
 - 合入通道按路径不收的：D10 守卫路径（如 platform `config/ops-context.yaml`）、信任根路径（`k8s/platform-rbac/**`）；只为注释不出卡。
 - 硬边界不碰：交易和钱（D10）、Secret 和令牌、Trade 的 PROD、签名规则和信任根本身、auto mode 规则；事件表的历史行只追加不改。
