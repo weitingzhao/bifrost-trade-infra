@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @da425055b065 2026-12-05T18:20:56Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @72fec18babb8 2026-12-05T19:14:29Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -91,6 +91,9 @@ The line's rounds of work, past, now and next, and what each handed on · 问：
 #### `plan-goal` · Goal
 What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
 
+#### `plan-now` · Now
+What to keep in mind on this page now: what was sent and is still open, what got no answer, what the round still lacks, and the line's note · 问：现在怎么样；有什么要我留意的；离收还差什么 · `#brief?b=line-plan&line=<line>&part=now` · 参数 line=required · 归 ui
+
 #### `plan-tiles` · At a glance
 How far the plan is, by the ledger's rule, and the eight measures · 问：做了多少；百分比 · `#brief?b=line-plan&line=<line>&part=tiles` · 参数 line=required · 归 ui
 - 易混 `lines-plan`：问整个项目各线做了多少给 lines-plan
@@ -101,6 +104,15 @@ Of the items with commits, how many have all of them on main, on STG and on PROD
 
 #### `plan-rhythm` · Delivery rhythm
 When each item's commits reached main, STG and PROD, on one clock · 问：交付节奏；什么时候发的 · `#brief?b=line-plan&line=<line>&part=rhythm` · 参数 line=required · 归 ui
+
+#### `plan-happening` · Happening now
+What is moving on the plan right now: the newest records first, and what each item in the round is doing · 问：现在在干什么；正在发生什么 · `#brief?b=line-plan&line=<line>&part=happening` · 参数 line=required · 归 ui
+
+#### `plan-idle` · Who is idle and why
+Which sessions of the line are working, waiting (on CI, the release window, another line, your card) or free, and why · 问：谁空着；谁在等什么 · `#brief?b=line-plan&line=<line>&part=idle` · 参数 line=required · 归 ui
+
+#### `plan-push` · Not moving
+What is not moving, grouped by what holds it, where to start, and a letter to send from the page · 问：什么卡住了；该催谁 · `#brief?b=line-plan&line=<line>&part=push` · 参数 line=required · 归 ui
 
 #### `plan-needs-you` · Needs you
 Cards and questions of this line open on the platform now · 问：有没有等我的 · `#brief?b=line-plan&line=<line>&part=needs-you` · 参数 line=required · 归 ui
