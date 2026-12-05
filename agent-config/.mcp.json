@@ -1,78 +1,34 @@
 {
   "mcpServers": {
     "bifrost-platform": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.100:30876",
-        "PLATFORM_OPERATOR_TOKEN": "${PLATFORM_OPERATOR_TOKEN:-}",
-        "MCP_WRITES": "on",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8801/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8801"
     },
     "bifrost-platform-stg": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.73:30878",
-        "PLATFORM_STG_OPERATOR_TOKEN": "${PLATFORM_STG_OPERATOR_TOKEN:-}",
-        "MCP_WRITES": "on",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_STG_OPERATOR_TOKEN",
-      "MCP_LAW_BRIEF": "off"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8802/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8802"
     },
     "bifrost-kubernetes": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.100:30876",
-        "PLATFORM_OPERATOR_TOKEN": "${PLATFORM_OPERATOR_TOKEN:-}",
-        "MCP_BRIDGE_FOCUS": "kubernetes",
-        "MCP_WRITES": "on",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8803/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8803"
     },
     "bifrost-redis": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.100:30876",
-        "PLATFORM_VIEWER_TOKEN": "${PLATFORM_VIEWER_TOKEN:-}",
-        "MCP_BRIDGE_FOCUS": "redis",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8804/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8804"
     },
     "bifrost-postgres": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.100:30876",
-        "PLATFORM_VIEWER_TOKEN": "${PLATFORM_VIEWER_TOKEN:-}",
-        "MCP_BRIDGE_FOCUS": "postgres",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8805/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8805"
     },
     "bifrost-prometheus": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://192.168.10.100:30876",
-        "PLATFORM_VIEWER_TOKEN": "${PLATFORM_VIEWER_TOKEN:-}",
-        "MCP_BRIDGE_FOCUS": "prometheus",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_VIEWER_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8806/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8806"
     },
     "bifrost-trade-api": {
       "command": "npx",
@@ -86,16 +42,9 @@
       }
     },
     "bifrost-local": {
-      "command": "node",
-      "args": [
-        "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
-      ],
-      "env": {
-        "PLATFORM_API_URL": "http://127.0.0.1:8780",
-        "PLATFORM_OPERATOR_TOKEN": "${PLATFORM_OPERATOR_TOKEN:-}",
-        "MCP_BRIDGE_FOCUS": "local",
-        "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8807/mcp",
+      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8807"
     },
     "bifrost-approve": {
       "command": "node",
