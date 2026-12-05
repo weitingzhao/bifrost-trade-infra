@@ -1,9 +1,8 @@
 {
   "mcpServers": {
     "bifrost-platform": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -14,9 +13,8 @@
       }
     },
     "bifrost-platform-stg": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -28,9 +26,8 @@
       }
     },
     "bifrost-kubernetes": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -42,9 +39,8 @@
       }
     },
     "bifrost-redis": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -55,9 +51,8 @@
       }
     },
     "bifrost-postgres": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -68,9 +63,8 @@
       }
     },
     "bifrost-prometheus": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -92,9 +86,8 @@
       }
     },
     "bifrost-local": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
@@ -105,9 +98,8 @@
       }
     },
     "bifrost-approve": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "tsx",
         "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/src/supervisor.ts"
       ],
       "env": {
