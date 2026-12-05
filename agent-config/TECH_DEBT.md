@@ -370,6 +370,7 @@
 **P2 · verification · 集群里 apply 流水线读的级别表没人跟 main 对齐，两边一分歧所有 apply 都走不通**
 
 - **状态**：开（CI 线，2026-12-03；plugin-flex-query 修故障时撞上）。
+- **领域**：`verification`
 - **证据**：apply 流水线按 cicd 的 ConfigMap `bifrost-actuation-policy` 给对象定级别（`k8s/cicd/tekton/apply-manifest/pipeline.yaml` 挂 `/policy`），平台按自己镜像里的 `config/actuation-policy.yaml` 定级别。这份 ConfigMap 不归 Argo 管，applier 也不许写 cicd 的 ConfigMap（plan-6e59865f-1796310570 被拒：「kind ConfigMap (group -) is not allowed in that namespace」），只能靠执行卡换。12-03 读到它还是 12-02 之前那版：缺 12-02 加的三个 cicd CronJob 路径，create_job 一节也是旧的。platform 3e247247 把 research、插件、cicd 的 apply 降到 B、发上 PROD（08:39 CT）以后，平台判 B 不出卡、传 requireOnMain=false，流水线判 C 拒；flex-query 的 plan-b87d873f-1796308662 两条路都走不通，故障修复只好写 D 级执行卡 #858。到 bb85a239（改回 C）09:07 CT 上 PROD 才解开。11-30 #821 也是同一件事。
 - **已做**：platform b9578376 起，apply 取平台和 plan 两边更严的级别决定 requireOnMain，分歧时从 main 来的 apply 不再必败（测试 `api/internal/workactions/require_main_test.go`）。
 - **修法**：② 做了一半，补完就关：platform 的 `api/internal/cicddrift` 从 12-01 起每轮比对集群里这份表和平台的副本（`policy_same`），记录在 `GET /api/v1/delivery/cicd-drift`，但没有页面、没有工具读它，12-03 这次是手工撞上的。CI 线把它放上 Work > CI 页（选 infra 时显示一张卡，表不同就亮黄）。① 不做：infra 的 `k8s/cicd/tekton/apply-manifest/**` 是信任锚路径（`release-policy/paths.json` 的 no_trust_anchor_change），合入只查 D10 路径；现在改它要等 Owner 的卡换 ConfigMap 才生效，① 让它进 main 就生效，等于把信任根的这一步拿掉，属 CORE-1 五，要做也是 Owner 定。表不同时的处理照旧是执行卡换 ConfigMap（同 #858 的写法）。
@@ -505,6 +506,7 @@
 **P3 · delivery · 准入策略里留着已删的 S5 检查器的例外放行**
 
 - **状态**：开（CI 线，2026-12-01）。
+- **领域**：`delivery`
 - **证据**：`k8s/platform-rbac/40-admission.yaml` 的 `bifrost-platform-pipelinerun` 有变量 `s5`（第 42 行起），两条校验用 `variables.s5 || (...)` 给名为 `bifrost-ci-s5`、ServiceAccount 为 `bifrost-s5` 的 PipelineRun 开例外（第 89、135 行）。S5 的流水线、Task、ServiceAccount 已随 infra 1784b508 删掉，集群里也没有（`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml -n cicd get sa bifrost-s5` 回 NotFound，12-01 读）。
 - **影响**：没有实害：例外要求的 ServiceAccount 不存在，按它的模板起不来 run。只是一段死规则，读策略的人要多想一步。
 - **为什么现在不删**：ValidatingAdmissionPolicy 是集群级对象，执行口只许写 PriorityClass 和 Node（`bifrost-owner-exec-no-trade`），删它得 Owner 在电脑上 apply；为一段无害的死规则占他一次不值。只改仓库不改集群会让两边不一致，下一个整份 apply 的人会不知不觉带上，所以仓库也先不动。
@@ -603,6 +605,7 @@
 **P3 · platform `action_record`（regret / regret_state 字段）· 只记了「能不能撤」，没记「撤没撤、撤了多久」**
 
 - **状态**：未开始（2026-11-23，Foundation 的后悔药盘点转给 CI 线）。
+- **领域**：`verification`
 - **出处**：Foundation 后悔药（LAW-6）盘点，共享笔记 `biz-align/regret-inventory-2026-11-23.md`（临时读数，18:48Z，664 条 PipelineRun）。
 - **证据**：动作记录里有 regret、regret_state，写的是撤法；没有一行记某次撤回实际用了哪条撤法、从决定撤到撤完用了多久。今天量撤回时长只能读 PipelineRun 现算（revert 再落地中位约 3 分钟；超过 1 天的 PROD 回退约 4–10 分钟），都是临时读数。
 - **现在会不会发生**：会。每次撤回都不留下可汇总的记录。
@@ -751,6 +754,7 @@
 **P3 · cicd · 单元任务派发的容量只在一个进程里是原子的，跨进程仍可能超过 MaxRunning**
 
 - **状态**：一半已修（platform `306af400`，2026-12-02）：`unitexec.Advance` 先查账本，再用包级锁把「列出在跑的、计数、逐个创建」做成一步，同一进程里并发的 Advance 不再各算各的空位（`advance_test.go` `TestConcurrentAdvancesHoldMaxRunning`，`-race` 也绿）。剩下跨进程那一半。
+- **领域**：`verification`
 - **Claim**：锁只在一个 platform-api 进程里；证据路由和接收 pass 若在不同 Pod、或多副本同时派，仍各自读到同样的空位。
 - **影响**：最坏超出的量约等于同时派发的进程数减一；现在 PROD 只有一个 platform-api 副本，碰不上。
 - **修法方向**：只让一个角色负责派发，或用 k8s Lease / ResourceQuota 做跨进程预约。副本数加到 2 以上之前做。
@@ -761,6 +765,7 @@
 **P2 · cicd · 单元任务回收与重派不读已落库的 unit_run**
 
 - **状态**：未开始；独立复核 2026-11-13 发现，CI 线核实成立，统筹定这一轮不修。
+- **领域**：`verification`
 - **Claim**：分片结算、是否派过及重试次数只依赖集群仍保留的 TaskRun；对象清理后不能从持久化运行账可靠恢复。
 - **证据**：platform `api/internal/server/units_dispatch.go:135-180,233-272,297-306`；已有的 `api/internal/agentrt/store/unit_run.go:80-105` 查询未在此流程调用。
 - **影响**：集群清理任务 7 天后删运行；计划通常几分钟到十几分钟走完，正常碰不上，隔了 7 天再对同一提交要证据会碰上。
@@ -862,6 +867,7 @@
 **P2 · research-control · No release path is gated on CI: deliver-research ships SHAs whose CI is red (CI starts 7s after deliver), and release.sh never checks CI for Trade**
 
 - **状态**：观察中（validate-git-sha 与 research-lint-test 已 apply 进 deliver-research / build-research-dagster；下一次 research 发版首跑）
+- **领域**：`verification`
 - **验收结果**：PASS（代码层）2026-10-07 Claude 10-07 复验：各仓库分支合并后门禁全绿（core 13463、worker 180、trade-api 1018、flex 160、market-data 1288、research 2132、ib-gateway 84、platform Go 56 包 + Console 801 + agent 25、ui 5）
 - **Claim**: pipeline-deliver-research goes mirror-sync → clone → build/pin-check → gitops-sync → rollout → verify and never reads the bifrost-ci-python result for the revision it ships; both start from the same push ~7s apart, so a red CI cannot stop a release. It also accepts revision=main instead of a SHA. release.sh (Trade) likewise does not check CI status. CI is a post-hoc report.
 - **Measured**: MEASURED. research 0.172.0, 0.173.0 (twice) and 0.174.0 delivered while their CI runs (hkrvq, bjgln, z96rg, sccxz) Failed; the only failed task was a code-health false positive (pine image tag counted), fixed in infra 1984dac; lint-test passed, so nothing broken shipped. Ratchet inventory: trade-api main CI red since 10-04 (test_bs_core_switch::test_core_reproduces_the_recorded_research_math), 14 of 28 runs failed in 7 days, api 0.9.0 released anyway; the three plugin repos had 32 commits and infra 120 commits since 09-29 with 0 CI runs; Tekton metrics are not scraped.
@@ -1659,6 +1665,7 @@
 **P3 · ops-platform · `release.sh hold` cannot be stopped cleanly: SIGTERM waits behind its `sleep 3600`, and SIGKILL leaves a stale lock only the Owner may clear**
 
 - **状态**：未开始｜10-19 又见两次：结束 hold 时它自己的 `DELETE /api/v1/delivery/release-window` 回 403「only the holder can release the window」（09:50、14:00；10:20 同样做法却放开了），窗口只能等 5 分钟 TTL 自己过期。平台按请求体里的 who 和 ConfigMap 里的 who 比对（`delivery/window_store.go:208`），疑似 trap 里发出去的 who 与持有时不同或请求体没被读到，待查
+- **领域**：`delivery`
 - **Claim**: `release.sh hold` ends in `while true; do sleep 3600; done`. Bash defers a trapped signal until the foreground command returns, so `kill -TERM <holder>` does nothing for up to an hour. `kill -9` works but skips the EXIT trap, so the window file and ConfigMap survive as a stale lock — and clearing that is `release.sh window --clear`, which the rules reserve for the Owner. The working way is to signal the `sleep` child instead, which lets bash return and run its trap; that is not written down anywhere.
 - **Measured**: MEASURED 2026-10-08, twice in one session. First time: `kill -9` on the holder left a stale lock and cost an Owner round-trip to clear. Second time: `kill -TERM` on the holder did nothing (process still alive after the signal); `pgrep -P <holder>` then `kill -TERM` on the `sleep` child exited the holder and the trap removed both the window file and `cicd/bifrost-release-window` cleanly.
 - **Evidence**:
@@ -1674,6 +1681,7 @@
 **P3 · ops-platform · `release.sh dev` still restarts DEV with `kubectl rollout restart`, which the read-only Agent identity cannot do since W-33 step 3**
 
 - **状态**：未开始
+- **领域**：`delivery`
 - **Claim**: The retag step works (registry HTTP), then `scripts/registry/dev-sync-backend-images.sh` runs `kubectl -n bifrost-dev rollout restart` and the release reports `failed`. Measured 2026-10-10 03:47Z: six `:dev` tags moved, summary `dev (failed)` in 3 s.
 - **Evidence**: `bifrost-trade-infra/scripts/registry/dev-sync-backend-images.sh:73` — `kubectl -n bifrost-dev rollout restart "deploy/$d"`
 - **Fix**: restart through the platform action `rollout_restart_deployment` (B in bifrost-dev), as release.sh already does for its other writes.
@@ -3141,6 +3149,7 @@
 **P2 · ops-platform · 出卡和批卡的速度时快时慢，原因没量过：从 CI 跑绿到出卡大多约 3 分钟，有一次约 9 分钟；Owner 点 Approve 后页面反应也时快时慢**
 
 - **状态**：未开始（2026-11-11 Owner 要求记下，第 0 组之后排）。
+- **领域**：`verification`
 - **证据**（第 0 组实测，芝加哥时间，取自 PROD 平台事件 `landing:bifrost-platform`：`ci_seen` Succeeded、`awaiting_grant`、`Landing approval observed: pending`、grant、`main_intent`、`main_result`；卡号以 `created_at` 对照）：
   - #438：CI 绿 01:37:27 → awaiting_grant 01:37:38 → 建卡 01:40:12（2 分 45 秒）。
   - #439：CI 绿 07:37:41 → awaiting_grant 07:37:48 → 建卡 07:40:55（3 分 14 秒）。
@@ -3272,6 +3281,7 @@
 **P2 · cicd · infra 新分支第一次推送时 CI 没有基线：code-health 直接判失败（`code_health_no_base`），consumers 和 doc-policy 被跳过，会弄红 main 的提交在分支上是绿的**
 
 - **状态**：未开始（2026-11-11 记，第 0 组卡点 #47）。
+- **领域**：`verification`
 - **证据**：
   - ci-infra-vww87（aw/i2-c7b8f0b1，10:34）：before 是全 0，scope、consumers、doc-policy 都 `skipped(no_base)`，code-health 报 `FAIL code_health_no_base`，parity-static 被跳过。
   - quick、statics、kustomize 都跑了。
@@ -3344,6 +3354,7 @@
 **P2 · cicd · 集群级清单（准入策略等）没有管理员身份做不了服务端试跑，写错要等 Owner 坐到电脑前才发现**
 
 - **状态**：未开始（2026-11-13 记；owner-exec 线和 CI 线都撞过）。
+- **领域**：`delivery`
 - **证据**：
   - 2026-11-13 你第一次跑 `scripts/owner-exec/enroll.sh`，停在第 1 步（`scripts/owner-exec/enroll.sh:77` 的服务端试跑）：两条准入策略写了 `resources: ["*", "*/*"]`，API 回 `if '*/*' is present, must not specify other resources`。`kubectl kustomize` 和客户端校验都过。修复 `7a81a723`（现在的写法在 `k8s/owner-exec/admission.yaml:26`、`:71`），你多等了一轮合并和 CI。
   - Agent 的只读身份和平台的 applier 身份都没有集群级对象的 create 权限；试跑也要先过授权，RBAC 里没有「只许试跑」。本台账 TD-434 的状态里也写着同一件事：准入策略的验收「只有 Owner 身份能跑」。
