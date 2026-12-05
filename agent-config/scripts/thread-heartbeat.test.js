@@ -957,6 +957,28 @@ function spawnedFromFollowsDesktopRecord() {
   }
 }
 
+// Origin: 2026-12-05, Foundation's letter: team-idle could not place a side
+// session under its opener after the app moved to a second profile, because
+// the record sat under Application Support/Claude-account2 and only
+// .../Claude was read. A record only under Claude-account2 is found; control:
+// with the same ids and no record in any Claude* folder, none is found.
+function spawnedFromFindsOtherProfileFolder() {
+  const sidebar = 'local_kid-2'
+  const dir = path.join(tmp, 'Library', 'Application Support', 'Claude-account2', 'claude-code-sessions', 'acct-1', 'org-1')
+  fs.mkdirSync(path.join(tmp, 'Library', 'Application Support', 'Claude-3p'), { recursive: true })
+  process.env.CLAUDE_CODE_ACCOUNT_UUID = 'acct-1'
+  process.env.CLAUDE_CODE_ORGANIZATION_UUID = 'org-1'
+  try {
+    assert.equal(spawnedFromDesktop(sidebar), '', 'control: no record in any profile folder')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, `${sidebar}.json`), JSON.stringify({ spawnedFrom: { sessionId: 'local_lead-2' } }))
+    assert.equal(spawnedFromDesktop(sidebar), 'local_lead-2', 'record under Claude-account2')
+  } finally {
+    delete process.env.CLAUDE_CODE_ACCOUNT_UUID
+    delete process.env.CLAUDE_CODE_ORGANIZATION_UUID
+  }
+}
+
 async function main() {
   mapping()
   hookList()
@@ -977,6 +999,7 @@ async function main() {
   await endToEnd()
   await sidebarFieldFollowsEnvironment()
   spawnedFromFollowsDesktopRecord()
+  spawnedFromFindsOtherProfileFolder()
   modelAndVersion()
   console.log('thread-heartbeat: ok')
 }

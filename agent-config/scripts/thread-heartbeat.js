@@ -242,11 +242,30 @@ function sidebarFromEnv() {
 // under its sessions folder, field spawnedFrom.sessionId. Read only for the
 // beats that open a session or a turn (the platform keeps it), and left out
 // when the record, the field or the ids are missing or do not fit.
+// The app keeps one data folder per signed-in profile (Claude, Claude-3p,
+// Claude-account2, ...), so the record is looked for under each Claude*
+// folder, Claude itself first.
+function desktopSessionRecord(account, org, sidebar) {
+  const support = home('Library', 'Application Support')
+  let dirs = []
+  try {
+    dirs = fs.readdirSync(support).filter(d => d === 'Claude' || d.startsWith('Claude-')).sort((a, b) => (a === 'Claude' ? -1 : b === 'Claude' ? 1 : a.localeCompare(b)))
+  } catch {
+    return ''
+  }
+  for (const d of dirs) {
+    const file = path.join(support, d, 'claude-code-sessions', account, org, `${sidebar}.json`)
+    if (fs.existsSync(file)) return file
+  }
+  return ''
+}
+
 function spawnedFromDesktop(sidebar) {
   const account = (process.env.CLAUDE_CODE_ACCOUNT_UUID || '').trim()
   const org = (process.env.CLAUDE_CODE_ORGANIZATION_UUID || '').trim()
   if (!sidebar || !SIDEBAR_RE.test(account) || !SIDEBAR_RE.test(org)) return ''
-  const file = home('Library', 'Application Support', 'Claude', 'claude-code-sessions', account, org, `${sidebar}.json`)
+  const file = desktopSessionRecord(account, org, sidebar)
+  if (!file) return ''
   try {
     const rec = JSON.parse(fs.readFileSync(file, 'utf8'))
     const from = String((rec && rec.spawnedFrom && rec.spawnedFrom.sessionId) || '').trim()
