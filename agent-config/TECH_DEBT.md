@@ -1712,7 +1712,7 @@
 **P3 · ops-platform · The gpu-server power manager on ubt-k3s-01 has failed every poweroff since the node key changed and logs success; the platform's wake and poweroff actions have no SSH identity**
 
 - **状态**：未开始。2026-10-28 补记：平台 `wake_compute_node` 实测 502「exec: ssh: executable file not found」，当天改用 MacBook 直接发 WOL 唤醒；gpu-server 现在接受 node key（Owner 本机加的，TD-450），关机用 node key 手动 `sudo systemctl poweroff`。统筹建议的 GPU 第一个用途是每晚「告警与日志巡检摘要」（唤醒 → 本地模型读当天告警与错误日志出一页摘要 → 关机），第二个是包工队记忆的本地向量检索；前提是本条（按需开关机）加 NVIDIA device plugin、钉版本的 Ollama。排在 4.1 落地 S3 之后，方案待 Owner 过目。之前：未开始（归多 Agent 协作项目第 0 步「审批后由系统执行」：带外操作面上的执行者）。方案见 `work/multi-agent/S0-0-approved-execution-PLAN-2026-10-10.md`，实现在 S0-0c（W-50），等 W-42 合 main（决定 2026-10-10：执行卡 1–7 按推荐）
-- **领域**：`foundation`
+- **领域**：`compute`
 - **Claim**: `bifrost-gpu-power-manager.service` (enabled, active on ubt-k3s-01) drains gpu-server after 30 idle minutes, then runs `ssh vision@192.168.10.60 'sudo -n systemctl poweroff'`. Since the node key change (W-33 step 3) .60 answers `Permission denied (publickey)`; the script discards the error (`2>/dev/null … || true`) and logs `Poweroff command sent` every ~33 minutes. gpu-server has been up since 2026-10-09 03:26Z with no workload (cordoned since 08-02, only DaemonSet pods, `ai` namespace empty). The service also runs on the sole control plane with that node's admin kubeconfig. The platform actions `wake_compute_node` (B) and `poweroff_compute_node` (D) SSH from platform-api, whose PROD pod has no SSH identity, so neither can work.
 - **Evidence**: `bifrost-trade-infra/scripts/k3s/gpu-node-power-manager.sh` `power_off_node`; node journal 2026-10-10 04:40:16Z `vision@192.168.10.60: Permission denied (publickey)` then `Poweroff command sent`; `bifrost-platform/api/internal/cluster/node_power.go:254`
 - **Fix**: one owner for gpu-server power, on the out-of-band operator plane (.50): WOL needs no credential; poweroff uses a dedicated key that .60 restricts to a forced `sudo -n systemctl poweroff` (from .50 only, no pty, no forwarding). Report the real exit status. Retire the unit on ubt-k3s-01 and route the two platform actions to that executor.
@@ -3513,6 +3513,7 @@
 **P3 · cicd · Tekton 清理 CronJob 间歇失败、不留日志；失败的 Job 让 KubeJobFailed 响到 TTL，平台又删不掉**
 
 - **状态**：未开始（2026-11-01）。
+- **领域**：`compute`
 - **证据**：2026-11-01 23:2xZ 只读：`cicd/tekton-pipelinerun-ttl` 的 Job `-29891780`（11-01 04:20Z）与 `-29891900`（06:20Z）都是 `Failed 0/1`，之后的 `-29892920` 成功；统筹记的第三次 `-29891480`（10-31 23:20Z）已被 TTL 删掉。Pod 都不在了，读不到日志；Prometheus 对这两个 Job 的 `KubeJobFailed` 在响。清单 `k8s/cicd/tekton/pipelinerun-ttl.yaml:72-79`（每小时第 20 分、`failedJobsHistoryLimit: 3`、`ttlSecondsAfterFinished: 86400`、`backoffLimit: 1`）；镜像是 `alpine:3.20`（`:88`），脚本在 `set -eu` 下每次先从外网 `apk add --no-cache kubectl jq`（`:112-113`），删除 PipelineRun 不带 `--ignore-not-found`（`:136`），所以下载失败、或要删的 run 已被别处删掉，整次都算失败。平台 `delete_finished_jobs` 拒绝 `cicd`（`namespace is not in the cleanup allow-list`；名单 `k8s/overlays/platform-prod/config/actuation-policy.yaml:172-183` 没有 cicd）。
 - **影响**：每次失败都在 Console 上多挂一条告警、最长一天；没有日志，分不清是下载、竞态还是别的；这个清理是 TD-299、TD-357 都依赖的环节。
 - **修法**：①用预装 kubectl 与 jq 的镜像，运行时不联网安装；②删除加 `--ignore-not-found`；③失败时把最后几十行日志留在能读到的地方（随 TD-299 的保留策略），或把失败 Job 的保留缩到几小时；④（要 Owner 定）把 `cicd` 里 CronJob 产生的已结束 Job 加进 `delete_finished_jobs` 的名单。
