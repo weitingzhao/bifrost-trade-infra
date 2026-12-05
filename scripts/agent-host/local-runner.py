@@ -335,7 +335,8 @@ def change_id(d, spec):
 
 
 def execute(task, session, work, cap):
-    """Run one order; return the deliver parts."""
+    """Run one order. With no change it returns the deliver parts at once; else it commits, pushes to
+    ready/<branch> and returns {'pending': record}, whose deliver land_parts builds once the land run is known."""
     spec, tid = task['spec'], task['task_id']
     d = pathlib.Path(work) / ('local-w-' + slug(tid))
     d.mkdir(parents=True, exist_ok=True)

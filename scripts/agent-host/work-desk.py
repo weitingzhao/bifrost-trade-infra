@@ -17,7 +17,8 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
 - Hard needs must fit this dispatch path: network and mcp_write are wired by dispatch.sh and its seat
   profile. Multi-repository and long-running service work have no desk contract yet; unsupported needs
   are reported before consuming quota. Budget and deadline text still travel with the brief.
-- a letter that is not an order is acknowledged and logged.
+- a letter that is not an order is acknowledged and logged, except asks, helps, decides and delivers: those
+  stay unread for a person to answer, and so does a deliver the desk could not relay (it is tried again).
 
 A Codex that exits without handing back (it could not start a session, or died) is reported on the next
 tick: the desk sends the sender a deliver saying it was not executed, with the end of dispatch.log, so the

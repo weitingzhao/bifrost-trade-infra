@@ -288,8 +288,8 @@ class Runner(unittest.TestCase):
         self.assertIn('python connects', str(e.exception))
 
     # End to end on a local bare repository with a fake opencode: commit carries Work and Change-Id, push goes to
-    # ready/local-w-<id> by full sha, and the land outcome is in the delivery.
-    def test_execute_commits_pushes_and_reads_land(self):
+    # ready/local-w-<id> by full sha, execute returns pending without waiting, and land_parts puts the outcome in.
+    def test_execute_commits_pushes_and_returns_pending(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)
             origin = t / 'origin.git'
