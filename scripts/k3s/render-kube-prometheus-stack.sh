@@ -12,6 +12,12 @@
 #   last helm install left them; a change to either is a card.
 # - The kube-system Service and Endpoints: a namespace the applier does not
 #   write.
+# - The Deployments and DaemonSet that run as the chart's own service accounts
+#   (grafana, kube-state-metrics, operator, node-exporter): grafana's,
+#   kube-state-metrics' and the operator's read Secrets cluster-wide, and
+#   admission bifrost-applier-pod-spec lets the applier put only measured
+#   accounts on a pod template. They stay as the last install left them; a
+#   change to one is a card.
 # - helm hook objects (the admission certificate Jobs).
 set -euo pipefail
 
@@ -29,6 +35,12 @@ helm template kube-prometheus-stack prometheus-community/kube-prometheus-stack -
 import sys, yaml
 
 KEEP_EMPTY = {"emptyDir"}  # an empty map that means something
+# Workloads on the chart own service accounts: left out (see the header).
+OWN_ACCOUNT_WORKLOADS = {
+    "Deployment": {"kube-prometheus-stack-grafana", "kube-prometheus-stack-kube-state-metrics",
+                   "kube-prometheus-stack-operator"},
+    "DaemonSet": {"kube-prometheus-stack-prometheus-node-exporter"},
+}
 APPLIED = {"ConfigMap", "Service", "ServiceAccount", "Deployment", "DaemonSet", "Prometheus", "Alertmanager",
            "StatefulSet", "ServiceMonitor", "PodMonitor", "PrometheusRule"}
 
@@ -50,7 +62,8 @@ for d in yaml.safe_load_all(sys.stdin):
     meta = d["metadata"]
     if "helm.sh/hook" in (meta.get("annotations") or {}):
         continue
-    if d["kind"] not in APPLIED or meta.get("namespace", "monitoring") != "monitoring":
+    if d["kind"] not in APPLIED or meta.get("namespace", "monitoring") != "monitoring" \
+            or (d["kind"] in OWN_ACCOUNT_WORKLOADS and meta["name"] in OWN_ACCOUNT_WORKLOADS[d["kind"]]):
         left[d["kind"]] = left.get(d["kind"], 0) + 1
         continue
     d = clean(d)
