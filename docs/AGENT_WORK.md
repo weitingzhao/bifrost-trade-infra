@@ -27,7 +27,7 @@
   - `reply_to:` 交回的平台信箱地址，`thread:<那个主人的会话号>`
 - Codex 由主人用 [`scripts/agent-host/dispatch.sh`](../scripts/agent-host/dispatch.sh) 起。它先在平台登记这件活（register external work），再让 Codex 读工作目录里的 `BRIEF.md`。登记只是让人看得见，不授予任何执行权限，也不算做完。
 - 起之前，`dispatch.sh` 按任务书开头的 `invited_by`、`reply_to` 在工作目录写一张进门卡 `AGENTS.md`（[`codex-card.py`](../scripts/agent-host/codex-card.py)）：谁请的、交回给谁、要问人怎么办、六类不碰。Codex 每一轮都读它，所以开头、上下文被压缩之后、要停下来问人的时候，卡都在面前。任务书开头没写 `reply_to` 的，不起。
-- **交给 Codex 队列**（工坊，2026-12-02）：主人在自己的一条 `agent-config/TECH_DEBT.md` 条目里加一行 `- **codex**：ok → <自己的席位 id>`，[`scripts/agent-host/codex-queue.py`](../scripts/agent-host/codex-queue.py) 就用这条债的证据、修法、防线生成任务书，在 Codex 空闲时（同时最多 2 个）派出去，交回给标记它的席位，验收也由它做。不带 `--go` 只打印会派什么；派过的在 `~/agent-work/codex-q-<td>/`，删掉目录才会重派。标不标由领域主人定。
+- **交给 Codex 队列**（工坊，2026-12-02）：主人在自己的一条 `agent-config/TECH_DEBT.md` 条目里加一行 `- **codex**：ok → <自己的席位 id>`，[`scripts/agent-host/codex-queue.py`](../scripts/agent-host/codex-queue.py) 就用这条债的证据、修法、防线生成任务书，在 Codex 空闲时（同时最多 6 个，每 2 分钟派一轮）派出去，交回给标记它的席位，验收也由它做。不带 `--go` 只打印会派什么；派过的在 `~/agent-work/codex-q-<td>/`，删掉目录才会重派。标不标由领域主人定。
 - 计划树（平台 `get_plan`、`get_plan_view`）是各线排活的地方，**不是领活的入口**：哪些步算「可接」、怎么认领，1 号计划还没定（11-21）。
 
 ## 2. 做的时候

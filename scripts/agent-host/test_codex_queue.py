@@ -86,12 +86,12 @@ class Queue(unittest.TestCase):
             import contextlib
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                cq.main(['--debt', str(debt), '--work', str(work)])
+                cq.main(['--debt', str(debt), '--work', str(work), '--per-seat-week', '5'])
             self.assertIn('quota 5', buf.getvalue())
             os.utime(work / 'codex-q-td-104' / 'BRIEF.md', (time.time() - 8 * 86400,) * 2)
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                cq.main(['--debt', str(debt), '--work', str(work)])
+                cq.main(['--debt', str(debt), '--work', str(work), '--per-seat-week', '5'])
             self.assertIn('TD-9: would start', buf.getvalue())
 
 

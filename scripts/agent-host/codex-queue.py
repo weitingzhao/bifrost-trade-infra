@@ -11,7 +11,7 @@ is started with dispatch.sh, while fewer than --max Codex runs are going. An ent
 dispatched again (delete the dir to retry). Without --go it only prints what it would start.
 
 Each seat gets at most --per-seat-week runs started in any 7 days (counted from the run dirs' BRIEF.md);
-over it the entry waits. Defaults (--max 2, --per-seat-week 5) are the quota set 2026-12-02 (11-station/I22).
+over it the entry waits. Defaults (--max 6, --per-seat-week 60) since 2026-12-04: Codex weekly use was about 3% while 16 orders queued behind max 2 (11-station/I22).
 
 Usage: codex-queue.py [--go] [--max N] [--per-seat-week N] [--debt <TECH_DEBT.md>] [--work <dir>]
 Each run registers on the platform under its debt's work id (TD-n; platform 1d96a2f5), not a plan node.
@@ -116,15 +116,17 @@ def started_this_week(work, now=None):
 
 
 def running():
-    r = subprocess.run(['pgrep', '-f', 'codex exec'], capture_output=True, text=True)
+    # Dispatched runs only: their prompt is the dispatch.sh one. A resident Codex woken by contract-wake.sh
+    # also runs codex exec and used to take a slot (2026-12-04).
+    r = subprocess.run(['pgrep', '-f', 'codex exec.*Read BRIEF.md in this directory'], capture_output=True, text=True)
     return len([x for x in r.stdout.split() if x.strip()])
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--go', action='store_true')
-    ap.add_argument('--max', type=int, default=2)
-    ap.add_argument('--per-seat-week', type=int, default=5)
+    ap.add_argument('--max', type=int, default=6)
+    ap.add_argument('--per-seat-week', type=int, default=60)
     ap.add_argument('--debt', default=str(INFRA / 'agent-config/TECH_DEBT.md'))
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)

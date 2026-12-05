@@ -290,8 +290,8 @@ def mcp(calls, session):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--go', action='store_true')
-    ap.add_argument('--max', type=int, default=2)
-    ap.add_argument('--per-seat-week', type=int, default=5)
+    ap.add_argument('--max', type=int, default=6)
+    ap.add_argument('--per-seat-week', type=int, default=60)
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
     a = ap.parse_args(argv)
     session = desk_session(a.work)

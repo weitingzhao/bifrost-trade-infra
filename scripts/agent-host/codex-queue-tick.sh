@@ -1,7 +1,7 @@
 #!/bin/bash
 # One tick of the Codex work queue (Station, 11-station/I22), run by the LaunchAgent com.bifrost.codex-queue.
 # Reads the debts and seats as they stand on infra origin/main, not the checkout's working tree, then lets
-# codex-queue.py start what the quota allows (--max 2 at once, 5 per seat in 7 days), then lets work-desk.py take
+# codex-queue.py start what the quota allows (--max 6 at once, 60 per seat in 7 days), then lets work-desk.py take
 # the orders in the desk's mailbox under the same quota.
 set -euo pipefail
 infra=$(cd "$(dirname "$0")/../.." && pwd)
