@@ -1116,11 +1116,13 @@ function kubeconfigValueAllowed(raw) {
 // of `${KUBECONFIG:-…}`. The allow-list is unchanged: only ~/.kube/bifrost-k3s.yaml passes, anything unresolved is
 // still refused (walls review 2026-11-30, LAW-17 three; system guard records 11-21..11-30: 5 refusals of the
 // allowed file written this way).
-function resolveKubeVars(value, text) {
+function resolveKubeVars(value, text, at = text.length) {
   const vars = new Map()
   const assign = /(?:^|[\s;&|(])([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|[^\s;&|`()<>"']+)/g
   let a
-  while ((a = assign.exec(text))) {
+  // Only assignments before the value count, the last of them winning, as the shell reads it: an assignment
+  // after the command that uses the variable does not change what that command ran with (audit, 2026-12-05).
+  while ((a = assign.exec(text)) && a.index < at) {
     const v = a[2].replace(/^["']|["']$/g, '')
     if (!/\$\(|`/.test(v)) vars.set(a[1], v)
   }
@@ -1173,7 +1175,7 @@ function foreignKubeconfig(cmd) {
     // Inside another language's string the closing quote's tail can join the value (`'…=${KUBECONFIG}', x` reads
     // `${KUBECONFIG},`); a trailing , ) ] } names no other file. `${KUBECONFIG}.bak` still is checked.
     if (/^\$(?:KUBECONFIG|\{KUBECONFIG\})[,)\]}]*$/.test(value.replace(/["']/g, ''))) continue
-    if (!kubeconfigValueAllowed(resolveKubeVars(value, text))) return value
+    if (!kubeconfigValueAllowed(resolveKubeVars(value, text, valueStart))) return value
   }
   return null
 }

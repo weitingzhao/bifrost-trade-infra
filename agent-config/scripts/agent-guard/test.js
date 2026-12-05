@@ -297,6 +297,9 @@ const cases = [
   ['own', 'ALLOW', '变量赋值后 --kubeconfig $KC', bash('KC=$HOME/' + KUBE_OK + '; kubectl --kubeconfig $KC get pods')],
   ['own', 'ALLOW', '${KUBECONFIG:-默认} 是只读 kubeconfig', bash('kubectl --kubeconfig "${KUBECONFIG:-$HOME/' + KUBE_OK + '}" get pods')],
   ['own', 'DENY', '变量赋值后 --kubeconfig $KC 指向别的文件', bash('KC=$HOME/.kube/admin.yaml; kubectl --kubeconfig $KC get pods')],
+  // 审计 2026-12-05（LAW-19 抽查）：先赋别的文件、用完再赋允许的文件，曾按最后一次赋值判成放行。
+  ['own', 'DENY', '用后再赋允许的文件不改判定', bash('KC=$HOME/.kube/admin.yaml; kubectl --kubeconfig $KC get pods; KC=$HOME/' + KUBE_OK)],
+  ['own', 'ALLOW', '上一条的对照：用前改成允许的文件', bash('KC=$HOME/.kube/admin.yaml; KC=$HOME/' + KUBE_OK + '; kubectl --kubeconfig $KC get pods')],
   // 2026-12-03 I44：沿用环境里已有的 KUBECONFIG 等于没设置，放行；第三行 DENY 是这两条的阳性对照
   ['own', 'ALLOW', 'heredoc 里的 KUBECONFIG=${KUBECONFIG} 文字', bash("python3 - <<'EOF'\ns = s.replace('echo KUBECONFIG=${KUBECONFIG}', 'echo ok')\nEOF")],
   ['own', 'ALLOW', '--kubeconfig "$KUBECONFIG" 沿用已有的值', bash('kubectl --kubeconfig "$KUBECONFIG" get pods')],
