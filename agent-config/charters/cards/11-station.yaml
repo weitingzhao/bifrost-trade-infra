@@ -6,7 +6,7 @@ owns:
   - 给 Agent 和人干活的台面：规矩文字（CLAUDE.md、OWNER_LAW.md、OWNER_EXEC.md、AGENTS.md、phase/batch skill）
   - 法和文字对得上的检查：residual_scan.py 的 owner_law 读数
   - Codex 席位配置和钩子（agent-config/codex/、~/.codex/ 下 bifrost-seat 配置）、派活脚本（dispatch-codex.py、dispatch.sh）、BRIEF 和交单模板
-  - 身份卡的递送：会话刚开、压缩之后、要停下来问人之前（卡的内容归 Crew）
+  - 席位表和身份卡：seats.yaml、cards/ 的内容，和卡的递送（会话刚开、压缩之后、要停下来问人之前）
   - Triage 起草的改法文字，按法落进规则文件
 promises:
   - 新 Agent 的进门路：AGENTS.md → CLAUDE.md → 自己的章程和身份卡（领活、交活那一段待补）
@@ -22,7 +22,6 @@ must_answer:
 not_mine:
   - {what: 定法、改法的决定, to: Owner（Triage 起草）}
   - {what: 评结果、验收、记数, to: audit 箭2}
-  - {what: 席位表、身份卡内容, to: crew 箭9}
   - {what: 批卡、问题、执行口, to: 箭5}
   - {what: Console 和 City 页面, to: 箭10}
 walls:
