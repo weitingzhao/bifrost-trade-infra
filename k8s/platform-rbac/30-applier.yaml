@@ -33,7 +33,7 @@ rules:
     resources: [ingressroutes, middlewares]
     verbs: [get, list, create, patch, update]
   - apiGroups: ["monitoring.coreos.com"]
-    resources: [servicemonitors, podmonitors, prometheusrules, scrapeconfigs]
+    resources: [servicemonitors, podmonitors, prometheusrules, scrapeconfigs, prometheuses, alertmanagers]
     verbs: [get, list, create, patch, update]
   - apiGroups: ["policy"]
     resources: [poddisruptionbudgets]

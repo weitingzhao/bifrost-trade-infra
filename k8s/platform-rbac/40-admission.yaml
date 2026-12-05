@@ -627,6 +627,72 @@ spec:
           )))
       message: applier Tekton Tasks and Pipelines must not use hostPath or privileged steps
 ---
+# wall: admission.applier-monitoring-cr law: CORE-1 五 guards: a Prometheus or Alertmanager the applier applies running its pods as another service account (the operator, not the applier, creates them, so bifrost-applier-pod-spec never sees them), outside monitoring, deleting stored samples (storage, retention, retentionSize, admin API), or carrying pod content past bifrost-applier-pod-spec (containers, volumes, securityContext, image, host network) revoke: when the operator's own admission or Pod Security pins the same reviewed: 2026-12-05 basis: TD-618
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: bifrost-applier-monitoring-cr
+  labels: {app.kubernetes.io/part-of: bifrost-platform}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["monitoring.coreos.com"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["prometheuses", "alertmanagers"]
+  matchConditions:
+    - name: applier
+      expression: request.userInfo.username == 'system:serviceaccount:cicd:bifrost-applier'
+  validations:
+    - expression: object.metadata.namespace == 'monitoring'
+      message: applier Prometheus and Alertmanager objects belong in monitoring only
+    - expression: >-
+        !has(object.spec.serviceAccountName)
+        || object.spec.serviceAccountName in ['', 'default']
+        || (object.kind == 'Prometheus' && object.spec.serviceAccountName == 'kube-prometheus-stack-prometheus')
+        || (object.kind == 'Alertmanager' && object.spec.serviceAccountName == 'kube-prometheus-stack-alertmanager')
+      message: applier Prometheus and Alertmanager objects may only run as their own service account
+    # What deletes stored samples stays on a card (CORE-1 三): a smaller retention
+    # or retentionSize drops history at the next compaction, a new storage spec
+    # rebuilds the volume, the admin API exposes TSDB delete. retentionSize is
+    # Prometheus's format (25GB), not a Kubernetes quantity, so it cannot be
+    # compared for "larger": an UPDATE keeps all three as they are.
+    - expression: >-
+        request.operation == 'CREATE' || (
+          has(object.spec.storage) == has(oldObject.spec.storage)
+          && (!has(object.spec.storage) || object.spec.storage == oldObject.spec.storage)
+          && has(object.spec.retention) == has(oldObject.spec.retention)
+          && (!has(object.spec.retention) || object.spec.retention == oldObject.spec.retention)
+          && (object.kind != 'Prometheus' || (
+            has(object.spec.retentionSize) == has(oldObject.spec.retentionSize)
+            && (!has(object.spec.retentionSize) || object.spec.retentionSize == oldObject.spec.retentionSize)))
+        )
+      message: applier may not change storage, retention or retentionSize of Prometheus or Alertmanager; that goes on a card
+    - expression: object.kind != 'Prometheus' || !has(object.spec.enableAdminAPI) || object.spec.enableAdminAPI == false
+      message: applier may not enable the Prometheus admin API
+    # The CR carries pod content the operator copies into the StatefulSet it builds
+    # (containers and initContainers merge with its own), and monitoring has no
+    # Pod Security label: the pod fields stay as they are, so the CR is no way
+    # around bifrost-applier-pod-spec. additionalArgs too: a flag such as
+    # --web.enable-admin-api or a retention flag would undo the checks above.
+    # An image upgrade goes by a card.
+    - expression: >-
+        request.operation == 'CREATE'
+        ? (!has(object.spec.containers) && !has(object.spec.initContainers) && !has(object.spec.volumes) && !has(object.spec.volumeMounts) && !has(object.spec.securityContext) && !has(object.spec.image) && !has(object.spec.secrets) && !has(object.spec.configMaps) && !has(object.spec.additionalArgs))
+        : (has(object.spec.containers) == has(oldObject.spec.containers) && (!has(object.spec.containers) || object.spec.containers == oldObject.spec.containers)
+          && has(object.spec.initContainers) == has(oldObject.spec.initContainers) && (!has(object.spec.initContainers) || object.spec.initContainers == oldObject.spec.initContainers)
+          && has(object.spec.volumes) == has(oldObject.spec.volumes) && (!has(object.spec.volumes) || object.spec.volumes == oldObject.spec.volumes)
+          && has(object.spec.volumeMounts) == has(oldObject.spec.volumeMounts) && (!has(object.spec.volumeMounts) || object.spec.volumeMounts == oldObject.spec.volumeMounts)
+          && has(object.spec.securityContext) == has(oldObject.spec.securityContext) && (!has(object.spec.securityContext) || object.spec.securityContext == oldObject.spec.securityContext)
+          && has(object.spec.image) == has(oldObject.spec.image) && (!has(object.spec.image) || object.spec.image == oldObject.spec.image)
+          && has(object.spec.secrets) == has(oldObject.spec.secrets) && (!has(object.spec.secrets) || object.spec.secrets == oldObject.spec.secrets)
+          && has(object.spec.configMaps) == has(oldObject.spec.configMaps) && (!has(object.spec.configMaps) || object.spec.configMaps == oldObject.spec.configMaps)
+          && has(object.spec.additionalArgs) == has(oldObject.spec.additionalArgs) && (!has(object.spec.additionalArgs) || object.spec.additionalArgs == oldObject.spec.additionalArgs))
+      message: applier may not set or change containers, initContainers, volumes, volumeMounts, securityContext, image, secrets, configMaps or additionalArgs of Prometheus or Alertmanager
+    - expression: '!has(object.spec.hostNetwork) || object.spec.hostNetwork == false'
+      message: applier may not put Prometheus or Alertmanager on the host network
+---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
@@ -673,4 +739,12 @@ metadata:
   name: bifrost-applier-tekton-spec
 spec:
   policyName: bifrost-applier-tekton-spec
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: bifrost-applier-monitoring-cr
+spec:
+  policyName: bifrost-applier-monitoring-cr
   validationActions: [Deny]

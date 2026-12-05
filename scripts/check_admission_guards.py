@@ -90,6 +90,7 @@ def static() -> list[str]:
         "emptyDir",
         "bifrost-applier-pod-spec",
         "bifrost-applier-tekton-spec",
+        "bifrost-applier-monitoring-cr",
     ):
         if needle not in admission:
             problems.append(f"admission file missing {needle}")
@@ -302,6 +303,19 @@ def live() -> list[str]:
          ("bifrost-applier-pod-spec", "applier workloads must not use hostPath")),
         ("applier-grafana-deployment", applier, "monitoring", applier_grafana_deployment(), True,
          ("bifrost-applier-pod-spec", "applier workloads may only use a service account measured for that namespace")),
+        # TD-618: positive controls of bifrost-applier-monitoring-cr (2026-12-05, approvals review of the TD-618 patch).
+        ("applier-prometheus-operator-sa", applier, "monitoring", applier_prometheus("w33br-guard-prom-sa", "serviceAccountName: kube-prometheus-stack-operator"), True,
+         ("bifrost-applier-monitoring-cr", "may only run as their own service account")),
+        ("applier-prometheus-admin-api", applier, "monitoring", applier_prometheus("w33br-guard-prom-admin", "enableAdminAPI: true"), True,
+         ("bifrost-applier-monitoring-cr", "may not enable the Prometheus admin API")),
+        ("applier-prometheus-retention", applier, "monitoring", applier_prometheus("kube-prometheus-stack-prometheus", "retention: 1d"), True,
+         ("bifrost-applier-monitoring-cr", "may not change storage, retention or retentionSize")),
+        ("applier-prometheus-hostpath", applier, "monitoring", applier_prometheus("w33br-guard-prom-hostpath", "volumes: [{name: h, hostPath: {path: /}}]"), True,
+         ("bifrost-applier-monitoring-cr", "may not set or change containers")),
+        ("applier-prometheus-privileged-init", applier, "monitoring", applier_prometheus("w33br-guard-prom-init", "initContainers: [{name: i, image: alpine, securityContext: {privileged: true}}]"), True,
+         ("bifrost-applier-monitoring-cr", "may not set or change containers")),
+        ("applier-prometheus-args", applier, "monitoring", applier_prometheus("w33br-guard-prom-args", "additionalArgs: [{name: web.enable-admin-api}]"), True,
+         ("bifrost-applier-monitoring-cr", "or additionalArgs")),
         ("application-sources", platform, "cicd", application_sources(), True, app_spec),
         ("application-kustomize", platform, "cicd", application_kustomize(), True, app_kustomize),
     ]
@@ -600,6 +614,18 @@ spec:
       containers:
         - name: c
           image: alpine
+"""
+
+
+def applier_prometheus(name: str, line: str) -> str:
+    """A Prometheus in monitoring with one field under test; on the live object's name it is an UPDATE."""
+    return f"""apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: {name}
+  namespace: monitoring
+spec:
+  {line}
 """
 
 
