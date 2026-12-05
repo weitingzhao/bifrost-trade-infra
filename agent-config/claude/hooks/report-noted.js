@@ -3,13 +3,13 @@
 'use strict'
 /**
  * Count, for this turn, how often the agent said it noted something and whether it
- * wrote to a home in the same turn (LAW-18 s3). Saying "noted" without writing to a
+ * wrote to a home in the same turn (LAW-18 s2). Saying "noted" without writing to a
  * home is not noting: a machine's local memory and the session notes are caches.
  *
  * Said: the lexicon below, in the agent's own text of this turn, outside code and
  * 「」 quotes, not negated. Written: a tool call of this turn that writes to a home
- * of agent-config/homes.yaml (memory store, owner issues, mailbox, cards, artifacts,
- * law text), or a git commit naming TECH_DEBT.md, RATCHETS.md or walls/.
+ * of agent-config/homes.yaml (memory store, ledger, owner issues, mailbox, cards,
+ * artifacts, law text), or a git commit naming TECH_DEBT.md, RATCHETS.md or walls/.
  * When the turn said it and wrote nothing, every saying counts as unwritten.
  *
  * Codex (harness codex): the turn is the rollout's records after its last task_started;
@@ -30,7 +30,7 @@ const { turnEntries } = require('./law-reply-check.js')
 const LEXICON_VERSION = 'v1'
 // The lexicon (RULE, versioned: a change bumps LEXICON_VERSION).
 const SAID = /(?<![没未不别无])(?<!没有)(记下了|已记录|记住了)|(?<!not |n't |never )\b(noted|recorded)\b|\bI'll remember\b/gi
-const HOME_TOOLS = /(^|__)(write_memory|record_owner_issues|send_message|put_artifact|request_action|ask_owner|maintain_law_text)$/
+const HOME_TOOLS = /(^|__)(write_memory|put_ledger_entry|record_owner_issues|send_message|put_artifact|request_action|ask_owner|maintain_law_text)$/
 const HOME_FILES = /TECH_DEBT\.md|RATCHETS\.md|walls\//
 const DEFAULT_URL = 'http://192.168.10.73:30876' // bifrost-platform-prod platform-api NodePort
 const LOCAL = /^local_[0-9a-f-]{8,64}$/

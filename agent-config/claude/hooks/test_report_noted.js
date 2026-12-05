@@ -1,5 +1,5 @@
 'use strict'
-// LAW-18 s3 (2026-12-01): an agent saying it noted something without writing to a home is counted per turn.
+// LAW-18 s2 (2026-12-01): an agent saying it noted something without writing to a home is counted per turn.
 const test = require('node:test')
 const assert = require('node:assert')
 const { notedCount, reportNoted } = require('./report-noted.js')
@@ -19,6 +19,12 @@ test('negated, quoted and code mentions are not saying it', () => {
 })
 test('a local memory file write is not a home', () => {
   assert.strictEqual(notedCount([say('Noted.'), call('Write', { file_path: '/h/.claude/projects/p/memory/x.md' })]).unwritten, 1)
+})
+// 2026-12-05, a LAW-18 v4 check: plans and progress live in the ledger, yet a
+// turn that said 已记录 and wrote the ledger counted as unwritten. Control: the
+// same words with no write still count (the first test above).
+test('a ledger write is a home write', () => {
+  assert.strictEqual(notedCount([say('已记录到台账。'), call('mcp__bifrost-platform__put_ledger_entry')]).unwritten, 0)
 })
 test('a commit naming TECH_DEBT.md is a home write', () => {
   assert.strictEqual(notedCount([say('已记录到台账。'), call('Bash', { command: 'git add agent-config/TECH_DEBT.md && git commit -F m' })]).unwritten, 0)

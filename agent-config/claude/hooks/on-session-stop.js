@@ -37,7 +37,7 @@ async function main() {
   } catch {
     // never block a session
   }
-  // 说了「记下了」却没写进家（LAW-18 s3，report-noted.js）：只量不拦，失败一律吞掉。
+  // 说了「记下了」却没写进家（LAW-18 s2，report-noted.js）：只量不拦，失败一律吞掉。
   try {
     await reportNoted(payload)
   } catch {

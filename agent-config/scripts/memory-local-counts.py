@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count this machine's own memory files for LAW-18 s1.
+"""Count this machine's own memory files for LAW-18 s4.
 
 A file counts once; index files (MEMORY.md) do not. without_entry is how many
 of those files name no entry of the platform memory store, matched by source
