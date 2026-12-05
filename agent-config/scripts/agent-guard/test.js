@@ -381,6 +381,12 @@ const cases = [
   ['sw', 'DENY', 'git add .', bash('cd bifrost-platform && git add .')],
   ['sw', 'DENY', 'git commit -am', bash('git commit -am "fix"')],
   ['sw', 'ALLOW', 'git add -A 带 pathspec', bash('git add -A -- src/pages/trade')],
+  // 出处：12-05 计划线来信 m_01M92J18GYE0WA4HY8WAH1GM2W：重定向被当成 pathspec，-A 漏拦
+  ['sw', 'DENY', 'git add -A 2>&1', bash('git add -A 2>&1')],
+  ['sw', 'DENY', 'git add -A >/dev/null', bash('git add -A >/dev/null')],
+  ['sw', 'DENY', 'git add -A 2> err.log', bash('git add -A 2> err.log; echo $?')],
+  ['sw', 'DENY', 'git add -u 2>/dev/null', bash('git add -u 2>/dev/null')],
+  ['sw', 'ALLOW', '逐个列文件再重定向（阳性对照：上面四条）', bash('git add a.go 2>&1')],
   ['sw', 'ALLOW', '逐个列出文件提交', bash('git add a.go b.go && git commit -F /tmp/msg -- a.go b.go')],
 
   // ── 推 main 只经 push-main.sh（TD-341）──

@@ -256,6 +256,9 @@ function devServiceRules(cmd) {
 // git 不认为这是破坏性操作（什么都没丢），所以 auto mode 的 [Git Destructive]
 // 分类器不管它 —— 这条规则补的就是这个缺口。
 
+const REDIRECT = /^\d*(?:>>?|<)/
+const REDIRECT_NO_TARGET = /^\d*(?:>>?|<)$/
+
 /** 拆出 `git <sub>` 的 flag 与 pathspec。第一个非 flag token 之后不再按 flag 解析，
  *  这样提交信息里的 "-a"、路径里的 "." 都不会被误判。 */
 function gitArgs(cmd, sub) {
@@ -266,7 +269,18 @@ function gitArgs(cmd, sub) {
   const flags = []
   const paths = []
   let inFlags = true
+  let skipTarget = false
   for (const tok of m[1].trim().split(/\s+/).filter(Boolean)) {
+    // Shell redirections (2>&1, >/dev/null, 2> file) are not pathspecs; counting them as paths let
+    // `git add -A 2>&1` through as "-A with a pathspec" (letter m_01M92J18GYE0WA4HY8WAH1GM2W, 12-05).
+    if (skipTarget) {
+      skipTarget = false
+      continue
+    }
+    if (REDIRECT.test(tok)) {
+      skipTarget = REDIRECT_NO_TARGET.test(tok)
+      continue
+    }
     if (tok === '--') {
       inFlags = false
       continue
