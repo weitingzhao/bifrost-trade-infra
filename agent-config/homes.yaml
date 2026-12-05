@@ -4,7 +4,7 @@
 # lands: LAW-18.5 kind: answer   (the map reads this list as the homes it shows)
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
-version: 6
+version: 7
 
 homes:
   - kind: owner_words          # what the Owner said, verbatim
@@ -25,9 +25,12 @@ homes:
   - kind: progress             # how far it is done: a clause's landing points on main
     home: "the map's landing reading (catalog laws_landing, from lands: and wall: declarations), per commit"
     write_event: "catalog.landing.changed (one stream per clause, catalog-landing:<clause>; written when a clause's state or landing counts change)"
-  - kind: line_ledgers         # a line's own goals, standards and items; states computed, never written (decision 2026-12-02)
+  - kind: line_ledgers         # a line's own plans and progress: goals, standards and items; states computed, never written (LAW-18 一)
     home: "platform ledger (GET /api/v1/agentrt/ledger/lines; MCP get_ledger, put_ledger_entry), one stream per line"
     write_event: "ledger_entry_written"
+  - kind: cross_line_plans     # rounds that span lines, and a law's enforcement items the platform builds per law ticket (LAW-18 一); one thing in one place, a line's own work is a ledger item
+    home: "platform plan tree (plan_node_*; GET /api/v1/agentrt/plan); owner 5-approvals"
+    write_event: "plan_change_proposed; plan_changed"
   - kind: debts
     home: "agent-config/TECH_DEBT.md"
     write_event: "git commit touching the file"
@@ -46,10 +49,7 @@ homes:
   - kind: process_documents    # evidence, handovers, drafts, reports
     home: "platform artifact store, cleared per LAW-12 一"
     write_event: "artifact upload"
-retired_homes:                 # kept read-only, written no more
-  - kind: plans_and_progress
-    home: "platform plan tree (plan_node_*), retired 2026-12-01 by its owner, 5-approvals"
-    note: "the audit's verdicts stay on post_plan_note and plan_step_judged until the audit has a home of its own"
+retired_homes: []             # kept read-only, written no more; the plan tree came back as cross_line_plans (LAW-18 一, v3)
 caches_not_homes:              # writing only here is not "noted" (LAW-18 一)
   - a machine's local agent memory (Claude, Codex)
   - session shared notes
