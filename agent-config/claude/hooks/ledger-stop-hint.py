@@ -11,8 +11,8 @@ Reuses seat-card's roster and viewer/reporter connection. Each hint is given onc
 the texts already given are kept in seat-card's temp state dir, so a session that keeps stopping
 without touching the ledger is told once, and a new overdue set is told again (2026-12-05: one
 session got the same hint 28 times). Each printed hint is recorded on the platform by kind
-(seat-card.record_hint). Any failure is silent. A seven-second overall budget leaves
-room under Stop's ten seconds.
+(seat-card.record_hint). Any failure is silent. A 4.5-second overall budget keeps it under
+the five seconds a probe may add to an action (LAW-17 六 1).
 """
 import datetime
 import hashlib
@@ -155,7 +155,7 @@ RECORD = []  # one platform record per printed hint, sent after printing within 
 
 def main():
     result = []
-    deadline = time.monotonic() + 7
+    deadline = time.monotonic() + 4.5
 
     def read():
         try:
