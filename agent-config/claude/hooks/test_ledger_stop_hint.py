@@ -93,10 +93,14 @@ class LedgerStopHint(unittest.TestCase):
                                 env=dict(self.env, **env), text=True, capture_output=True, timeout=9)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, '')
-        self.assertLessEqual(len(result.stdout.splitlines()), 2)
-        self.assertNotIn('"decision"', result.stdout)
-        self.assertNotIn('"continue"', result.stdout)
-        return result.stdout
+        if not result.stdout:
+            return ''
+        # 2026-12-04, 456bc06f review: plain Stop stdout never reached the agent; the hint is one continuation.
+        out = json.loads(result.stdout)
+        self.assertEqual(sorted(out), ['decision', 'reason'])
+        self.assertEqual(out['decision'], 'block')
+        self.assertLessEqual(len(out['reason'].splitlines()), 2)
+        return out['reason']
 
     def item(self, **kwargs):
         return dict(kind='item', id='t1/I1', status='pending', changed_at=self.iso(self.started - 1), **kwargs)
@@ -104,7 +108,7 @@ class LedgerStopHint(unittest.TestCase):
     def test_commits_without_later_ledger_activity_hint_and_use_viewer(self):
         self.commit('one', self.started + 10)
         self.doc['items'] = [self.item()]
-        self.assertIn('session commits', self.run_hook())
+        self.assertIn('本会话有提交', self.run_hook())
         self.assertEqual(self.requests, [('/api/v1/agentrt/ledger/lines/t1', 'Bearer fake-viewer', SID)])
 
     def test_earliest_commit_across_repos_and_completed_or_handed_out_updates_count(self):
@@ -127,7 +131,7 @@ class LedgerStopHint(unittest.TestCase):
         self.commit('branch', self.started + 20)
         subprocess.run(['git', '-C', str(self.workspace / 'branch'), 'checkout', '--orphan', 'empty'],
                        check=True, capture_output=True)
-        self.assertIn('session commits', self.run_hook())
+        self.assertIn('本会话有提交', self.run_hook())
 
     def test_goals_other_lines_and_equal_timestamp_do_not_hide_stale_ledger(self):
         self.commit('one', self.started + 10)
@@ -135,13 +139,13 @@ class LedgerStopHint(unittest.TestCase):
         item['changed_at'] = self.iso(self.started + 10)
         self.doc['items'] = [item, {'kind': 'goal', 'changed_at': self.iso(self.started + 20)}]
         self.doc['handed_in'] = [dict(item, changed_at=self.iso(self.started + 30))]
-        self.assertIn('session commits', self.run_hook())
+        self.assertIn('本会话有提交', self.run_hook())
 
     def test_overdue_wait_without_commits_and_both_hints_are_bounded(self):
         self.doc['items'] = [self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}) for _ in range(12)]
         for i, item in enumerate(self.doc['items']):
             item.update(status='boundary', id=f't1/I{i}\ninjected line')
-        self.assertIn('12 overdue', self.run_hook())
+        self.assertIn('12 条等待已过期', self.run_hook())
         self.commit('one', self.started + 10)
         self.assertEqual(len(self.run_hook().splitlines()), 2)
 
@@ -150,7 +154,7 @@ class LedgerStopHint(unittest.TestCase):
         self.doc['items'][1]['status'] = 'boundary'
         self.assertEqual(self.run_hook(), '')
         self.doc['items'][1]['due'] = self.iso(self.started)
-        self.assertIn('1 overdue', self.run_hook())
+        self.assertIn('1 条等待已过期', self.run_hook())
 
     def test_no_seat_or_recursive_stop_never_contacts_platform(self):
         self.assertEqual(self.run_hook(CLAUDE_CODE_HOST_SESSION_ID='unknown'), '')
@@ -178,7 +182,7 @@ class LedgerStopHint(unittest.TestCase):
         self.doc['liveness'] = {'last_ledger_at': self.iso(self.started + 30)}
         self.assertEqual(self.run_hook(), '')
         self.doc['liveness']['last_ledger_at'] = self.iso(self.started)
-        self.assertIn('session commits', self.run_hook())
+        self.assertIn('本会话有提交', self.run_hook())
 
     def test_timeout_and_trickling_response_exit_zero_without_hints(self):
         for delay, trickle in ((4, False), (0, True)):

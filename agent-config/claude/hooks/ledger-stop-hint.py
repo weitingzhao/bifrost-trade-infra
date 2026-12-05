@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# not-a-wall: LAW-17 六 1; hints only, no decision or continuation.
+# not-a-wall: LAW-17 六 1; a hint, never a refusal. It reaches the agent as one continuation
+# (decision: block, the way on-session-stop.js hands law-reply-check's reminder over); the
+# continuation runs with stop_hook_active and is never checked again, so it costs one turn at most.
+# Plain stdout from a Stop hook only goes to the transcript, where no agent reads it (2026-12-04, 456bc06f review).
 """Stop probe: remind a seated session about an untouched ledger or overdue wait.
 
 Reads the transcript's first timestamp for this CLI session and exact Claude-Session
@@ -83,7 +86,7 @@ def hints(doc, seat, first, now):
     complete = (done.get('count', 0) <= len(done.get('recent') or []) or
                 (first is not None and last_update is not None and last_update <= first))
     if first is not None and not fresh and complete:
-        lines.append(f'Ledger hint [{seat}]: session commits have no later item update or evidence; update the ledger when appropriate.')
+        lines.append(f'台账提示 [{seat}]：本会话有提交，但台账里没有比第一个提交更晚的条目更新或证据；该写就写一笔（put_ledger_entry），不该写就不用理。')
     overdue = []
     for item in items:
         if item.get('status') != 'boundary':
@@ -96,7 +99,7 @@ def hints(doc, seat, first, now):
             overdue.append(' '.join(str(item.get('id') or item.get('title') or '?').split())[:80])
     if overdue:
         names = ', '.join(overdue[:3]) + (' …' if len(overdue) > 3 else '')
-        lines.append(f'Ledger hint [{seat}]: {len(overdue)} overdue boundary wait(s): {names}; revisit the wait.')
+        lines.append(f'台账提示 [{seat}]：{len(overdue)} 条等待已过期：{names}；看一眼要不要催、改期或撤掉。')
     return lines
 
 
@@ -141,7 +144,7 @@ def main():
     reader.start()
     reader.join(max(0, deadline - time.monotonic()))
     if not reader.is_alive() and result:
-        print('\n'.join(result))
+        print(json.dumps({'decision': 'block', 'reason': '\n'.join(result)}, ensure_ascii=False))
     return 0
 
 
