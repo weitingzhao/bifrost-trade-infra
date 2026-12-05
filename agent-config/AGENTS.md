@@ -12,6 +12,11 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 - 找工具：`find_capability`；代码活派给外部 Codex：`request_work`。
 - 没有席位，或工具、规矩、边界哪里不清楚：`send_message` 给 `roster:11-station`（工坊）。
 
+## 只是问问题：先找对应的 Skill
+
+只回答问题、什么都不改（进展、CI、读数、发布到哪了）时，先在 Skill 目录里找对应的那个（Codex 在 `~/.codex/skills/`，Claude 在 `.claude/skills/`；例：问 CI 和进展用 `progress-blocks`），照它做，不通读 `CLAUDE.md`、`AGENT_FACTS.md` 和各 README。
+要改代码、发版、动集群时，才读下面那一整套。找不到对应的 Skill，按下一节读。
+
 ## 先读什么
 
 | 你是 | 已经自动加载 | 开工前还要读 |
