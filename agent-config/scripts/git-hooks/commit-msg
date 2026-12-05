@@ -1,4 +1,9 @@
 #!/bin/sh
-# not-a-wall: 补血缘尾注（lineage.sh），再提示欠哪几个标签（label-hint.py），从不拒绝提交
+# not-a-wall: 补血缘尾注，再提示标签和台账关联；提示失败不拒绝提交
 "$(dirname "$0")/lineage.sh" commit-msg "$@" || exit $?
 python3 "$(dirname "$0")/label-hint.py" "$@" || true
+# Only a successful probe may speak; missing Python/helper also stays silent.
+if hint=$(python3 "$(dirname "$0")/work-hint.py" "$@" 2>&1); then
+  [ -z "$hint" ] || printf '%s\n' "$hint" >&2
+fi
+exit 0
