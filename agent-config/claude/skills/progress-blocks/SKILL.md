@@ -9,12 +9,12 @@ description: >-
   Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v11 12-04
+  试点：CI 线（3-4-verify-release-ci）。 版本 v12 12-04
 ---
 
 # 用块回答进展
 
-版本 v11 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v12 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -48,10 +48,13 @@ description: >-
 
 - 什么时候写台账（`put_ledger_entry`，只写自己线的）：接了新活、范围变了、等的人或期限变了、决定不做了。别的时候不写。
 - 事项 I 必填：`work`（Work 键，提交带同名 Work 尾注）；等人就写 `waiting_on` 和 `wait`（what、since、max_minutes、escalate_to）；用 `standards` 挂到它要推动的标准上。
+- 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。
+- 等 Owner 的卡或问题，写进 `request`（`approval:<n>` 或 `question:<n>`）：开着算等，批了、拒了、过期就自动不算等，进度页的 Needs you 和 needs-owner 按它对上。
 - 每条事项写明落地由什么量，三选一：挂标准（标准 S 绑 `reading`）、提交到 PROD（Work 键）、都量不到就在 text 里写明是自述、以后可由什么量。做新能力的，「让它能被量」算进完成标准。
 - 不用写：状态、百分比。系统按提交算；提交带 Work 尾注就是更新。
 - 「做到哪、还差什么」写在事项的 `text` 里，进度页 Where it stands 一列就读它；变了才改。
 - 决定不做写 D（text 写为什么，revisit 写何时再议）。技术债仍记在 `TECH_DEBT.md`（进度页的 Debt 段暂时写 not measured）。
+- 给别的线发信用 `send_message`，正文参数是 `body`；写成 `text` 发出去是空信。
 - 被问进度：`b=line-plan&line=<自己的席位>`，不抄页面上的数。
 
 ## 打开
