@@ -251,6 +251,34 @@ class Runner(unittest.TestCase):
                 with patch.object(lr, 'mcp', side_effect=lambda c, s: self.fail('called after a card')):
                     self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff off')
 
+    # 6-compute/I44, 2026-12-05: a disable file left from the 401 days kept the 4090 on all day after the fix.
+    def test_disable_file_from_before_route_fix_is_cleared_once_b(self):
+        with tempfile.TemporaryDirectory() as t:
+            off = pathlib.Path(t) / 'local-runner.poweroff-off'
+            off.write_text('{"request_id": "r1"}\n')
+            old = lr.POWEROFF_ROUTE_FIXED - 60
+            lr.os.utime(off, (old, old))
+            (pathlib.Path(t) / 'local-runner.last').touch()
+            with patch.object(lr, 'strata_up', return_value=True), \
+                 patch.object(lr, 'mcp', return_value=[{'node': 'gpu-server', 'status': 'ok'}]):
+                with patch.object(lr, 'poweroff_is_b', return_value=False):
+                    self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff off')
+                    self.assertTrue(off.exists(), 'kept while the catalog is not B')
+                with patch.object(lr, 'poweroff_is_b', return_value=True):
+                    self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff')
+            self.assertFalse(off.exists())
+
+    # Control: a disable file written after the fix (a real card, or put there by hand) stays.
+    def test_disable_file_after_route_fix_stays(self):
+        with tempfile.TemporaryDirectory() as t:
+            off = pathlib.Path(t) / 'local-runner.poweroff-off'
+            off.touch()
+            (pathlib.Path(t) / 'local-runner.last').touch()
+            with patch.object(lr, 'poweroff_is_b', return_value=True), \
+                 patch.object(lr, 'mcp', side_effect=lambda c, s: self.fail('called the platform')):
+                self.assertEqual(lr.idle_poweroff(args(work=t), now=10 ** 10), 'poweroff off')
+            self.assertTrue(off.exists())
+
     def test_poweroff_is_b_reads_catalog_description(self):
         def opener(body):
             class R:

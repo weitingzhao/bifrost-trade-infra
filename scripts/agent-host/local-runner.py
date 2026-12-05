@@ -21,7 +21,8 @@ and waited on CI. A tick with more than one slot stays up until nothing runs and
    seconds ago and Strata up: poweroff_compute_node gpu-server, at most once per tick. Only while the
    platform's public catalog says that poweroff is tier B for gpu-server: at D the call would put a card on
    the Owner's phone. A card anyway turns idle poweroff off (the file local-runner.poweroff-off) until
-   someone removes it. The platform's own idle check (open inference, GPU busy) may refuse; the next tick
+   someone removes it (a file from before the poweroff route fix, POWEROFF_ROUTE_FIXED, the runner removes
+   itself once the catalog says B). The platform's own idle check (open inference, GPU busy) may refuse; the next tick
    tries again. Only the whole machine is powered off, never Strata alone.
 
 The model gets no platform tools and never pushes: the runner commits and pushes. Only LANDING_REPOS
@@ -61,6 +62,9 @@ GPU_NODE = os.environ.get('BIFROST_GPU_NODE', 'gpu-server')
 LANDING_REPOS = frozenset({'bifrost-platform', 'bifrost-trade-infra', 'bifrost-engine'})
 WAKE_EVERY = 900
 IDLE_OFF = 1800
+# 2026-12-05 17:53Z: the PROD release that carried platform d172c61b6 (poweroff route out of the admin
+# group) started then (bifrost-deliver-platform-prod-1796493201); a file older than that predates the fix.
+POWEROFF_ROUTE_FIXED = 1796493201
 LAND_GIVE_UP = 1800
 ACTIONS_URL = os.environ.get('BIFROST_ACTIONS_URL', 'http://192.168.10.100:30876/api/v1/actions')
 DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
@@ -442,7 +446,14 @@ def idle_poweroff(a, now=None):
     last, off = work / 'local-runner.last', work / 'local-runner.poweroff-off'
     now = time.time() if now is None else now
     if off.exists():
-        return 'poweroff off'
+        # 6-compute/I44: before platform d172c61b6 reached PROD the poweroff route answered 401, so a file
+        # from then says nothing about today's platform. Only such a file is removed, and only once the
+        # catalog says B; a file written after that stays until someone removes it, so this costs at most
+        # one card and never one per tick.
+        if not (off.stat().st_mtime < POWEROFF_ROUTE_FIXED and poweroff_is_b()):
+            return 'poweroff off'
+        off.unlink()
+        print(f'idle poweroff back on: {off.name} predates the poweroff route fix')
     if not last.exists():  # a fresh install counts from its first idle tick
         work.mkdir(parents=True, exist_ok=True)
         last.touch()
