@@ -27,6 +27,7 @@ configMapGenerator:
       - config/environments.yaml
       - config/clusters.yaml
       - config/platform-auth.yaml
+      - config/host-recipes.txt
     options:
       disableNameSuffixHash: true
   # PROD-only patrol skill set. Hashed name, so a skill change rolls both

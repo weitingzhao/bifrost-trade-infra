@@ -50,3 +50,9 @@ tokens:
   - name: host-ubt-k3s-06
     role: executor
     token_env: OWNER_EXEC_AGENT_06_TOKEN
+  # The execution port's recipe loop: claims only cards the platform approved
+  # as registered host recipes (LAW-6 七 ①; approvals/hostrecipes.go).
+  - name: recipe-exec
+    role: executor
+    origin: system
+    token_env: PLATFORM_RECIPE_EXEC_TOKEN

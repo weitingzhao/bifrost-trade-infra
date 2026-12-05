@@ -53,6 +53,18 @@ spec:
                   name: owner-exec-host-tickets
                   key: ticket-key
                   optional: true
+            # Recipe cards (LAW-6 七 ①): the platform reads the register only
+            # once this token is installed (Secret owner-exec-recipe, an Owner card).
+            - name: PLATFORM_RECIPE_EXEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: owner-exec-recipe
+                  key: token
+                  optional: true
+            - name: HOST_RECIPES_FILE
+              value: /app/config/host-recipes.txt
+            - name: HOST_RECIPES_CLASSES
+              value: read-only
             - name: OWNER_EXEC_WORK_MAC_TOKEN
               valueFrom:
                 secretKeyRef:

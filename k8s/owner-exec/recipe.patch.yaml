@@ -1,0 +1,31 @@
+# PROD only (STG's owner-exec runs a test seed and mounts no Secret).
+# Recipe loop (LAW-6 七 ①): the runner claims with its own token, and runs only
+# cards that verify against this copy of the register; either missing, off.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: owner-exec
+  namespace: bifrost-owner-exec
+spec:
+  template:
+    spec:
+      containers:
+        - name: runner
+          env:
+            - name: OWNER_EXEC_RECIPE_TOKEN_FILE
+              value: /etc/owner-exec-recipe/token
+            - name: OWNER_EXEC_RECIPE_FILE
+              value: /etc/owner-exec-recipes/host-recipes.txt
+          volumeMounts:
+            - {name: recipe-token, mountPath: /etc/owner-exec-recipe, readOnly: true}
+            - {name: recipes, mountPath: /etc/owner-exec-recipes, readOnly: true}
+      volumes:
+        - name: recipe-token
+          secret:
+            secretName: owner-exec-recipe
+            optional: true
+            defaultMode: 0440
+            items: [{key: token, path: token}]
+        - name: recipes
+          configMap:
+            name: owner-exec-recipes

@@ -10,3 +10,10 @@ resources:
   - network-policy.yaml
   - deployment
   - runner.yaml
+patches:
+  - path: recipe.patch.yaml
+configMapGenerator:
+  - name: owner-exec-recipes
+    namespace: bifrost-owner-exec
+    files:
+      - host-recipes.txt

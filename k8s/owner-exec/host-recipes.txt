@@ -1,0 +1,9 @@
+# node-run host recipes the platform approves without the Owner's code (LAW-6 七 ①).
+# The read-only lines of `scripts/owner-exec/node-run.sh recipes`; the reversible class is a separate decision.
+# Two identical copies: k8s/overlays/platform-prod/config (the platform approves) and k8s/owner-exec (the execution port verifies again).
+recipe gpu-strata-status read-only gpu-server b9876d92da59856a78206eccd70194c54efde4400548685f2eb4c7a29996502e
+recipe gpu-models read-only gpu-server 42774c3aed1cbb96a33041cb05692df146f3a2cc2b19f21e2e76ae265ed29598
+recipe node-postmortem read-only any 2fb881d8950e931fd66a702f48c178699b6ab2a985a2a78deb2d30c99d133f18
+runtime 0cbca2ff7d674afc53ec05c0ed59fbf9a32d0f910f731262b38a34a1ee86e9a8
+image 192.168.10.73:30500/bifrost-research@sha256:8cd0b34bbff05e1c6bc21b555e9d196813c484f6d49514583a78def32b4b83c5
+deadline-max 900
