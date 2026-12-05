@@ -387,6 +387,13 @@ const cases = [
   ['sw', 'DENY', 'git add -A 2> err.log', bash('git add -A 2> err.log; echo $?')],
   ['sw', 'DENY', 'git add -u 2>/dev/null', bash('git add -u 2>/dev/null')],
   ['sw', 'ALLOW', '逐个列文件再重定向（阳性对照：上面四条）', bash('git add a.go 2>&1')],
+  // 出处：12-05 0-foundation-decouple 实测：git 与子命令之间的全局选项让规则认不出子命令
+  ['sw', 'DENY', 'git --no-pager add -A', bash('git --no-pager add -A')],
+  ['sw', 'DENY', 'git --git-dir=x add -A', bash('git --git-dir=/x/.git add -A')],
+  ['sw', 'DENY', 'git --work-tree x add .', bash('git --work-tree /x add .')],
+  ['sw', 'DENY', 'git -c k=v --no-pager add -u', bash('git -c core.pager=cat --no-pager add -u')],
+  ['sw', 'DENY', 'git --no-pager commit -am', bash('git --no-pager commit -am x')],
+  ['sw', 'ALLOW', 'git --no-pager add 文件（阳性对照：上面五条）', bash('git --no-pager add a.go b.go')],
   ['sw', 'ALLOW', '逐个列出文件提交', bash('git add a.go b.go && git commit -F /tmp/msg -- a.go b.go')],
 
   // ── 推 main 只经 push-main.sh（TD-341）──

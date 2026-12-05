@@ -263,7 +263,10 @@ const REDIRECT_NO_TARGET = /^\d*(?:>>?|<)$/
  *  这样提交信息里的 "-a"、路径里的 "." 都不会被误判。 */
 function gitArgs(cmd, sub) {
   const m = new RegExp(
-    '(?:^|[\\s;|&`(])git\\s+(?:(?:-C|-c)\\s+\\S+\\s+)*' + sub + '\\b([^;|&\\n]*)',
+    // Global options before the subcommand (--no-pager, --git-dir=x, --work-tree x) must not hide it
+    // (0-foundation-decouple's report, 12-05: `git --no-pager add -A` was allowed).
+    '(?:^|[\\s;|&`(])git\\s+(?:(?:-C|-c|--git-dir|--work-tree|--namespace)\\s+\\S+\\s+|--\\S+\\s+)*' +
+      sub + '\\b([^;|&\\n]*)',
   ).exec(cmd)
   if (!m) return null
   const flags = []
