@@ -30,7 +30,7 @@
 | 指令 | `scripts/check-seats.py`、`scripts/render-card.py <席位>`、`scripts/agent-host/dispatch.sh`、`scripts/station/precheck.py`、`scripts/station/howto.py` |
 | 进门 | `AGENTS.md` → `CLAUDE.md` → 自己那页章程和身份卡 → 活从哪来、交到哪看 `docs/AGENT_WORK.md` |
 | 主人请临时 Agent | 从 `BRIEF.template.md` 起任务书，用 `dispatch.sh` 起 Codex |
-| 平台信箱 | `thread:local_f6f0f02b-092c-4c76-b68d-57f5b4c1a7f0`，门铃常挂：要进名册、换人、交卡、问「找谁办」都发这里 |
+| 平台信箱 | `roster:11-station`（解析到名册里当前坐席的会话，换会话、换账号不用改），门铃常挂：要进名册、换人、交卡、问「找谁办」都发这里 |
 | 接口、事件、页面 | 名册读口在请地图线做（City、UI/World、UI/Agents 要读）；机器那一半（自动递卡、按席位放权）放权要做先列选项 |
 
 ## 3. 和算力线的合约（不并，用合约说话）【量，11-24 写定】

@@ -26,7 +26,7 @@ bring:
     refused_with: {file: none, says: 交回不经检查；没交回的看不到，主人席位按 reply_to 收信}
     precheck: not-covered
 
-must_answer:   # 找 Station 必须答的（平台信箱 thread:local_f6f0f02b-092c-4c76-b68d-57f5b4c1a7f0）
+must_answer:   # 找 Station 必须答的（平台信箱 roster:11-station）
   - 新来的人从哪里进门、活从哪来、交到哪
   - 派 Codex 怎么派、进门卡上写了什么、为什么卡住
   - 某件工具要带什么（scripts/station/howto.py 查不到的）

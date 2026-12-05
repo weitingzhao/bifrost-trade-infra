@@ -11,7 +11,7 @@ owns:
 promises:
   - 新 Agent 的进门路：AGENTS.md → CLAUDE.md → 自己的章程和身份卡（领活、交活那一段待补）
   - 别的线要改规则文字：发原文给我落，或自己落，落后看 residual_scan 的 owner_law 读数为 0
-  - 平台信箱 thread:local_f6f0f02b-092c-4c76-b68d-57f5b4c1a7f0，门铃常挂
+  - 平台信箱 roster:11-station（当前坐席的会话），门铃常挂
 decide_alone:
   - 台面怎么做：文字写法、放哪、检查怎么写、钩子和派活脚本怎么改、先做哪件
   - 已登记的法照左栏落进规则文件（范围不扩大）
