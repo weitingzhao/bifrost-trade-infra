@@ -138,6 +138,17 @@ def test_record_only_downgrade_owes_no_card():
     assert settled == []
 
 
+# 2026-12-05, infra d36fd8d9: a report-only task added to an existing ci pipeline (a probe, LAW-17 六 1)
+# was counted as a referee change owing a card. "Wall-Change: probe <check id>" settles it; without the
+# trailer (the control) the same change still owes one, and another word after Wall-Change does not settle.
+def test_probe_change_owes_no_card():
+    ci = patch("k8s/cicd/tekton/pipeline-ci-platform.yaml", [], ["    - name: ui-blocks", "      onError: continue"])
+    files = label_scan.parse_patch(ci)
+    assert [r["trigger"] for r in label_scan.check_commit(RULE, "d" * 40, "c\n", files)] == ["referee-change"]
+    assert label_scan.check_commit(RULE, "e" * 40, "c\n\nWall-Change: probe ui-blocks\n", files) == []
+    assert [r["trigger"] for r in label_scan.check_commit(RULE, "f" * 40, "c\n\nWall-Change: probes ui-blocks\n", files)] == ["referee-change"]
+
+
 # Card #884, 2026-12-03: the commits of a release-rules relaxation cited the proposal and its misfires
 # ("卡：#867 #878 #880") and the executed card was numbered after they landed. Every number on the 卡
 # line counts, and card_links.yaml ties a later card to a commit by its Change-Id (landing rebases,
