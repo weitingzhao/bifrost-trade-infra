@@ -86,7 +86,7 @@ kubectl get pods -A -l 'app.kubernetes.io/name in (platform-api,owner-exec)' -o 
 这一节是全仓库唯一的清单。除第 5 条外，每一条都是系统的缺陷，不是规矩（LAW-6：要他动手的事手机上要办得完）。
 
 1. **集群或 Console 自己挂了**。执行程序在集群里，跟着没了。这时用卡上不带码的 Approve，加他终端里的执行脚本（老路一直保留）。
-2. **命令必须用到他那台 Mac 上钥匙串里的东西**。Mac 上的执行口已经有了：`owner_run_command` 带 `runner=host`、`host=work-mac`，在他的 Mac 上以他的用户跑，本机文件能读能写（第一次：#822）。它在 launchd 下跑，读不到钥匙串，要登录的本机命令（例如 claude CLI）会失败（#818）；这类命令还要他回电脑（TD-578）。
+2. **命令必须用到他那台 Mac 上钥匙串里的东西**。Mac 上的执行口已经有了：`owner_run_command` 带 `runner=host`、`host=work-mac`，在他的 Mac 上以他的用户跑，本机文件能读能写（第一次：#822）。它在 launchd 下跑，读不到钥匙串，要登录的本机命令（例如 claude CLI）会失败（#818）；这类命令还要他回电脑（TD-578）。它的 kubectl 在 launchd 下也没有指向 Bifrost 集群的配置，落到默认的 127.0.0.1:6443 被拒（#907、#908），所以它办不了任何集群上的事，见第 10 条。
 3. **解冻**（`release.sh unfreeze`）：现在还只能用他电脑上那把钥匙签。集群里的第二把钥匙平台也认解冻的签名，但带解冻文字的执行卡还没做（TD-578）。重签发布策略、重签运行时规则已经不用回电脑，见下面两节。
 4. **重放钥匙**：换手机、验证器丢了、或要升级执行程序自己的清单时，重跑 `scripts/owner-exec/enroll.sh`。执行程序换镜像不用回电脑，可以走一张它自己执行的卡。
 5. **交易相关的一切**。这扇门对它们是关着的，D10 解锁也不会自动打开。
@@ -94,6 +94,7 @@ kubectl get pods -A -l 'app.kubernetes.io/name in (platform-api,owner-exec)' -o 
 7. **装进集群的自举清单**（`docs/RELEASE.md` 里写明不走 apply 流水线的那几个：冻结检查的 Task、PROD 平台流水线的检查）：现在还是他在电脑上 apply。能不能改成一张带清单的执行卡没验证过（TD-578）。
 8. **PROD 的 agentrt 迁移 Job：已不用回电脑（2026-11-21 起）**。都由平台的 `run_agentrt_migration` 跑：只增不删的由 Agent 用 `run_agentrt_migration` 直接调，签名规则放行（LAW-6）；会删表等不在那一类的，同一个动作建成 C 级卡，Owner 在 Console 批，平台自己起 Job（第一次：#671，0042 `DROP TABLE`，结果 `applied=[42]`）。号码留着是为了别处按号引用的条目不错位。
 9. **auto mode 规则：应用已不用回电脑（2026-11-30 起），补核还要**。应用走 Mac 上的执行口（第 2 条）：卡里的命令从钉死的 infra main 提交取 `agent-config/claude/auto-mode/` 整个目录，逐个核 sha256，跑 `apply-auto-mode.sh` 和 `apply-release-permissions.sh`，再用 python 按规则文件现算应有结果，核对他的用户级设置文件（第一次：#822）。还缺的一步：用 `claude auto-mode config` 看分类器实际读到的规则，执行口里 CLI 登不上（#818），要他在电脑上的交互会话里跑一次（TD-578）。
+10. **集群级 RBAC 和准入策略**（ClusterRole、ClusterRoleBinding、ValidatingAdmissionPolicy 及其绑定等）：现在两条执行路都办不了。集群里的执行口只许写 PriorityClass、Node；Mac 上的执行口连不到集群（第 2 条，#907、#908 都 exit 2，什么都没改）。在修好之前，这类改动要他在电脑上 apply（TD-619）。Agent 在修好之前不为这类改动建执行卡。
 
 碰到这张清单以外、却发现非他回电脑不可的事，当作系统的缺口报给统筹并登记进 `TECH_DEBT.md`，不要默默给他派一条终端命令。
 

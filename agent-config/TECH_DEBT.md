@@ -340,9 +340,22 @@
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
 | [TD-599](#td-599) | P3 | delivery | 准入策略 `bifrost-platform-pipelinerun` 里还留着已删的 S5 检查器的例外放行（`variables.s5`），没人用、也放不进东西；集群级对象执行口写不了，等下次改这份策略一起删 | 不用批 |
+| [TD-619](#td-619) | P2 | owner-exec | 集群级 RBAC 和准入策略没有一条执行路：集群执行口只许写 PriorityClass、Node，Mac 执行口的 kubectl 连不到集群 | 安全/凭据（要你批） |
 | [TD-618](#td-618) | P2 | metrics | 监控栈（kube-prometheus-stack、Loki）是手工 helm 装的，不在仓库渲染路径上：改资源、调度只能出执行卡 | 不用批 |
 
 ## 条目
+
+### TD-619
+
+**P2 · owner-exec · 集群级 RBAC 和准入策略没有一条执行路，批了的卡也办不完**
+
+- **状态**：未开始（2026-12-05 记，指标线报）。
+- **领域**：`delivery`
+- **证据**：#907、#908（TD-618：ClusterRole `bifrost-applier` 加 prometheuses、alertmanagers，准入 `bifrost-applier-monitoring-cr`）Owner 12-05 15:44、15:46 CT 都批了，`runner=host`、`host=work-mac`，都 exit 2、没改任何东西：#907 的 kubectl server 是 `https://127.0.0.1:6443`，#908 核 kube-system UID 时 `dial tcp 127.0.0.1:6443: connection refused`。集群里的执行口只许写 PriorityClass、Node（`bifrost-owner-exec-no-trade`）。TD-555、TD-599 已写过「得 Owner 在电脑上 apply」，但 `OWNER_EXEC.md` 第 2 条当时把 Mac 执行口写成能用，没说它连不到集群。
+- **影响**：TD-618 前半段、TD-615 ② 卡住；每一张集群级卡批了也白批，Owner 多一次手机操作，还要再回电脑一次。
+- **修法**（二选一，都动凭证或信任根，要 Owner 定）：一，Mac 执行口的 launchd 环境给一个指向 Bifrost 集群的 KUBECONFIG（身份用他的管理员身份还是一个只许写 RBAC 和准入的专用身份，由他定）；二，集群执行口加一个只许写 RBAC 和准入对象、且由准入策略钉住对象名单的身份。
+- **防线**：`OWNER_EXEC.md`「还有哪些情况要他回电脑」第 10 条写明，Agent 在修好之前不为这类改动建执行卡，免得他白批。
+- **验收**：一张集群级 RBAC 卡在手机上批完，由执行口 apply 成功，不回电脑。
 
 ### TD-618
 
