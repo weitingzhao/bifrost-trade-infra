@@ -80,7 +80,10 @@ GROUP = {"PrometheusRule": "rules", "ConfigMap": "dashboards"}
 parts = {}
 for d in docs:
     group = GROUP.get(d["kind"], "core")
-    line = len(d["kind"]) + len(d["metadata"]["name"]) + 80
+    # A line is pretty-printed JSON (namespace, kind, name, tier, ownership,
+    # changed), quoted again in the termination message: plan 60a855d3 measured
+    # about 190 bytes for a 40-character name.
+    line = len(d["kind"]) + len(d["metadata"]["name"]) + 180
     chunks = parts.setdefault(group, [[0, []]])
     if chunks[-1][0] + line > BUDGET:
         chunks.append([0, []])
