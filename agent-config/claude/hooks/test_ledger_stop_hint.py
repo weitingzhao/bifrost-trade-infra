@@ -45,6 +45,7 @@ class LedgerStopHint(unittest.TestCase):
                         TMPDIR=str(self.root))
         self.doc = {'items': [], 'done': {'count': 0, 'recent': []}}
         self.requests = []
+        self.posts = []
         self.delay = 0
         self.trickle = False
         fixture = self
@@ -64,6 +65,12 @@ class LedgerStopHint(unittest.TestCase):
                             time.sleep(.3)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+
+            def do_POST(self):
+                fixture.posts.append((self.path, self.headers.get('Authorization'),
+                                      json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                self.send_response(202)
+                self.end_headers()
 
             def log_message(self, *_):
                 pass
@@ -154,6 +161,18 @@ class LedgerStopHint(unittest.TestCase):
         self.commit('one', self.started + 10)
         self.forget()
         self.assertEqual(len(self.run_hook().splitlines()), 2)
+
+    # 2026-12-05, 10-cockpit/G2 standard six: the hint count was only in local transcripts. Each printed hint is
+    # recorded once on the platform with its kind and session, by the reporter token; a hint already given is not.
+    def test_each_printed_hint_is_recorded_once_by_kind(self):
+        self.commit('one', self.started + 10)
+        self.doc['items'] = [self.item(), dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}),
+                                               status='warn', id='t1/I2')]
+        self.assertEqual(len(self.run_hook().splitlines()), 2)
+        self.assertEqual(self.run_hook(), '')
+        self.assertEqual(sorted((p, a, b['hint'], b['session']) for p, a, b in self.posts),
+                         [('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-unchanged', SID),
+                          ('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-wait-overdue', SID)])
 
     # 2026-12-05, sample 10-cockpit/I91 (wait past its time): the ledger reads an overdue wait as warn, and the
     # hook that only took boundary never gave this hint (0 times across local transcripts). A pending item is the control.

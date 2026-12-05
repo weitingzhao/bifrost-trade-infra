@@ -10,7 +10,8 @@ trailers across the workspace's local repositories (all refs, including worktree
 Reuses seat-card's roster and viewer/reporter connection. Each hint is given once per session:
 the texts already given are kept in seat-card's temp state dir, so a session that keeps stopping
 without touching the ledger is told once, and a new overdue set is told again (2026-12-05: one
-session got the same hint 28 times). Any failure is silent. A seven-second overall budget leaves
+session got the same hint 28 times). Each printed hint is recorded on the platform by kind
+(seat-card.record_hint). Any failure is silent. A seven-second overall budget leaves
 room under Stop's ten seconds.
 """
 import datetime
@@ -142,10 +143,14 @@ def probe(payload, deadline):
     fresh = [line for line in lines if line not in given]
     if fresh:
         SAVE.append((state, sorted(given | set(fresh))))
+        for line in fresh:
+            RECORD.append(lambda kind=('ledger-wait-overdue' if '等待已过期' in line else 'ledger-unchanged'):
+                          card.record_hint(kind, sid))
     return fresh
 
 
 SAVE = []  # (path, texts): written only once the hint is printed, so a timed-out run gives it again
+RECORD = []  # one platform record per printed hint, sent after printing within what is left of the budget
 
 
 def main():
@@ -171,6 +176,9 @@ def main():
                 path.write_text(json.dumps(texts, ensure_ascii=False))
             except OSError:
                 pass
+        sender = threading.Thread(target=lambda: [send() for send in RECORD], daemon=True)
+        sender.start()
+        sender.join(max(0, deadline - time.monotonic()))
     return 0
 
 

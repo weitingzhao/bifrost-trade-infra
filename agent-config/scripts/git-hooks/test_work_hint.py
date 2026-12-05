@@ -36,6 +36,11 @@ def platform(body, status=200, delay=0):
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def do_POST(self):
+            requests.append((self.path, dict(self.headers), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+            self.send_response(202)
+            self.end_headers()
+
         def log_message(self, *args):
             pass
 
@@ -101,6 +106,9 @@ class WorkHint(unittest.TestCase):
                 self.assertEqual(requests[0][0], '/api/v1/agentrt/ledger/lines/test-seat')
                 self.assertEqual(requests[0][1]['Authorization'], 'Bearer fake-viewer')
                 self.assertEqual(requests[0][1]['X-Bifrost-Session'], 'local-test')
+                # 2026-12-05, 10-cockpit/G2 standard six: the hint is recorded on the platform by kind and session.
+                self.assertEqual([(r[0], r[2]['hint'], r[2]['session']) for r in requests[1:]],
+                                 [('/api/v1/bus/guard-hints', 'ledger-work-unmatched', 'local-test')])
             if message == 'ordinary change':
                 self.repo = self.root / 'second-repo'
                 self.repo.mkdir()

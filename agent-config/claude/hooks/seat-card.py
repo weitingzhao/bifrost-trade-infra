@@ -217,6 +217,25 @@ def reporter_token():
         return ''
 
 
+def record_hint(hint, session_id, timeout=1.5):
+    """Record one hint a probe gave (POST /api/v1/bus/guard-hints, event guard.hint.recorded), so its count is
+    read from the platform rather than from transcripts on one machine (LAW-8; 10-cockpit/G2 standard six).
+    Only the kind and the session go: never the command or the ledger text. Needs the reporter token; every
+    failure is silent, and the caller bounds the time."""
+    tok = reporter_token()
+    if not tok or not session_id:
+        return
+    body = json.dumps({'hint': hint, 'session': session_id,
+                       'hinted_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}).encode()
+    req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/bus/guard-hints', data=body, method='POST',
+                                 headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json',
+                                          'X-Bifrost-Session': session_id})
+    try:
+        urllib.request.urlopen(req, timeout=timeout).close()
+    except Exception:
+        pass
+
+
 def domain_memories(seat):
     """The titles of the seat's domain entries in the memory store (index only, no text: reading the text stays
     the agent's own recorded read through get_memories)."""

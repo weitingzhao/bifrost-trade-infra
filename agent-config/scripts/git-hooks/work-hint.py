@@ -58,6 +58,7 @@ def main(msg_file):
         reason = '没有 Work key' if not work else 'Work key 未关联本席位台账'
         print(f'台账提示：{reason}；请用 get_ledger line={seat} 查看并关联工作项（仅提示）。',
               file=sys.stderr)
+        card.record_hint('ledger-work-unmatched', sid)
 
 
 def deadline(signum, frame):
