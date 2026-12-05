@@ -171,6 +171,17 @@ KUBECTL_STUB = textwrap.dedent(
                 print(lag_line(state["lag"].get(name, 0)))
         sys.exit(0)
 
+    # Running CI pods on a node (rolling-reboot.sh wait_cicd_pods): FAKE_CICD_RUNNING
+    # pods for the first FAKE_CICD_POLLS polls, then none.
+    if cmd == "get" and len(args) > 1 and args[1] == "pods" and "cicd" in args:
+        polls = int(state.get("cicd_polls") or 0) + 1
+        state["cicd_polls"] = polls
+        save(state)
+        if polls <= int(os.environ.get("FAKE_CICD_POLLS", "0")):
+            for i in range(int(os.environ.get("FAKE_CICD_RUNNING", "0"))):
+                print("pod/ci-run-%d" % i)
+        sys.exit(0)
+
     if cmd == "get" and len(args) > 1 and args[1] == "pods" and "-A" in args:
         polls = int(state.get("pod_polls") or 0) + 1
         state["pod_polls"] = polls
@@ -400,6 +411,8 @@ class FakeCluster:
             "FAKE_NOT_READY_POLLS": str(options.get("not_ready_polls", 0)),
             "FAKE_PDBS": str(options.get("pdbs", "")),
             "FAKE_NODE_PODS": str(options.get("node_pods", "")),
+            "FAKE_CICD_RUNNING": str(options.get("cicd_running", 0)),
+            "FAKE_CICD_POLLS": str(options.get("cicd_polls", 0)),
             "READY_POLL_SECONDS": str(options.get("poll", 0)),
             "READY_TIMEOUT_SECONDS": str(options.get("timeout", 5)),
         }
@@ -801,6 +814,32 @@ class RollingRebootPlanTests(unittest.TestCase):
             self.assertNotIn("BatchMode", line)
             self.assertNotIn("apt-get", line)
         self.assertNotIn("--pod-selector", fake_log)
+
+    # 2026-12-05 (6-compute/I46): the drain of 07 evicted about 150 CI pods
+    # mid-run; after the cordon the run now waits for the running ones.
+    def test_running_ci_pods_finish_before_the_drain(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = FakeCluster(Path(tmp), dow="6", clock=True, cicd_running=2, cicd_polls=2)
+            result = run(
+                ["--execute", "--approval", "appr_ok", "--nodes", self.TWO_NODES],
+                arm_approval(fake.env),
+            )
+            fake_log = fake.kubectl_text()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("waiting for 2 running CI pod(s)", result.stdout)
+        self.assertLess(fake_log.index("-n cicd"), fake_log.index("drain"))
+
+    # Control for the test above: past CICD_WAIT the drain goes on.
+    def test_ci_pods_past_the_wait_are_drained_anyway(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = FakeCluster(Path(tmp), dow="6", clock=True, cicd_running=1, cicd_polls=1000)
+            env = arm_approval(fake.env)
+            env["CICD_WAIT"] = "60"
+            result = run(["--execute", "--approval", "appr_ok", "--nodes", self.TWO_NODES], env)
+            fake_log = fake.kubectl_text()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("still running on", result.stdout)
+        self.assertIn("drain", fake_log)
 
     def test_dry_run_with_upgrade_prints_the_upgrade_step(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

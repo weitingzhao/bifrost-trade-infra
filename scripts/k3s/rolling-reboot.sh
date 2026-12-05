@@ -62,6 +62,9 @@ CNPG_CLUSTER="${CNPG_CLUSTER:-bifrost-postgres}"
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-600}"
 READY_POLL_SECONDS="${READY_POLL_SECONDS:-5}"
 DRAIN_TIMEOUT="${DRAIN_TIMEOUT:-15m}"
+# Seconds to wait, after the cordon, for CI pods (cicd, Tekton) already running
+# on the node to finish before the drain evicts them; 0 skips the wait.
+CICD_WAIT="${CICD_WAIT:-600}"
 # A replica counts as caught up when replay_lag is at most this many seconds.
 # PostgreSQL reports NULL lag when there is nothing left to replay; that is 0.
 REPLICA_LAG_MAX_SECONDS="${REPLICA_LAG_MAX_SECONDS:-1}"
@@ -621,10 +624,35 @@ for pod in json.load(sys.stdin).get("items") or []:
 ' "$ZERO_BUDGET"
 }
 
+# After the cordon no new CI pod lands on the node; the ones already running
+# finish instead of being evicted half-way and re-run by CI (6-compute/I46:
+# 2026-12-05 the drain of 07 evicted about 150 CI pods mid-run). Past CICD_WAIT
+# the drain goes on and evicts what is left.
+wait_cicd_pods() {
+  local node deadline n
+  node="$1"
+  [ "$CICD_WAIT" -gt 0 ] 2>/dev/null || return 0
+  deadline=$(( $(date +%s) + CICD_WAIT ))
+  while :; do
+    n="$(kube get pods -n cicd -l app.kubernetes.io/managed-by=tekton-pipelines \
+      --field-selector "spec.nodeName=${node},status.phase=Running" -o name | wc -l | tr -d ' ')"
+    if [ "$n" = "0" ]; then
+      return 0
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      echo "  ${n} CI pod(s) still running on ${node} after ${CICD_WAIT}s; the drain evicts them"
+      return 0
+    fi
+    echo "  waiting for ${n} running CI pod(s) on ${node} to finish (up to ${CICD_WAIT}s)"
+    sleep 20
+  done
+}
+
 print_steps() {
   local node stay
   node="$1"
   echo "  - cordon ${node}"
+  echo "  - wait up to ${CICD_WAIT}s for running CI pods on ${node} to finish"
   echo "  - drain ${node} (respect PodDisruptionBudgets)"
   stay="$(staying_pods "$node" | tr '\n' ' ' | sed 's/ $//')"
   if [ -n "$stay" ]; then
@@ -810,6 +838,8 @@ run_node() {
   fi
   echo "==> cordon ${node}"
   kube cordon "$node"
+  echo "==> wait for CI pods on ${node}"
+  wait_cicd_pods "$node"
   echo "==> drain ${node}"
   # Default eviction honors PodDisruptionBudgets. Do not pass --force or
   # --disable-eviction. DaemonSets stay; a drain that cannot honor a PDB fails
