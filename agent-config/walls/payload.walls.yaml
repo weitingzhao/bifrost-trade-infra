@@ -27,6 +27,7 @@
   revoke: when the monitor stops posting audit lines to the platform
   reviewed: 2026-12-02
   owner: foundation
+  basis: six-class:CORE-1 二
 - file: k8s/overlays/stg/api-monitor-platform-audit-egress.yaml
   match: NetworkPolicy/api-monitor-platform-audit-egress
   wall: payload.api-monitor-audit-egress-stg
@@ -35,6 +36,7 @@
   revoke: when the monitor stops posting audit lines to the platform
   reviewed: 2026-12-02
   owner: foundation
+  basis: six-class:CORE-1 二
 - file: k8s/overlays/prod/api-monitor-platform-audit-egress.yaml
   match: NetworkPolicy/api-monitor-platform-audit-egress
   wall: payload.api-monitor-audit-egress-prod
@@ -43,3 +45,4 @@
   revoke: when the monitor stops posting audit lines to the platform
   reviewed: 2026-12-02
   owner: foundation
+  basis: six-class:CORE-1 二
