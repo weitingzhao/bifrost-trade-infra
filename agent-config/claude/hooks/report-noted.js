@@ -3,7 +3,7 @@
 'use strict'
 /**
  * Count, for this turn, how often the agent said it noted something and whether it
- * wrote to a home in the same turn (LAW-18 s2). Saying "noted" without writing to a
+ * wrote to a home in the same turn (LAW-18 s3). Saying "noted" without writing to a
  * home is not noting: a machine's local memory and the session notes are caches.
  *
  * Said: the lexicon below, in the agent's own text of this turn, outside code and

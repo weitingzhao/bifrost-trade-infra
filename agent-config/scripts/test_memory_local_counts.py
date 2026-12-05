@@ -1,6 +1,6 @@
-"""memory-local-counts.py counts memory files for LAW-18 s4.
+"""memory-local-counts.py counts memory files for LAW-18 s1.
 
-Origin: LAW-18 s4 (2026-12-01): the report endpoint went live with no script
+Origin: LAW-18 s1 (2026-12-01): the report endpoint went live with no script
 on the machines to fill it.
 """
 import importlib.util

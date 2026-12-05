@@ -1,5 +1,5 @@
 'use strict'
-// LAW-18 s2 (2026-12-01): an agent saying it noted something without writing to a home is counted per turn.
+// LAW-18 s3 (2026-12-01): an agent saying it noted something without writing to a home is counted per turn.
 const test = require('node:test')
 const assert = require('node:assert')
 const { notedCount, reportNoted } = require('./report-noted.js')
