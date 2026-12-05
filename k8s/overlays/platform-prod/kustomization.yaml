@@ -63,6 +63,7 @@ patches:
   - path: platform-approval-notify.patch.yaml
   - path: platform-unifi-env.patch.yaml
   - path: platform-agentrt-env.patch.yaml
+  - path: platform-approval-store.patch.yaml
   - path: platform-gitea-reader.patch.yaml
   - path: platform-workers-landing-live.patch.yaml
   - path: platform-bus-env.patch.yaml
