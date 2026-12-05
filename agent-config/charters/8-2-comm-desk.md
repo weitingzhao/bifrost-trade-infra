@@ -69,8 +69,12 @@
 
 ## 6. 缺口（按顺序）
 
-1. 状态变化事件：已登记 `cluster.node.changed`、`cluster.workload.changed`、`cluster.database.changed`（v2 带备份）、`plugin.status.changed`（插件，含 IB 网关和行情）【量，12-05 读登记表】；剩 Redis → 硬件（告警挂到主机）。
-   平台 MCP 的启动也算本线的送达：supervisor 启动时不 fetch、不为新提交等锁，先用已就绪的运行时（事故 2026-12-05：十几个会话同开，九个 server 里六个握手超 30 秒）。
-2. 统一的模块状态读口：每个模块在不在、版本、最后变化时间、在总线上有没有事件；Bus 页的「根本没接」和 City 都读它。
-3. 黑盒隔离没做到：总线以外 12 个包（17 个文件）直接 import 总线内部包。收成对外 SDK 是加领域墙（改裁判），写成提议交解耦线和 Owner。
-4. 总线中继报错、NATS 不可用没有告警（11-20 停了约 75 分钟没有专门告警），交指标线第一周补。
+11-20 列的四个缺口 12-05 核过都已关掉【量，12-05】：
+- 状态变化事件：节点、负载（所有命名空间的 Deployment、StatefulSet、DaemonSet，含 5 个 Redis）、数据库和备份、插件（含 IB 网关和行情）都在登记表里，单台机器的告警带 `host`（`alert.rule.fired` v2）。
+- 统一的模块状态：领域一层读地图线的 `get_domain_status`（在不在、接口、边界、新鲜），负载一层读本线的 `GET /api/v1/bus/states`（版本、最后变化）。
+- 黑盒隔离：跨领域的生产代码引用都已登记；总线在底座，按地图规则引用它不需要合约。
+- 总线告警：`BifrostBusRelayErrors`、`BifrostNatsUnavailable`（infra `k8s/monitoring/bifrost-bus-rules.yaml`，带规则测试，11-20 演练过送达）。
+
+平台 MCP 的启动也算本线的送达：supervisor 启动时不 fetch、不为新提交等锁，先用已就绪的运行时（事故 2026-12-05：十几个会话同开，九个 server 里六个握手超 30 秒）。
+
+还没做完的事只记在台账 `ledger:8-2-comm-desk`（`get_ledger line=8-2-comm-desk`），这里不抄。
