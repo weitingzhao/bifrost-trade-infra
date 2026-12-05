@@ -4,7 +4,7 @@
 # lands: LAW-18.5 kind: answer   (the map reads this list as the homes it shows)
 # version bumps on every change; readers (the map's scan, the session
 # hooks, the audit) name the version they read.
-version: 7
+version: 8
 
 homes:
   - kind: owner_words          # what the Owner said, verbatim
@@ -25,12 +25,12 @@ homes:
   - kind: progress             # how far it is done: a clause's landing points on main
     home: "the map's landing reading (catalog laws_landing, from lands: and wall: declarations), per commit"
     write_event: "catalog.landing.changed (one stream per clause, catalog-landing:<clause>; written when a clause's state or landing counts change)"
-  - kind: line_ledgers         # a line's own plans and progress: goals, standards and items; states computed, never written (LAW-18 一)
-    home: "platform ledger (GET /api/v1/agentrt/ledger/lines; MCP get_ledger, put_ledger_entry), one stream per line"
+  - kind: line_ledgers         # plans and progress, layered goal > standard > round > item, each with one parent; a task letter hangs on an item; states computed, never written (LAW-18 一, v4)
+    home: "platform ledger (GET /api/v1/agentrt/ledger/lines; MCP get_ledger, put_ledger_entry), one stream per line; an item lives in the ledger of the line doing it, a cross-line project's lead line keeps its goals, standards and rounds and names other lines' items in a round (includes), never a copy; the layers are checked on write, owner 5-approvals"
     write_event: "ledger_entry_written"
-  - kind: cross_line_plans     # rounds that span lines, and a law's enforcement items the platform builds per law ticket (LAW-18 一); one thing in one place, a line's own work is a ledger item
+  - kind: law_enforcement_items   # the items the platform builds per law ticket that turns on enforcement, and nothing else (LAW-18 一, v4; cross-line rounds moved to line_ledgers)
     home: "platform plan tree (plan_node_*; GET /api/v1/agentrt/plan); owner 5-approvals"
-    write_event: "plan_change_proposed; plan_changed"
+    write_event: "plan_changed"
   - kind: debts
     home: "agent-config/TECH_DEBT.md"
     write_event: "git commit touching the file"
@@ -49,7 +49,7 @@ homes:
   - kind: process_documents    # evidence, handovers, drafts, reports
     home: "platform artifact store, cleared per LAW-12 一"
     write_event: "artifact upload"
-retired_homes: []             # kept read-only, written no more; the plan tree came back as cross_line_plans (LAW-18 一, v3)
+retired_homes: []             # kept read-only, written no more; the plan tree holds only law_enforcement_items (LAW-18 一, v4)
 caches_not_homes:              # writing only here is not "noted" (LAW-18 一)
   - a machine's local agent memory (Claude, Codex)
   - session shared notes
