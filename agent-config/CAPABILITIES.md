@@ -184,7 +184,7 @@
 ### approvals（5-approvals）
 - 管：审批单、`ask_owner` 问题、执行口（`owner_run_command`）、审批通知、规则批准。`CH/5-approvals.md`
 - 口子：`/approvals/*`、`/questions/*`、`/release-policy`；MCP `request_action`、`get_request`、`list_requests`、`wait_for_request`、`withdraw_request`、`ask_owner`、`wait_for_answer`、`ack_answer`、`withdraw_question`、`get_question`、`list_questions`、`get_trust_matrix`；actuation 动作 `plan_manifest`、`apply_manifest`、`create_job_from_cronjob`、`delete_finished_jobs`、`run_probe_pod`。`DOM` 起、`DOM`
-- 能为别人做的事：把要 Owner 批的事送到他手机上，批完由执行口在集群里跑；问他问题；替你在集群里 apply 清单、起 Job、起探针。执行卡退出码 75 =「现在不行、什么都没写」，会自动重排最多 30 分钟（`CH/5-approvals.md`）。
+- 能为别人做的事：把要 Owner 批的事送到他手机上，批完由执行口在集群里跑；问他问题；替你在集群里 apply 清单、起 Job、起探针。执行卡退出码 75 =「现在不行、什么都没写」：卡退回「已批」，批准后 30 分钟内可以再跑。指定机器的卡（runner host）和配方卡由执行口自己再领、自己重跑；普通的 owner_run_command 不会自己重跑，每跑一次都要 Owner 再输一次码。要等某个条件的，把等待写进命令里，或者等条件满足了再建卡（`CH/5-approvals.md`）。
 - 读数和卡字段：审批读数 `GET /api/v1/readings/approvals`（MCP `get_approval_readings`），每天按修法 / 六类 / 日常分开计到 Owner 手机上的卡（to_owner），以及没结的、等空档超时的。卡上有 `track`（law / daily，列表可 `?track=` 筛）、`owner_class`（H1–H6，建卡时声明属于六类哪一类）、`decided_by`（owner、撤回的建卡线程、platform；11-24 16:30Z 以前的卡没有）。`law_amend` 修法票的闸门在审批，内容规则归立法线。
 
 ### compute（6-compute）
