@@ -49,6 +49,9 @@ class SeatCard(unittest.TestCase):
 
     def run_hook(self, payload, sid=SID):
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
+        env['HOME'] = str(self.tmp)
+        env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
+        env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
         env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'  # the platform does not answer: the local render is used
         if sid is not None:
             env['CLAUDE_CODE_HOST_SESSION_ID'] = sid
@@ -240,6 +243,9 @@ class SessionTitle(SeatCard):
     def run_raw(self, payload):
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
         env['CLAUDE_CODE_HOST_SESSION_ID'] = SID
+        env['HOME'] = str(self.tmp)
+        env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
+        env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
         env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'
         r = subprocess.run([sys.executable, str(self.hook)], input=payload, capture_output=True, text=True, env=env)
         return json.loads(r.stdout)['hookSpecificOutput'] if r.stdout.strip() else {}
@@ -265,6 +271,9 @@ class CodexSeat(SeatCard):
     def run_codex(self, payload, thread):
         env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CODE_HOST_SESSION_ID', 'CODEX_THREAD_ID')}
         env['CODEX_THREAD_ID'] = thread
+        env['HOME'] = str(self.tmp)
+        env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
+        env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
         env['PLATFORM_LINEAGE_URL'] = 'http://127.0.0.1:9'
         r = subprocess.run([sys.executable, str(self.hook)], input=payload, capture_output=True, text=True, env=env)
         return json.loads(r.stdout)['hookSpecificOutput'] if r.stdout.strip() else {}
@@ -278,3 +287,152 @@ class CodexSeat(SeatCard):
         # Control of test_a_codex_seat_gets_its_card_and_no_title.
         out = self.run_codex('{"hook_event_name":"SessionStart","source":"startup"}', 'codex-unknown')
         self.assertIn('进门', out['additionalContext'])
+
+
+class LedgerHint(unittest.TestCase):
+    """Origin: 2026-12-04, plan loop face 2 (UI chief of staff ask), LANE-STATIONHINTS:
+    ledger updates should not depend on agents remembering; the card brings open items into view.
+    """
+
+    def setUp(self):
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location('seat_card_ledger', HERE / 'seat-card.py')
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+        self.env = mock.patch.dict(os.environ, {'PLATFORM_VIEWER_TOKEN': 'fake-viewer'})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def fake_platform(self, items):
+        import io
+        from unittest import mock
+        def answer(req, timeout):
+            self.assertTrue(req.full_url.endswith('/api/v1/agentrt/ledger/lines/t1'))
+            self.assertEqual(req.get_header('Authorization'), 'Bearer fake-viewer')
+            self.assertEqual(req.get_header('X-bifrost-session'), SID)
+            self.assertLessEqual(timeout, 1.5)
+            return io.BytesIO(json.dumps({'items': items}).encode())
+        return mock.patch.object(self.m.urllib.request, 'urlopen', side_effect=answer)
+
+    def hint(self):
+        import time
+        return self.m.ledger_hint('t1', SID, time.monotonic() + 8)
+
+    def test_lists_only_open_items_with_work_wait_and_due(self):
+        items = [{'kind': 'item', 'title': status + '\nitem', 'status': status,
+                  'work': ['LANE-ONE', 'TD-2']} for status in
+                 ('ok', 'pending', 'warn', 'fail', 'boundary', 'unknown', 'info')]
+        items[4].update(waiting_on='roster:11-station',
+                        wait={'what': 'fallback', 'since': '2026-12-04T12:00:00Z', 'max_minutes': 30})
+        items[1]['due'] = '2026-12-05'
+        items.append({'kind': 'note', 'status': 'pending', 'title': 'not work'})
+        with self.fake_platform(items):
+            out = self.hint()
+        self.assertEqual(len(out), 6)
+        for status in ('pending', 'warn', 'fail', 'boundary', 'unknown'):
+            self.assertTrue(any(f'[{status}] {status} item | Work: LANE-ONE, TD-2' in line for line in out))
+        self.assertIn('waits on: roster:11-station | due: 2026-12-04T12:30:00+00:00', out[3])
+        self.assertIn('due: 2026-12-05', out[0])
+        self.assertEqual(out[-1], 'Ledger: 0 more open items.')
+        self.assertEqual(len('\n'.join(out).splitlines()), 6)
+
+    def test_at_most_eight_then_count(self):
+        items = [{'kind': 'item', 'status': 'pending', 'title': f'item {n}'} for n in range(11)]
+        with self.fake_platform(items):
+            out = self.hint()
+        self.assertEqual(len(out), 9)
+        self.assertIn('item 7', out[7])
+        self.assertEqual(out[-1], 'Ledger: 3 more open items.')
+        with self.fake_platform([]):
+            self.assertEqual(self.hint(), [])
+
+    def test_failure_adds_nothing_and_card_prefix_is_unchanged(self):
+        from unittest import mock
+        with mock.patch.object(self.m, 'seat_for', return_value='t1'), \
+                mock.patch.object(self.m, 'platform_card', return_value='original card'), \
+                mock.patch.object(self.m, 'extras', return_value=['existing extras']):
+            payload = {'hook_event_name': 'SessionStart'}
+            with mock.patch.object(self.m.urllib.request, 'urlopen', side_effect=OSError('offline')):
+                baseline = self.m.context_for(payload, SID)
+                self.assertEqual(self.hint(), [])
+            with self.fake_platform([{'kind': 'item', 'status': 'boundary', 'title': 'open',
+                                      'wait': {'what': 'another line'}}]):
+                out = self.m.context_for(payload, SID)
+        self.assertEqual(out.split('\nLedger [')[0], baseline)
+        self.assertIn('waits on: another line', out)
+        self.assertNotIn('permissionDecision', out)
+
+    def test_no_seat_or_no_budget_never_reads_platform(self):
+        import time
+        from unittest import mock
+        with mock.patch.object(self.m.urllib.request, 'urlopen') as request:
+            self.assertEqual(self.m.ledger_hint(None, SID, time.monotonic() + 8), [])
+            self.assertEqual(self.m.ledger_hint('t1', SID, time.monotonic() - 1), [])
+        request.assert_not_called()
+
+    def test_hung_reader_does_not_hold_hook_open(self):
+        # Positive control for the timeout path: the reader ignores the socket timeout entirely.
+        import threading
+        import time
+        from unittest import mock
+        release = threading.Event()
+        def hung(*args, **kwargs):
+            release.wait(20)
+            raise TimeoutError()
+        try:
+            with mock.patch.object(self.m.urllib.request, 'urlopen', side_effect=hung):
+                start = time.monotonic()
+                self.assertEqual(self.hint(), [])
+                self.assertLess(time.monotonic() - start, 2.5)
+        finally:
+            release.set()
+
+    def test_malformed_platform_response_is_silent(self):
+        import io
+        from unittest import mock
+        for body in (b'not json', b'[]', b'{"items":[{"kind":"item","status":"pending","work":42}]}'):
+            with mock.patch.object(self.m.urllib.request, 'urlopen', return_value=io.BytesIO(body)):
+                self.assertEqual(self.hint(), [])
+
+    def test_whole_hook_exits_zero_inside_ten_seconds_when_platform_hangs(self):
+        # Same origin: exercise the real HTTP timeouts and process exit, including the memory read.
+        import http.server
+        import threading
+        import time
+        fixture = SeatCard()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        seats = fixture.tmp / 'agent-config/charters/seats.yaml'
+        seats.write_text(seats.read_text().replace('domain: "99"', 'domain: "99", domain_id: station'))
+        release = threading.Event()
+
+        class HungPlatform(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                release.wait(20)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), HungPlatform)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        env = dict(os.environ, HOME=str(fixture.tmp), CLAUDE_CODE_HOST_SESSION_ID=SID,
+                   PLATFORM_REPORTER_TOKEN='fake-reporter', PLATFORM_VIEWER_TOKEN='fake-viewer',
+                   PLATFORM_LINEAGE_URL=f'http://127.0.0.1:{server.server_port}')
+        try:
+            start = time.monotonic()
+            result = subprocess.run([sys.executable, str(fixture.hook)],
+                                    input='{"hook_event_name":"SessionStart"}',
+                                    capture_output=True, text=True, env=env, timeout=9.5)
+            self.assertLess(time.monotonic() - start, 10)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stderr, '')
+            out = json.loads(result.stdout)['hookSpecificOutput']['additionalContext']
+            self.assertIn('【t1】', out)
+            self.assertNotIn('Ledger:', out)
+            self.assertNotIn('Ledger [', out)
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()

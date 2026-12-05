@@ -9,7 +9,8 @@ and rendered from this checkout (scripts/render-card.py) only when the platform 
 delivered at three moments:
 
   SessionStart (startup / resume / clear / compact): the whole card, so a fresh session and a
-      session that has just been compacted both start from the same boundaries.
+      session that has just been compacted both start from the same boundaries. Up to eight open
+      ledger items follow; an unavailable ledger adds nothing and never changes the card.
   PreToolUse on the ask-a-person tools: a short reminder (what I decide alone, my walls)
       before the agent stops to ask someone. It never blocks and never allows: no
       permissionDecision is returned, so the normal permission flow is unchanged.
@@ -20,6 +21,7 @@ Which seat: CLAUDE_CODE_HOST_SESSION_ID (the sidebar id, local_...) matched agai
 
 Fail-soft: any error prints nothing and exits 0. A broken card must not break a session.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -28,6 +30,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import urllib.parse
 import urllib.request
 
@@ -248,7 +252,62 @@ def extras(payload, seat):
     return lines
 
 
+def ledger_hint(seat, session_id, deadline):
+    """Best-effort ledger probe (LAW-17 六 1), bounded even if a server trickles its response.
+
+    Leave two seconds of the hook's ten-second limit for formatting/output. A daemon reader cannot
+    keep the hook alive after the budget expires; failures never discard the existing card.
+    """
+    budget = min(1.5, deadline - time.monotonic())
+    if not seat or budget <= 0:
+        return []
+    result = []
+
+    def read():
+        try:
+            tok = os.environ.get('PLATFORM_VIEWER_TOKEN') or reporter_token()
+            if not tok:
+                return
+            headers = {'Authorization': f'Bearer {tok}', 'X-Bifrost-Session': session_id}
+            path = urllib.parse.quote(seat, safe='')
+            req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/agentrt/ledger/lines/{path}', headers=headers)
+            with urllib.request.urlopen(req, timeout=budget) as resp:
+                doc = json.loads(resp.read())
+            items = [i for i in doc.get('items') or [] if isinstance(i, dict)
+                     and i.get('kind') == 'item'
+                     and i.get('status') in ('pending', 'warn', 'fail', 'boundary', 'unknown')]
+            lines = []
+            # Each item occupies one line even when its title or wait description contains newlines.
+            def compact(value):
+                return ' '.join(str(value).split())
+
+            for item in items[:8]:
+                parts = [f"Ledger [{item['status']}] {compact(item.get('title') or '-')}",
+                         'Work: ' + compact(', '.join(item.get('work') or []) or '-')]
+                wait = item.get('wait') or {}
+                if item['status'] == 'boundary':
+                    parts.append('waits on: ' + compact(item.get('waiting_on') or wait.get('what') or '-'))
+                due = item.get('due')
+                if not due and wait.get('since') and wait.get('max_minutes'):
+                    since = datetime.datetime.fromisoformat(wait['since'].replace('Z', '+00:00'))
+                    due = (since + datetime.timedelta(minutes=wait['max_minutes'])).isoformat()
+                if due:
+                    parts.append('due: ' + compact(due))
+                lines.append(' | '.join(parts))
+            if items:
+                lines.append(f'Ledger: {max(0, len(items) - 8)} more open items.')
+            result.extend(lines)
+        except Exception:
+            pass
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    reader.join(budget)
+    return [] if reader.is_alive() else result
+
+
 def context_for(payload, session_id):
+    deadline = time.monotonic() + 8
     event = payload.get('hook_event_name', '')
     seat = seat_for(session_id)
     if event == 'SessionStart':
@@ -260,6 +319,7 @@ def context_for(payload, session_id):
         if not card and seat:
             card = full_card(seat)
         more = extras(payload, seat)
+        more += ledger_hint(seat, session_id, deadline)
         return ((card or WAY_IN.format(sid=session_id or '无')) + '\n' + SERVICE
                 + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
                 + ('\n' + '\n'.join(more) if more else ''))
