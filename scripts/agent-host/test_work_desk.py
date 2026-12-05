@@ -40,6 +40,22 @@ class Desk(unittest.TestCase):
         self.assertEqual(wd.parse_order(letter({**ORDER, 'acceptance': [' ']}))[1], 'an order needs acceptance')
         self.assertEqual(wd.parse_order(letter({**ORDER, 'work': 'td 612'}))[1], 'bad work id')
 
+    # 11-station/I34, 2026-12-05: the out-of-domain reading could only bound commissioned changes, because an
+    # order named no paths; 8-2 added task.scope, the desk carries it into the brief and the local forward.
+    def test_scope_reaches_brief_and_local_forward(self):
+        o, why = wd.parse_order({'type': 'task', 'task': {**ORDER, 'scope': ['scripts/agent-host/', 'docs/x.md']}})
+        self.assertIsNone(why)
+        b = wd.brief(o, '11-station', 'thread:desk', 'abc')
+        self.assertIn('只限这些路径：`scripts/agent-host/`、`docs/x.md`', b)
+        self.assertEqual(wd.local_task({**o, 'grade': 'slice'})['scope'], ['scripts/agent-host/', 'docs/x.md'])
+        self.assertEqual(wd.parse_order(letter({**ORDER, 'scope': 'scripts/'}))[1], 'scope must be a list of path prefixes')
+
+    # Control: an order without scope reads as before.
+    def test_no_scope_brief_unchanged(self):
+        o, _ = wd.parse_order(letter(ORDER))
+        self.assertNotIn('只限这些路径', wd.brief(o, '11-station', 'thread:desk', 'abc'))
+        self.assertNotIn('scope', wd.local_task({**o, 'grade': 'slice'}))
+
     def test_decide_quota_and_grades(self):
         self.assertEqual(wd.decide(ORDER, 's', {}, 0, 2, 5)[0], 'take')
         self.assertEqual(wd.decide(ORDER, 's', {}, 2, 2, 5)[0], 'wait')

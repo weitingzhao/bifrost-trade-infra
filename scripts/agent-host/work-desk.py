@@ -79,7 +79,7 @@ questions_to: {questions_to}
 {context}仓库：`{repo}`。粒度：{grade}。Work：{work}（提交标题或正文带上它）。
 
 ## 边界
-- 能碰的：在本目录 `git clone http://192.168.10.73:30300/bifrost/{repo}.git` 出的克隆里，这件活涉及的文件。
+- 能碰的：在本目录 `git clone http://192.168.10.73:30300/bifrost/{repo}.git` 出的克隆里，这件活涉及的文件{scope}。
 - 不碰的：交易和钱、口令和 Secret、有数据的删改、Trade 的 PROD 发布、签名规则和信任根、auto mode 规则；`agent-config/scripts/agent-guard/preflight.js`；任务以外的改动。改裁判规则（CI、合入门槛）的只写提议，不落。
 - 规矩和硬边界在根 `CLAUDE.md`（从 `AGENTS.md` 进去）。被 preflight 或别的拦截挡下就停下报告，不绕。
 
@@ -129,6 +129,9 @@ def parse_order(msg):
         return None, 'an order needs acceptance'
     if o.get('work') and not WORK_ID.fullmatch(str(o['work'])):
         return None, 'bad work id'
+    scope = o.get('scope')
+    if scope is not None and (not isinstance(scope, list) or any(not isinstance(x, str) or not x.strip() for x in scope)):
+        return None, 'scope must be a list of path prefixes'
     o['acceptance'] = acc
     return o, None
 
@@ -197,7 +200,14 @@ def brief(order, seat, reply_to, slug, task_id='', questions_to=None, model=None
     return BRIEF.format(seat=seat, reply_to=reply_to, title=order['task'].splitlines()[0][:80], task=order['task'].strip(),
                         context=(ctx + '\n\n') if ctx else '', repo=order['repo'], grade=order['grade'], work=work,
                         acceptance='\n'.join(f'- {a}' for a in order['acceptance']), slug=slug, task_id=task_id,
-                        questions_to=questions_to or reply_to)
+                        questions_to=questions_to or reply_to, scope=scope_text(order))
+
+
+def scope_text(order):
+    # 11-station/I34: the order's scope (path prefixes in its repo) is the boundary the out-of-domain reading
+    # matches a delivered change against; context stays what to read.
+    scope = order.get('scope') or []
+    return '，只限这些路径：' + '、'.join(f'`{x}`' for x in scope) if scope else ''
 
 
 def results(calls, session):
@@ -252,7 +262,7 @@ def local_task(order):
         ctx.insert(0, f"work: {order['work']}")
     if ctx:
         spec['context'] = ctx
-    spec.update({k: order[k] for k in ('need_by', 'priority', 'budget') if order.get(k)})
+    spec.update({k: order[k] for k in ('need_by', 'priority', 'budget', 'scope') if order.get(k)})
     return spec
 
 
