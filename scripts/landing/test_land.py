@@ -377,6 +377,20 @@ def test_ci_wait_gives_a_starting_run_time_and_then_answers():
     assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [], limit=-1, pause=0)
 
 
+def test_ci_wait_answers_at_once_when_the_commits_run_failed():
+    """2026-12-04, land-gghf9: a failed run writes no results, so it reads as stale, and the queue
+    waited the three-minute grace for a run of the same commit that was never coming. Positive
+    control: the stale run judged on another base in the test above still waits out its grace."""
+    wait = module()["ci_wait"]
+    ci = table()[INFRA]["ci"]
+    failed = infra_run(state="False")
+    failed["status"].pop("results")
+    failed["metadata"] = {"name": "ci-infra-red"}
+    assert wait(SHA, ci, MAIN, runs=lambda n: [failed], grace=3600, pause=0) == "stale"
+    assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [infra_run(base="e" * 40)], grace=3600,
+                                    limit=0, pause=0)
+
+
 # --- what the task does ----------------------------------------------------------
 
 

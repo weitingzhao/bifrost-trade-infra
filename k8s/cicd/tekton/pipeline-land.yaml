@@ -414,7 +414,11 @@ spec:
                       if got == 'green':
                           print('a %s run of %s that counts succeeded' % (ci['pipeline'], commit))
                           return got
-                      if got == 'stale' and time.time() > patience:
+                      if got == 'stale' and (time.time() > patience or failed_run(commit, ci, runs)):
+                          # A failed run of this very commit is final: no new run of the same commit
+                          # is coming, so the grace for one to start is not waited. The loop's verdicts
+                          # are the same, sooner (2026-12-04: land-gghf9 waited two graces, about six
+                          # minutes, after ci-platform-bswjt had failed).
                           return got
                       if got == 'red' and time.time() > patience:
                           return 'refused: no CI run of %s that counts succeeded' % commit
