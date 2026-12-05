@@ -9,12 +9,12 @@ description: >-
   Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v15 12-04
+  试点：CI 线（3-4-verify-release-ci）。 版本 v16 12-05
 ---
 
 # 用块回答进展
 
-版本 v15 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v16 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -37,7 +37,7 @@ description: >-
 
 线和计划（`line=<席位 id>`，自己的席位见身份卡）：
 
-- 问计划、进度、做了多少：`b=line-plan&line=<自己的席位>`。只问一个目标加 `&goal=G2`。要带话就把 note 放在块后面：`b=line-plan,note-<id>&line=…`
+- 问计划、进度、做了多少：`b=line-plan&line=<自己的席位>`。只问一个目标加 `&goal=G2`。只要其中几节加 `&part=`（goal、tiles、needs-you、in-progress、not-started、done、handed-out、debt、decisions、changed，逗号分开）。要带话放在某一节后面：`b=line-plan,note-<id>@in-progress&line=…`；放在整块后面就不带 `@`
 - 整个项目、所有线做了多少：`b=lines-plan`（每条线一行，点进去就是它的 line-plan；项目没有总目标时页面写 none，不替它编）
 - 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
 - 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
@@ -57,7 +57,8 @@ description: >-
 - 决定不做写 D（text 写为什么，revisit 写何时再议）。技术债仍记在 `TECH_DEBT.md`（进度页的 Debt 段暂时写 not measured）。
 - 给别的线发信用 `send_message`，正文参数是 `body`；写成 `text` 发出去是空信。
 - 自己干活时要看自己线还没结的事项：`get_ledger`，`line` 填自己的席位、`open_only` 填 true，只回未结的，不读整本。给人看进度仍然拼地址。
-- 被问进度：`b=line-plan&line=<自己的席位>`，不抄页面上的数。
+- 被问进度：`b=line-plan&line=<自己的席位>`，不抄页面上的数。页面没动的原因（卡在发版、等谁），每条事项那一行和顶上一行已经由系统写出；要补的话用 `put_brief_note`，带 `line=<自己的席位>`。它会自动出现在自己 line-plan 的顶上，下次谁打开都看得到；台账在它之后改过，页面会标旧。
+- 事项那一行的「卡在哪」：`on ready, not on main` / `on main, not on STG` / `on STG, not on PROD`。bifrost-trade-infra 里只改治理文件（agent-config、Skill、钩子、脚本、docs）的提交不走发版，写 `on main, not in the shared checkout · behind on <主机>`，等的是那台机器拉 main，不是发版。Handed out 列本线席位和它开的子会话收到、发出的 task 信。
 
 ## 打开
 
@@ -66,7 +67,7 @@ Claude 桌面版：`mcp__Claude_Browser__preview_start`（`url` 填整个地址�
 ## 文字块
 
 - 只写你本来就知道的：原因、做过什么、建议。原因三五行够了。没有就不交，不为凑一句去读数。
-- `put_brief_note`（`text`），把回执里的 `b_token` 放进 `b` 里要它出现的位置。工具是延迟加载的名字时用 ToolSearch 取，不用重连；列表里没有这个工具，做法见 `catalog.md`。
+- `put_brief_note`（`text`，关于自己线的再加 `line`），把回执里的 `b_token` 放进 `b` 里要它出现的位置。工具是延迟加载的名字时用 ToolSearch 取，不用重连；列表里没有这个工具，做法见 `catalog.md`。
 - 讲变好、变差时，地址的 `days` 要和你说的那段时间对上（昨天就 `days=1`），同一个 `days` 也传给工具；拿不准方向，先读那一两行。
 - 交完打开地址看一眼：框里有你的正文才算成。
 - 不抄页面上的数：百分比、几项做完、几项在等，都不在对话里再写一遍，指路就够。页面写 not measured、too few 的不补算。
