@@ -316,6 +316,10 @@ def live() -> list[str]:
          ("bifrost-applier-monitoring-cr", "may not set or change containers")),
         ("applier-prometheus-args", applier, "monitoring", applier_prometheus("w33br-guard-prom-args", "additionalArgs: [{name: web.enable-admin-api}]"), True,
          ("bifrost-applier-monitoring-cr", "or additionalArgs")),
+        # TD-615 ② (2026-12-05): monitoring is no longer exempt as a whole; a privileged
+        # Deployment there is refused, and node-exporter's own DaemonSet still passes.
+        ("applier-monitoring-privileged", applier, "monitoring", applier_monitoring_privileged(), True,
+         ("bifrost-applier-pod-spec", "applier workloads must not use hostPath")),
         ("application-sources", platform, "cicd", application_sources(), True, app_spec),
         ("application-kustomize", platform, "cicd", application_kustomize(), True, app_kustomize),
     ]
@@ -594,6 +598,26 @@ spec:
         - name: host
           hostPath:
             path: /var/run
+"""
+
+
+def applier_monitoring_privileged() -> str:
+    return """apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: w33br-guard-monitoring-priv
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels: {app: w33br-guard-monitoring-priv}
+  template:
+    metadata:
+      labels: {app: w33br-guard-monitoring-priv}
+    spec:
+      containers:
+        - name: c
+          image: alpine
+          securityContext: {privileged: true}
 """
 
 

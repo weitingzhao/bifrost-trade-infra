@@ -519,6 +519,10 @@ spec:
       message: only a platform delivery may change spec.source.kustomize, and only to pin its application's api and console images by digest
 ---
 # wall: admission.applier-pod-spec law: LAW-6 一 guards: a workload the applier applies reaching its node, or running as a service account not measured for its namespace revoke: when Pod Security admission and RBAC enforce the same
+# monitoring is not exempt as a whole (TD-615 ②, 2026-12-05): only the three
+# DaemonSets that read the node keep hostPath (node-exporter, node-reboot-required,
+# promtail), host network and PID only node-exporter; privileged and added
+# capabilities are refused there as anywhere.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -541,10 +545,13 @@ spec:
       expression: request.userInfo.username == 'system:serviceaccount:cicd:bifrost-applier'
   validations:
     - expression: >-
-        object.metadata.namespace == 'monitoring' || object.kind == 'CronJob' || (
-          (!has(object.spec.template.spec.volumes) || object.spec.template.spec.volumes.all(v, !has(v.hostPath)))
-          && (!has(object.spec.template.spec.hostNetwork) || object.spec.template.spec.hostNetwork == false)
-          && (!has(object.spec.template.spec.hostPID) || object.spec.template.spec.hostPID == false)
+        object.kind == 'CronJob' || (
+          (!has(object.spec.template.spec.volumes) || object.spec.template.spec.volumes.all(v, !has(v.hostPath))
+            || (object.metadata.namespace == 'monitoring' && object.kind == 'DaemonSet' && object.metadata.name in ['kube-prometheus-stack-prometheus-node-exporter', 'node-reboot-required', 'promtail']))
+          && (!has(object.spec.template.spec.hostNetwork) || object.spec.template.spec.hostNetwork == false
+            || (object.metadata.namespace == 'monitoring' && object.kind == 'DaemonSet' && object.metadata.name == 'kube-prometheus-stack-prometheus-node-exporter'))
+          && (!has(object.spec.template.spec.hostPID) || object.spec.template.spec.hostPID == false
+            || (object.metadata.namespace == 'monitoring' && object.kind == 'DaemonSet' && object.metadata.name == 'kube-prometheus-stack-prometheus-node-exporter'))
           && (!has(object.spec.template.spec.hostIPC) || object.spec.template.spec.hostIPC == false)
           && object.spec.template.spec.containers.all(c,
             (!has(c.securityContext) || !has(c.securityContext.privileged) || c.securityContext.privileged == false)
@@ -555,7 +562,7 @@ spec:
         )
       message: applier workloads must not use hostPath, host namespaces, privileged, or added capabilities
     - expression: >-
-        object.kind != 'CronJob' || object.metadata.namespace == 'monitoring' || (
+        object.kind != 'CronJob' || (
           (!has(object.spec.jobTemplate.spec.template.spec.volumes) || object.spec.jobTemplate.spec.template.spec.volumes.all(v, !has(v.hostPath)))
           && (!has(object.spec.jobTemplate.spec.template.spec.hostNetwork) || object.spec.jobTemplate.spec.template.spec.hostNetwork == false)
           && (!has(object.spec.jobTemplate.spec.template.spec.hostPID) || object.spec.jobTemplate.spec.template.spec.hostPID == false)
