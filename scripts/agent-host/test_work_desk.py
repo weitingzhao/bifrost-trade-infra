@@ -90,6 +90,46 @@ class Desk(unittest.TestCase):
             self.assertEqual(len(sent), 1)
             self.assertEqual((sent[0]['to'], sent[0]['task_id'], sent[0]['deliver']), ('thread:owner', mid, parts))
 
+    # 2026-12-04 20:19 CT codex-w-5g4p9fnbzp: Codex could not start (MCP handshake timed out) and exited;
+    # the task stayed claimed for 9 hours. A dead run with no result is reported once as not executed.
+    def test_silent_exit_is_reported_once(self):
+        mid = 'm_01M91YX1200000000005G4P9FNBZP'
+        task = {'task_id': mid, 'from': 'thread:owner', 'to': 'thread:desk', 'state': 'claimed', 'spec': ORDER}
+        calls = []
+        def fake(c, s):
+            calls.extend(c)
+            return [{'tool': x['tool'], 'text': json.dumps({'tasks': [task]} if x['tool'] == 'list_tasks'
+                    else {'messages': []} if x['tool'] == 'wait_for_messages' else {'message_id': 'm_x'})} for x in c]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
+             patch.object(wd, 'desk_session', return_value='desk'), patch.object(wd, 'alive', return_value=False):
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            (d / 'BRIEF.md').write_text('b')
+            (d / 'dispatch.started').write_text('50928\n')
+            (d / 'dispatch.log').write_text('Failed to create session: required MCP servers failed to initialize\n')
+            wd.main(['--go', '--work', t])
+            sent = [c['args'] for c in calls if c['tool'] == 'send_message']
+            self.assertEqual(len(sent), 1)
+            self.assertEqual((sent[0]['type'], sent[0]['task_id'], sent[0]['to']), ('deliver', mid, 'thread:owner'))
+            self.assertIn('Not executed', sent[0]['deliver']['done'])
+            self.assertIn('MCP servers failed', sent[0]['deliver']['evidence'])
+            wd.main(['--go', '--work', t])  # reported already: no second letter
+            self.assertEqual(len([c for c in calls if c['tool'] == 'send_message']), 1)
+
+    # Control for the same case: a run still alive, or a task already delivered, is left alone.
+    def test_live_or_delivered_run_is_not_reported(self):
+        mid = 'm_01M91YX1200000000005G4P9FNBZQ'
+        with tempfile.TemporaryDirectory() as t:
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            (d / 'dispatch.started').write_text('1\n')
+            task = {'task_id': mid, 'from': 'thread:owner', 'to': 'thread:desk', 'state': 'claimed'}
+            with patch.object(wd, 'alive', return_value=True):
+                self.assertEqual(wd.silent_exits([task], t, 'desk'), [])
+            with patch.object(wd, 'alive', return_value=False):
+                self.assertEqual(wd.silent_exits([{**task, 'state': 'delivered'}], t, 'desk'), [])
+                self.assertEqual(len(wd.silent_exits([task], t, 'desk')), 1)
+
     # 2026-12-04 first local order: the runner's row is under temporary:, and the desk read only seats:.
     def test_local_session_comes_from_the_real_roster(self):
         self.assertTrue(wd.local_session(wd.INFRA / 'agent-config/charters/seats.yaml').startswith('local_'))

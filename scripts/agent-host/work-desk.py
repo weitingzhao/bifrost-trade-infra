@@ -19,6 +19,10 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
   are reported before consuming quota. Budget and deadline text still travel with the brief.
 - a letter that is not an order is acknowledged and logged.
 
+A Codex that exits without handing back (it could not start a session, or died) is reported on the next
+tick: the desk sends the sender a deliver saying it was not executed, with the end of dispatch.log, so the
+task reads delivered instead of staying claimed. dispatch.reported marks it sent once.
+
 A taken order gets a run dir ~/agent-work/codex-w-<id>/ with a BRIEF.md built from the order, started with
 dispatch.sh (registered on the platform under the order's Work id, else LANE-DESK); the sender gets a note.
 For task mail the executor hands back to the desk with task_id; the desk relays the six-part result
@@ -269,6 +273,44 @@ def relay_delivery(message, tasks, work, session, go):
     return task['state'] in ('claimed', 'returned', 'delivered', 'accepted')
 
 
+def alive(pid):
+    """Whether pid is still a dispatch run (a reused pid that is not dispatch.sh or codex counts as gone)."""
+    r = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True, text=True)
+    return r.returncode == 0 and any(w in r.stdout for w in ('dispatch.sh', 'codex'))
+
+
+def silent_exits(tasks, work, session):
+    """Deliver calls for claimed tasks whose Codex run has exited without a result (task mail only)."""
+    calls = []
+    for t in tasks:
+        if t['to'] != f'thread:{session}' or t['state'] != 'claimed':
+            continue
+        d = run_dir(work, t['task_id'])
+        started, reported = d / 'dispatch.started', d / 'dispatch.reported'
+        if not started.exists() or reported.exists():
+            continue
+        try:
+            pid = int(started.read_text().split()[0])
+        except (ValueError, IndexError):
+            continue
+        if alive(pid):
+            continue
+        log = d / 'dispatch.log'
+        tail = log.read_text(errors='replace').strip().splitlines()[-6:] if log.exists() else []
+        calls.append((reported, {'tool': 'send_message', 'args': {
+            'to': t['from'], 'type': 'deliver', 'task_id': t['task_id'],
+            'summary': f'work order not executed: the Codex run in {d.name} exited without handing back',
+            'deliver': {
+                'done': 'Not executed: the Codex process exited without a result',
+                'evidence': f'{d / "dispatch.log"} (last lines):\n' + ('\n'.join(tail)[-1200:] or '(empty)'),
+                'where': f'list_tasks: {t["task_id"]}; run dir {d}',
+                'unverified': 'Whether any partial work was pushed: check ready/codex-w-* in the target repository',
+                'cost': 'One Codex start from the desk quota',
+                'after': 'Return the task to send it again, or do it yourself; the desk does not retry on its own',
+            }}}))
+    return calls
+
+
 def desk_session(work):
     """The desk's own thread id, made once and kept in <work>/work-desk/session."""
     p = pathlib.Path(work) / 'work-desk' / 'session'
@@ -384,6 +426,9 @@ def main(argv=None):
             (d / 'dispatch.started').write_text(str(process.pid) + '\n')
         follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
                        'summary': f'work order taken by Codex: run dir {d.name}, lands on ready/codex-w-{slug}, hands back to you'}})
+    exits = silent_exits(tasks, a.work, session)
+    for _, call in exits:
+        print(f"{call['args']['task_id']}: Codex exited without a result; reporting to {call['args']['to']}")
     if acks:
         follow.append({'tool': 'ack_messages', 'args': {'message_ids': acks}})
     if follow and a.go:
@@ -391,6 +436,12 @@ def main(argv=None):
             result(call, session)  # failed notification must not fall through to the final ack
     elif follow:
         print(f'would send {len(follow)} call(s): ' + ', '.join(c['tool'] for c in follow))
+    for mark, call in exits:
+        if a.go:
+            result(call, session)
+            mark.write_text('reported\n')
+        else:
+            print(f"would report {call['args']['task_id']} as not executed")
     return 0
 
 
