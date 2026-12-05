@@ -402,6 +402,7 @@
 **P3 · research（无人认领）· 回测表有几行 path_hit=false，命中计数却是 6/6**
 
 - **状态**：开（2026-12-02 登记；现在没有 Research 席位，主统筹裁定不为它开新线）。
+- **领域**：`payload`
 - **证据**：UI 线 11-24 的报告：2026-11-20 的回测表里，AGYS、ABM、AEHR、AAL 等几行 `path_hit=false`，但命中计数是 6/6。可能是两个字段含义不同，也可能是数据错了。11-24 之后有没有变，没核。
 - **修法**：先查 bifrost-research 回测里 `path_hit` 和命中计数各自是怎么算的。含义不同就在读口或页面上写清楚；数据错就修计算，并重算受影响的日子。
 - **认领条件**：下次有会话进 bifrost-research 做回测相关的改动时，一并查清。
@@ -431,6 +432,7 @@
 **P1 · payload（Foundation 代建）· 插件写令牌为空时写路由放行；research 的信任覆盖变量在集群里也生效**
 
 - **状态**：部分完成，余下暂缓（Foundation，2026-12-04）。research 0.205.1 在集群里忽略覆盖变量，已完成；market-data「没设令牌就拒」进了 main（9993da94），PROD 本来就是 armed，镜像跟下一次插件发布走；flex-query 仍是 `write_auth: open`，暂缓，判断和重新评估的条件见台账 0-foundation-decouple/D27（武装要建 Secret，走 Owner 卡；入站 NetworkPolicy 会因源地址转换误挡读请求）。
+- **领域**：`payload`
 - **证据**：market-data `src/bifrost_market_data/api/deps.py:398`、flex-query `src/bifrost_flex_query/api/deps.py:28`：期望令牌为空就直接 return。flex-query 另有两处：`deps.py:40-42` 带 `X-Bifrost-Trade-Gateway: 1` 头的请求不验令牌，这个头本该由 Trade Traefik 注入，但 `k8s/base/network-policy.yaml` 只管出站，集群里任何 Pod 都能直连 `flex-query-api:8791` 伪造它；平台 proxy（platform `api/internal/flexquery/proxy.go:68`）有 FLEX_QUERY_WRITE_TOKEN 才带，infra 清单没接这个变量。Dagster 已从 `bifrost-research-secrets` 的 `flex-query-write-token` 带令牌（research `k8s/orchestration/dagster.yaml:133`）。research `src/bifrost_research/copilot/harness/trust_gate.py:66`：`BIFROST_LOOP_TRUST_L0_OVERRIDE` 绕过信任矩阵。立法线第六轮清查（sweep6 payload.md）。
 - **修法**：①已做：两插件 `/health` 报 `write_auth`（flex-query 0.14.1 `4b4d626`，market-data 0.87.3）；research 0.205.1 在集群里忽略覆盖变量（`48bb3bd`，钉版本 `1dbe795`）。②flex-query：入站 NetworkPolicy 只放 Trade Traefik、research Dagster、platform 和 monitoring；`flex-query-secrets` 的 `write-token` 和 Dagster 用的同一个值（Secret，Owner 的执行卡）；平台 proxy 接 FLEX_QUERY_WRITE_TOKEN；之后把「为空放行」改成「为空拒绝」。③market-data 同样读到 armed 后改为空拒绝。
 - **防线**：各仓库新测试（`test_health_write_auth.py` ×2、`tests/copilot/test_trust_override_dev_only.py`）；②落地时加「写令牌为空时写路由 401」「没有网关头又没有令牌时 401」的测试。
@@ -442,6 +444,7 @@
 **P2 · foundation · 集群读口里写死的事实（实例清单、节点名、门槛）**
 
 - **状态**：在做（Foundation，2026-12-02；写死事实扫描第 31、32 项）。
+- **领域**：`foundation`
 - **证据**：`api/internal/cluster/redis_status.go:18-34`（5 个 Redis 实例、角色、地址）、`postgres_status.go:22-26`、`service_readiness.go:123-125`（扫的命名空间）、`capabilities.go:31-175`（节点角色、主机名）、`resources.go:15-16`（85/95%）、`postgres_backup.go:16-17`（48h）。已改：状态文字按观察说（`0afa5514`）、IB 新鲜度读配置（`261814e5`）、mini-pc-c 不再按名字判（`f6f2f57d`）。
 - **修法**：实例清单和命名空间进 `clusters.yaml`；节点角色读 Node 标签和 `topology.yaml`；门槛进配置并随应答返回（`thresholds` 块），页面不再自己判。
 - **防线**：code-health 的「hard-coded facts in Ops source」只减不增（当前 131 / 基线 165，基线应调低）。
@@ -452,6 +455,7 @@
 **P3 · foundation · bus 一栋楼 29 个包、约 1.26 万行，边界看不清**
 
 - **状态**：未开始。
+- **领域**：`foundation`
 - **证据**：`config/domain-ownership.json` foundation 的 bus 楼：29 个包，生产 12,600 行、测试 6,802 行（2026-12-02 临时读数）；平均每包约 430 行，部分包只有一个文件。
 - **修法**：画出 bus 内部依赖图，按「事件进、事件出、订阅、门、告警」归并；只合并、不改对外合约（eventlog/actor 的函数不动）。合并时改归属表的路径行。
 - **防线**：codeguard 的领域墙和「声明了楼就要装下全部包」照旧守；合并后包数写进本条验收。
@@ -463,6 +467,7 @@
 **P2 · foundation/assembly · server 直接引用各领域内部包，没有棘轮，只会涨**
 
 - **状态**：在做（Foundation，2026-12-01 起；章程第 6 节）。
+- **领域**：`foundation`
 - **证据**：`api/internal/server` 的 import 里不是 `*/assembly` 的非底座包：12-01 63 条 → 12-02 67 条（审批 18、验证 11、交付 10、算力 9、payload 7、协调 6、血缘 4、计划 2；`go list -f '{{join .Imports "\n"}}' ./internal/server/`）。已拆：会话列表走 `lineage/assembly`（`6701e2d9`）。样板：共享笔记 `biz-align/assembly-entry-sample-2026-12-01.md`。
 - **修法**：每个领域一个 `<领域>/assembly` 入口（Lent / Build / Gates / Mount），server 只 import 入口；没有可写席位的领域由 Foundation 代建、交领域审。
 - **防线**：先做只报的读数（server 非入口引用数，进地图每日存档）；跑两周有证据后，按 LAW-9 三把「只减不增」的棘轮提给 Owner。
@@ -474,6 +479,7 @@
 **P2 · foundation · 事件账本没有读模型，读口按需各加查询、请求里折叠整条流**
 
 - **状态**：未开始。12-03 00:20 CT 量了改前基线（PROD 近 1 小时，临时算，口径未固定）：计划视图 `/agentrt/plan-view` 平均 0.55 s、p95 1.2 s、约 16 次/小时；交付各读口平均 0.01–0.1 s；席位 `/agentrt/seats` 0.014 s。只有计划视图值得做投影，范围收窄为它一处；交付和席位不做。
+- **领域**：`foundation`
 - **证据**：`api/internal/agentrt/eventlog/read.go:97-185` 已有 LatestByActor、LatestWithField、DaysWithSubject、LatestByKey、LatestOfStreams、OfType 等一次性查询，被 72 个包引用（2026-12-02）；`k8s/overlays/platform-prod/platform-api-memory.patch.yaml:1-5` 记着「按请求折叠整条流」仍是债；事故 #63（2026-11-11）就是请求里折叠流、事务不关占满连接池。
 - **修法**：加投影层：常用的「最新状态」由投影随写入更新（同一事务里写投影表），请求只读投影；先挑读得最多的三处（计划视图、交付视图、席位新鲜度）。
 - **防线**：codeguard 的账本读写墙已在；加一条「handler 不得在请求里调用整流读取」的只报读数。
@@ -576,6 +582,7 @@
 **P3 · market-data 插件 `/market/status` 的 `freshness_summary`（console `pages/shell/owner/dataTiles.ts` marketTile、`components/market-data/dataVitalsModel.ts:102` freshnessToday）· Missing 分不出「已过该有的时间」和「还没到」**
 
 - **状态**：未开始（2026-11-23，UI / Console 发现；归数据源即 market-data 插件那条线，名单上还没有这条线的席位，待主统筹分派）。
+- **领域**：`payload`
 - **出处**：箭10 2026-11-23 定 Missing 的归属：「该在却没有」是 fail；还没到该有的时间（收盘前、T+1 未到）是 boundary，句子写 due 时间；判定分不出两种时先算 warn 并记一条。
 - **证据**：Owner Console 的 Market data 格用 `freshnessToday(items, now, session)`，只数每个 feed 的 `last_run_at` 是否落在插件给的 session 上。`MarketStatusFreshnessItem`（console `api/marketDataPlugin.ts:374`）只有 `dimension`、`last_run_at`、`status`、`rows_written`，没有 `next_run_at` 或「该有的时间」。没数的 feed 只能写 Missing，tone warn（`dataTiles.ts` marketTile）。
 - **现在会不会发生**：会。收盘前和 T+1 未到时，没跑的 feed 和真的漏跑的 feed 在格子上是同一个 warn。
@@ -791,6 +798,7 @@
 **P1 · trade (round 1) · One database password reaches everything: any DEV pod can write PROD Trade and all of Golden Source**
 
 - **状态**：观察中（到 10-09 01:00 UTC，看撤权后 24 小时内 Postgres 日志里 `analytics_writer` / `market_reader` / `role_matrix_reader` 的 `permission denied` 为 0——夜里的 Dagster 批次与 Research 写入会用到 analytics_writer；为 0 就进「待你签收」）。防线已全部落地（10-08）：期望矩阵 + 只读检查 `k8s/data/role-matrix/`（infra 5ff1624、99e557e）接进 `release-check.sh <env> before`；每日 CronJob `data/db-role-matrix`（05:15 UTC，登录 `role_matrix_reader`，只 CONNECT，Secret `data/db-role-matrix-reader`）与告警 `BifrostDbPrivilegeDrift` 已 apply；手动 Job `db-role-matrix-manual-1008b` → `role-matrix: 0 difference(s)`。两个 db-step（`2026-10-07-td85-analytics-writer-create`、`2026-10-07-td85-role-matrix-reader`）已执行并记 done
+- **领域**：`payload`
 - **验收结果**：PASS 2026-10-07 eaf68ac — GS `datacl` 里 PUBLIC 只剩 `=T`（无 CONNECT）；10-06 16:43 → 10-07 16:43 UTC 两个实例的 Postgres 日志里 `data_writer` / `flex_writer` 的 `permission denied` 为 0；`flex_writer` 10-07 10:30 UTC 照常写入 raw_broker（5 行）。日志里另有 2 条是 `bifrost` 的 pg_dump 读不了 `research.suggestion_adoption_suggestion_adoption_id_seq`（10-07 01:42 手动逻辑备份，已失败；之后 03:14 手动与 04:30 定时两次都 Complete），不属于本项
 - **验收**：Golden Source 的 `datacl` 里没有 PUBLIC 的 CONNECT（`=c`），且 Postgres 日志 24 小时内 `data_writer` / `flex_writer` 的 `permission denied` 为 0：`kubectl -n data exec -i bifrost-postgres-1 -c postgres -- psql -U postgres -d bifrost_golden_source -X -At -c "SELECT datacl FROM pg_database WHERE datname = current_database()"`
 - **现在**：D1–D8 与 GS 的 PUBLIC CONNECT 收回（10-06，eaf68ac）全部执行完：三环境 Trade 运行时用 `trade_app_<env>` 登录；D4 已在三个 Trade 库收回 PUBLIC 的 CONNECT 和 CREATE（10-06，验证 74/74）；D7 ConfigMap 已合入；D6 收口完成，`data_writer` 在 `raw_broker` 上的写权已撤（core 0.48.2，10-06）。
@@ -807,6 +815,7 @@
 **P1 · flex-ib · A failed cash-transactions write is recorded as a successful run: core returns 0 on any exception and the job counts it as 'ok, 0 rows'**
 
 - **状态**：观察中（core 0.58.0 + flex 0.13.0 均已上线 10-07；到 10-08 看 flex 现金流水作业结果）
+- **领域**：`payload`
 - **验收结果**：PASS（代码层）2026-10-07 Claude 10-07 复验：各仓库分支合并后门禁全绿（core 13463、worker 180、trade-api 1018、flex 160、market-data 1288、research 2132、ib-gateway 84、platform Go 56 包 + Console 801 + agent 25、ui 5）
 - **Claim**: core upsert_account_transactions catches every exception, logs a warning and returns 0; the plugin turns that into ok:true 'Upserted 0 transaction(s)', _require_ok accepts it, record_freshness(ok=True) advances last_success, and no BifrostFlexIngest* alert fires. A lost grant (TD-86 class), lock timeout or type error drops a day's cash rows silently. It also returns len(rows), including rows skipped for missing account_id/report_date. core tests/test_connect_helpers.py:118 currently pins the silent 0 return, so this is a deliberate contract change. The trades path does not have this flaw (returns False → ok:false).
 - **Measured**: CODE-READ for the failure path; jobs 151-185 all wrote 11-16 rows. Precedent is real: TD-86 broke a different writer on 10-05 via dropped grants.
@@ -829,6 +838,7 @@
 **P2 · research-control · Output checks execute and retain reasons, but ERROR alert receipt and persistent input gaps remain to be verified**
 
 - **状态**：观察中（2026-10-10 三批真实运行及测试已复验；到下一次真实 ERROR 检查事件，看发送及接收回执；当前仍有持续输入缺口 WARN）
+- **领域**：`payload`
 - **验收**：`scripts/audit-research-output-gates.sql` 以 agent_reader READ ONLY 查实际 evaluation，与当前 job 所选引擎逐个对齐（目前 17）；ERROR `BifrostDagsterAssetCheckFailed` 须有发送及接收证据，不能用 sensor tick SUCCESS 替代。
 - **验收结果**：部分 PASS 2026-10-10 Research d628fa6：生产 0.205.0-dagster 对应模块 hash 相同；10-08/09/10 各 17 个引擎检查，14 PASS / 3 WARN。相关测试 56 passed / 0 skipped；合法零/异常零/跳过/失败原因有覆盖。10-07 实际有四个 ERROR 检查且 sensor tick 执行，但投递回执未找到，不关闭此债。报告：`docs/audits/TD-92-94_RUNTIME_ACCEPTANCE_2026-10-10.md`。
 - **Original Claim (before existing fix)**: engine_assets._metadata wraps any result into MaterializeResult; run_gex/run_iv_surface/run_flow do `failed += 1` and drop result['error']; run_slot returns a non-raising 'skipped: no symbols'. No Dagster asset checks exist; only gex_intraday raises on zero output (added after three green weeks of 646-669/669 failures). The only other net is signal_health's 36h/72h computed_at freshness on a subset of tables, which misses partial failures, zero-row writes, wrong-date writes and tables such as research.option_pinned_contract. Silent failures like TD-89 and TD-97 are visible only by reading run metadata by hand.
@@ -850,6 +860,7 @@
 **P2 · research-control · Fail-closed husbandry_gate and correct-session checks have passed runtime acceptance**
 
 - **状态**：待你签收
+- **领域**：`payload`
 - **验收**：以 READ ONLY `scripts/audit-research-output-gates.sql` 查 gate=pass、expected_session=market_session 且无 override；在装有 orchestration extras 和 dbt manifest 的隔离环境跑 gate / Flex / output / reason 测试，探针失败、缺 timestamp、错误 session 必须阻断。
 - **验收结果**：PASS 2026-10-10 Research d628fa6（已有修复 2c34f4d、Flex 分离 72e6473）：56 passed / 0 skipped；生产 gate 模块与测试版本 hash 一致。10-08/09/10 批处理分别关闭 10-07/08/09，doctor session 同步、generated_at 当批生成、没有 allow_unknown。未注入生产故障、未新发版；验收报告见 `docs/audits/TD-92-94_RUNTIME_ACCEPTANCE_2026-10-10.md`。
 - **Original Claim (before existing fix)**: Since research a241f30/47af11e (09-28) the gate reads a freshly computed doctor report (refresh=true, 600s timeout), which fixed the stale-session and empty-report runs of 09-16..09-26. What remains: any doctor/Flex probe exception is logged as a warning and the verdict stays 'unknown'; the gate raises only on critical/failed/stale/none, so 'unknown' passes, and no assertion ties doctor.session to the session being closed. dbt and every engine then run with the EOD gate off.
@@ -885,6 +896,7 @@
 **P2 · research-data · alert_scan judges each session once, a day late, and never revisits; composite_high has never fired because every >=90 score appeared on a later scan recompute**
 
 - **状态**：观察中（到 10-07 02:30 UTC 批处理，看 alert_scan 判的是当天 session）
+- **领域**：`payload`
 - **验收**：今晚 alert_scan 的 metadata：`as_of == session == 2026-10-06`；`--dry-run --rejudge 25` 能重新判出 composite_high
 - **Claim**: alert_scan runs at 22:30 UTC and takes as_of = MAX(trade_date) of the scan table, so session X is judged at 18:30 ET on X+1. It writes each date once. The scan engine re-walks the last 3 sessions, and the only composite_score >= 90 rows (META 08-31; AVGO/HUM/NKE/PEP/PSX/VLO 09-24) appeared on those later recomputes, so composite_high has produced nothing and the job is green.
 - **Measured**: MEASURED. features.stock_signal_alert_daily since 08-28 (21 dates): hit_rate_drop 38, weight_shift 51, composite_high 0. META 08-31 was written 09-03 02:32; the six 09-24 names 09-29 02:36. 99th percentile score since 09-01 is 78.6; 7 qualifying rows ever.
@@ -902,6 +914,7 @@
 **P2 · research-data · 'Today' is resolved by 11 private helpers plus 44 bare date.today() calls on UTC pods; option_universe stamps tomorrow's date**
 
 - **状态**：观察中（到 10-07 02:40 UTC，看 option_universe 不再盖明天的日期）
+- **领域**：`payload`
 - **验收**：10-07 02:40 UTC 之后 `select max(last_seen) from research.option_universe` = `2026-10-06`（若是 2026-10-07 即 FAIL）；ruff DTZ 基线 0
 - **下一步**：已有错误盖章（10-06 那次 678 行 last_seen、44 行周六 entered_on）属于改写 Golden Source，由 Owner 决定是否修正；`orchestration/research_aux_schedules.py:108` 还剩一处内联纽约日期
 - **Also (paydown lane A, 10-06)**：`engines/pine/build.py:191` `end = as_of or date.today()` — UTC date on the 02:30 UTC run, the next calendar day.
@@ -923,6 +936,7 @@
 **P2 · research-control · Event Radar SEC ingest runs from a Mac tmux loop on the shared checkout; it read .env once and failed 157 ticks over ~35.6h after a password rotation; the cluster event_radar slot never ingests and stays green**
 
 - **状态**：观察中（到 10-07 04:30 UTC 之后，看当天新申报由集群写入）
+- **领域**：`payload`
 - **验收**：`research_event_radar_job` 最新 run 为 SUCCESS 且 metadata `mode: sec_8k`；10-07 04:30 UTC 批次后 `source LIKE 'ws:sec-8k-%'` 的 `max(computed_at)` ≥ `raw_market.sec_8k_filing` 的 `max(fetched_at)`
 - **验收结果**：部分 PASS 2026-10-06：17:30 UTC run 8384e946 SUCCESS、mode sec_8k、读 736 条、新增 0（已全部入库）；Mac 上的 bdev 会话改为只处理投放目录文件（17:3x）
 - **Claim**: The only producer of SEC 8-K input for features.event_signal_radar_daily is scripts/event_radar_watch.sh under bdev on the Owner's Mac, running uncommitted shared-checkout code as Trade role 'bifrost'. It sources .env once and swallows every failure with '|| echo ... will retry'. The cluster's event_radar_cron asset has no input mount and returns idle/sample_fallback every 30 minutes, green. (The Mac placement is a documented choice: no PVC mount, launchd lacks LAN permission.)
@@ -941,6 +955,7 @@
 **P2 · market-data · Doctor slot staleness reads a per-kind freshness row that other slots and zero-row jobs also refresh, so a stopped policed slot still reads fresh**
 
 - **状态**：观察中（到 10-07 03:10 UTC，看五个 policed slot 都有自己的 slot:<slot> 新鲜度行）
+- **领域**：`payload`
 - **验收**：`SELECT dimension, last_run_at FROM ops_jobs.ingest_freshness WHERE dimension LIKE 'slot:%'` 有 calendar / corporate / fundamentals-rotate / option-refresh / reference 五行，且 doctor 每条 `stale:*` 的 detail 写着 `by freshness.slot:<slot>`
 - **验收结果**：部分 PASS 2026-10-06 market-data 0.79.0（7bf05b8）：slot:option-refresh 已写入（18:20，29,478 行）；其余四个在各自下一次运行时写入
 - **Claim**: After any done job the worker upserts ops_jobs.ingest_freshness keyed by dimension only, bumping last_run_at even for 0-row or skipped jobs, with status always 'ok'. The doctor's stale:<slot> check (and Console adherence, ingest_dashboard._evidence_for_fire) reads that row by dimension, and several policed slots share a dimension: reference with ticker-details (ticker_sync), option-refresh with option-contract-expired (option_contract), corporate with corporate-backfill (dividends). If the reference walk stops, stale:reference stays ok while ticker-details runs.
@@ -960,6 +975,7 @@
 **P3 · research-data · Stored IV features solve Black-Scholes at r=0 while the backtester uses treasury rates from two separate readers; further BS copies in gex and opex**
 
 - **状态**：观察中（到 10-07 批处理，看新写入的 vendor_snapshot mid 按当日国债利率算）
+- **领域**：`payload`
 - **验收**：`rate` 在所有定价函数里是必填关键字；`risk_free_rate(conn, 2026-10-02)` = 0.0404；今晚之后新写入行的 `mid_price` 等于按当日国债利率的 `bs_price`
 - **下一步**：历史 IV 特征未重述（r=0 → 国债利率：call IV 中位 −0.74、put +0.94 vol pts，近 ATM call-put 差 2.37 → 0.20）；canonical_pnl 标记价仍按 r=0，是否重述 `mart_canonical_pnl_daily` 由 Owner 决定
 - **Claim**: iv_solver.solve_iv/bs_price/bs_delta default rate=0.0, and iv_solver.py:346/350/520/533, atm_iv.py:389, earnings_moves.py:54 and canonical_pnl omit rate. backtest/event_query._risk_free_rate and sim/chain.py each read raw_market.treasury_yield on their own; gex/exposure.approx_bs_gamma and opex_cycle/vanna_charm._norm_cdf are more BS copies. Features and backtests compute different IV/delta for the same contract. TD-42 fixed this class only in Trade.
@@ -978,6 +994,7 @@
 **P3 · research-data · dbt: the pass_count range generic test sits in the singular folder (errors when selected, never applied); key intermediates lack grain tests; nothing ties eval_date to the session**
 
 - **状态**：观察中（到 10-07 夜间 dbt build，看新测试全部 pass）
+- **领域**：`payload`
 - **验收**：10-07 build 后 `ops_dbt.dbt_run_results` 里 `assert_pass_count_range%`、`dbt_utils_unique_combination%`、`sepa_session_is_newest%` 全部 pass
 - **Claim**: tests/assert_pass_count_range.sql defines a {% test %} block under the singular-test path; it errors whenever selected and no yml applies it, so pass_count has only warn-level anomaly checks. int_stock_daily_enriched (incremental on symbol, trade_date) and int_stock_crs have only not_null tests. mart_sepa_tier_options is absent from yml. No test checks eval_date/trade_date against the session, which let TD-87 through.
 - **Measured**: MEASURED. ops_dbt.dbt_run_results: 14 error rows for assert_pass_count_range (08-21..09-28 manual full selections), never pass. Nightly builds run 82 tests, all pass, none on pass_count range or session. Grain clean today (1,656,685 = distinct; 382,026 = distinct).
@@ -994,6 +1011,7 @@
 **P3 · research-data · option_surface_iv_daily upserts per (symbol, trade_date, expiry) and never deletes, so expiries a re-walk dropped keep their old smile**
 
 - **状态**：观察中（到 10-07 批处理；存量清理待 Owner）
+- **领域**：`payload`
 - **验收**：`trade_date > '2026-10-06'` 的 (symbol, trade_date) 组里没有比本组最新拟合早 1 小时以上的行
 - **下一步**：存量 122 行（98 组）的清理脚本 `bifrost-research/scripts/oneoff/2026-10-06-td112-surface-stale-expiries.sql`（计数不符不提交）会改写 Golden Source，由 Owner 跑
 - **Claim**: engines/volatility/surface.py writes with batch_upsert on (symbol, trade_date, expiry) and has no DELETE; expiries a later re-walk no longer produces keep the old fit beside the new one. Same class already fixed for signal_hit, gex, flow, pcr and max_pain.
@@ -1010,6 +1028,7 @@
 **P3 · flex-ib · 'Latest Flex date in DB' after an import is one run behind: read through FDW in the same transaction as the pre-import read**
 
 - **状态**：观察中（到 10-07 06:30 ET 定时运行，看 after = data_to）
+- **领域**：`payload`
 - **验收**：`select result->'result'->>'data_to', result->'result'->>'last_flex_date_after' from ops_jobs.job_flex_ingest where kind='flex-trades' order by id desc limit 1` 两值相等
 - **Claim**: fetch_flex_trades_and_upsert_executions reads stats_before and stats_after on one Trade-DB connection with no commit between; brokerage.executions is a postgres_fdw view whose remote snapshot lasts the local transaction, so stats_after cannot see rows just written. The value reaches the UI.
 - **Measured**: MEASURED in ops_jobs.job_flex_ingest: job 183 data_to 10-02 but after = 09-30; job 178 09-30 vs 09-28; job 172 09-28 vs 09-22. Each 'after' equals the previous run's data.
@@ -1026,6 +1045,7 @@
 **P3 · market-data · option-refresh re-enumerates names with no listed options every run; its 7-day 'finished' lookback reads a table kept 48h**
 
 - **状态**：观察中（到 10-07 00:20 UTC 那一轮 option-refresh）
+- **领域**：`payload`
 - **验收**：10-07 00:15–01:00 UTC 之间 live `option_contract` 任务里 rows_written = 0 的个数为 0（改前每轮 17–20 个）
 - **验收结果**：前提已到位 2026-10-06：18:20 记下 20 个 no-listed-options 判定（market-data 0.79.0）
 - **Claim**: stalest_underlyings sorts never-enumerated names first, so names with no listed options are re-fetched at the head of every six-hourly batch forever. The 7-day finished-jobs guard feeds only the fresh ramp list (not the rotation) and is bounded by TRIM_KEEP_HOURS=48.
@@ -1044,6 +1064,7 @@
 **P3 · research-control · Research pods read bifrost-research-secrets once at start (optional: true); the OpenAI key rotation helper restarts only research-api**
 
 - **状态**：观察中（research 0.205.0 已去掉 optional: true；infra 7a346b1 的 scripts/research-secret-restart.sh 已就位，等下一次轮换 Secret 时用）
+- **领域**：`payload`
 - **验收结果**：PASS（代码层）2026-10-07 Claude 10-07 复验：各仓库分支合并后门禁全绿（core 13463、worker 180、trade-api 1018、flex 160、market-data 1288、research 2132、ib-gateway 84、platform Go 56 包 + Console 801 + agent 25、ui 5）
 - **Claim**: research-api, research-mcp, dagster-daemon and dagster-webserver envFrom bifrost-research-secrets with optional: true. sync_openai_secret.sh patches the key and restarts only deployment/research-api, so the daemon (scheduled LLM agents) and MCP keep the old key until the next release. No rotation helper exists for analytics_writer. (DB rotation of 'bifrost' does not touch these pods; infra bifrost-password-rotate.sh already derives holder Deployments.)
 - **Measured**: CODE-READ for cluster pods; secret key names checked live (OPENAI_API_KEY, DEEPSEEK_API_KEY, ANALYTICS_PG_PASSWORD present).
@@ -1060,6 +1081,7 @@
 **P3 · research-data · Pine signal rows mix adjustment bases: nightly runs rewrite only the last ~10 sessions on today's adjusted bars, older rows stay on the basis of their last full rebuild**
 
 - **状态**：未开始（归 Pine 线程）
+- **领域**：`payload`
 - **Claim**: The Pine build runs scripts on raw_market.stock_daily adjusted closes. Nightly (incremental) runs replace only the last ~10 sessions; a split or large dividend re-adjusts the whole history, so after one the older rows of that name were computed on a different price basis than the new ones until a script's next full rebuild (which happens only when its source changes or on a manual --full).
 - **Measured**: Design reading (thread B, 2026-10-06); last full rebuild 2026-10-06 04:17–04:25 UTC (8 scripts, about 7 minutes with CHUNK 25).
 - **Evidence**:
@@ -1075,6 +1097,7 @@
 **P3 · research-data · The event backtest picks option legs from option_daily only; since mid-August 2026 it keeps ~10 strikes a side, so a target delta silently lands on the nearest strike that is left**
 
 - **状态**：未开始（归 Pine 线程）
+- **领域**：`payload`
 - **Claim**: `_pick_option` reads candidate contracts from raw_market.option_daily. Since mid-August 2026 option_daily keeps about ten strikes either side of spot per expiry, so a 20–30 delta leg 30–45 days out is usually missing and the nearest remaining strike (often 35–40 delta) is priced instead, with no skip or flag. The simulator (0.175.0) and the suggestion ledger (0.174.1) fill from the 16:00 option_snapshot and skip off-target picks; the event backtest does not.
 - **Measured**: Thread B 2026-10-06 on the simulator path: without the fill a 20-delta SPY put picked −0.35, QQQ −0.38 (2026-08-17..10-02); with it −0.20 ± 0.003. The event backtest path shares the option_daily source.
 - **Evidence**:
@@ -1140,6 +1163,7 @@
 **P1 · trade-data · The daily snapshot capture locks an account's intraday book into the day (first write wins, no freshness test) and account_nav_daily stores no margin-pressure fields**
 
 - **状态**：观察中（10-06 晚已上三环境：core 0.52.0 = 5963422，tag v0.52.0；晚间 CronJob 改 `all`（infra 3581880，STG / PROD 经 Argo、DEV 单独 apply）；到 10-07 16:20 ET 抓取与 20:30 ET 补抓之后跑验收 SQL）
+- **领域**：`payload`
 - **验收**：每个 Trade 库（`bifrost_dev` / `bifrost_stg` / `bifrost_prod`）发布后的 session：`KUBECONFIG=~/.kube/bifrost-k3s.yaml kubectl -n data exec -i bifrost-postgres-3 -c postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres -d bifrost_prod -X -At -c "SELECT count(*) FROM account_nav_daily WHERE snapshot_date >= '<发布日>' AND account_updated_at < (snapshot_date + time '16:00') AT TIME ZONE 'America/New_York'"` 为 0（NYSE 提前收盘日按提前收盘时间比），且 `SELECT snapshot_date, count(cushion), count(*) FROM account_nav_daily GROUP BY 1 ORDER BY 1 DESC LIMIT 3` 最新一天 count(cushion) = count(*)
 - **现在**：10-06 Owner 在 dev / stg / prod 加 3 列并 verify（db-step done）；release.sh stg（stbr9）/ prod（lq5zd）/ dev 全部 PASS，health core 0.52.0@5963422。今晚 20:30 ET 的 `all` 只会补抓 16:20 之后才同步的账户（今天 16:20 由 0.50.0 抓过，已抓的账户不再碰），然后 enrich
 - **下一步**：10-07 收盘前（16:20 ET 之前，避开 20:05–20:40 UTC）：① 每环境按 `scripts/release/db-steps.d/2026-10-07-td137-nav-margin-columns.md` 先 commit + verify 再 `release.sh db-done`（release.sh 的 before 检查会拦未做的）② `release.sh window && git push origin 5963422:refs/heads/main`（core，连同 0.51.0 / TD-140 与道 L 的前端）③ Owner 跑 `release.sh stg` → `prod` → `dev` ④ api 镜像带上 0.52.0 后合并 infra ab27841 并同步 bifrost-stg / bifrost-prod ⑤ 10-08 跑验收 SQL
@@ -1166,6 +1190,7 @@
 **P2 · research-data · The 90-day IV cone has 31–39 sessions of history and there is no 180-day tenor: ATM IV was stored only to 90 DTE before 2026-08-05**
 
 - **状态**：在做（2026-10-10）：此前限定批及本次主64父键均实写/DEV验收PASS，三名90/180均≥60；未发布、整债未结，备用未用，追加范围待另批。历史验收及剩余深度/breadth见下列记录。
+- **领域**：`payload`
 - **97日只读核查 PASS（2026-10-10）**：96日 historical reference 未挂牌（SPY48/AAPL40/NVDA8），AAPL另1日已挂牌无合格bar；聚合权限/抓取错误0，逐笔无权限不能证明完全无成交。根因是当前catalogue候选/校验没有as_of，见 `scripts/audit-iv-request-scope.py:64`、Plugin `ingest/long_pilot.py:114`。具体替代方案46区间/92合同日/23父键（SPY26/44/11，NVDA8/8/2，AAPL12/40/10），正常75 HTTP、硬上限160；SPY08-10的180–220档无候选保留缺口。报告 `docs/audits/TD-172-142_EMPTY_97_2026-10-10.md`。只读14测试PASS，旧23 raw/209 ATM保持；该提案随后已获批并完成46/92限定执行，见下一行；未发布、未扩大。
 - **46/92替代小批验收 PASS（2026-10-10）**：Owner已确认并依次执行SPY→NVDA→AAPL。历史as_of防线在Plugin隔离提交 `cca27d2`，1303 passed/9 skipped；限定实写92 raw /23 ATM /48来源，HTTP75/160；原17821 raw/209 ATM/20937来源全值保持，raw重放HTTP0/新增0、features重放新增0，三名DEV通过。SPY90/180 n35/30→39/33；NVDA44/43、AAPL41/40保持，中期60 n207→208/199→204。TD-172 breadth8653/42775，TD-142 cone90/180 1004/944；仍不足60，不结债。报告 `docs/audits/TD-172-142_REPLACEMENT_2026-10-10.md`。未发布、未扩大，下一批另批。
 - **60-session下一批只读盘点 PASS（2026-10-10）**：固定2026-10-09的252日历格子；SPY90/180为39/33、NVDA44/43、AAPL41/40。380本地候选无新增合格ATM，91历史reference GET全200/完整，复用1日，共92日证明；SPY11日180–220档无标准候选保留缺口。主范围64父键/256raw目标日/76合并区间（SPY闸门拆后82执行区间），另9父键/36目标日/26区间备用，潜在66/60、61/60、61/60，新批拟HTTP220。24测试/ruff及DEV只读API一致PASS，原17913raw/232ATM/20985来源全值保持；报告 `docs/audits/TD-172-142_DEPTH_60_PLAN_2026-10-10.md`，当时未实际补抓、主/备用待确认；Owner随后批准并完成下一行限定主范围；未发布、其余548缺读数symbol-day历史目录仍未核实。
@@ -1192,6 +1217,7 @@
 **P3 · research-data · Hypotheses never link to trades: linked_opportunity_ids is empty on all 91 rows, and only Research's own create / patch writes it**
 
 - **状态**：观察中（读时派生已上线 research 0.193.0，前端 357f237d 随 10-07 Trade 发版；正向验收要你在 DEV 走一遍）
+- **领域**：`payload`
 - **验收**：在 DEV 上用一个 hypothesis 建 plan（source_kind='hypothesis'）并关联成交后，Research 的 hypothesis 读接口带出该 trade_id；`git -C bifrost-trade-frontend grep -n 'BROKEN_LINK' origin/main -- src/pages/review/objectives` 指向派生链接而不是 `hypothesis.linked_opportunity_ids`
 - **验收结果**：部分 PASS 2026-10-06：`BROKEN_LINK` 已指向 `hypothesis.linked_trade_ids`；dev / stg / prod 各读 94 个假设、0 条 hypothesis 来源的已成交 plan、error 为空；`trade_env=qa` 返回 422。正向（真链出 trade_id）未做：要写 DEV Trade 库
 - **下一步**：你在 DEV 用一个假设 id 建 plan（source_kind=hypothesis、source_ref=该 id）并让它成交后，看 `/research/hypothesis/<id>?trade_env=dev` 的 `linked_trade_ids`；前端还没有「从假设建 plan」的入口（TD-177）；trade-api plans 没有 source_kind 过滤（TD-178）
@@ -1212,6 +1238,7 @@
 **P2 · market-data · CTVA's adjusted daily bars ignore its 2026-10-01 spin-off, so every return-based feature on CTVA sees an ~84% one-day drop**
 
 - **状态**：观察中（到 10-16，看数据源 adjusted=true 是否把分拆算进去）
+- **领域**：`payload`
 - **验收**：`KUBECONFIG=~/.kube/bifrost-k3s.yaml kubectl -n data exec -i bifrost-postgres-3 -c postgres -- env PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres -d bifrost_golden_source -X -At -c "SELECT bar_date, close, close_unadjusted FROM raw_market.stock_daily WHERE symbol='CTVA' AND bar_date BETWEEN '2026-09-28' AND '2026-10-02' ORDER BY 1"` 中 09-30 的 close ≠ close_unadjusted；且 `SELECT trade_date, rv_20d FROM features.stock_signal_vrp_daily WHERE symbol='CTVA' AND trade_date >= '2026-10-01' ORDER BY 1` 全部 < 1.0
 - **现在**：每日定时任务 daily-ctva-adjust-and-unadjusted-close-check 在查（10-02、10-05、10-06 都未复权）。第 2 步已批（决定 2026-10-02）：数据源复权后重抓 CTVA 日线并重算 10-01 起的派生。
 - **下一步**：复权后按已批的第 2 步做；到 10-16 仍不复权，另议：Research 按分拆比例自算（另批）。（10-16）
@@ -1251,6 +1278,7 @@
 **P2 · research-control · research_signal_hit_schedule fires at 00:10 UTC, before the 02:30 UTC batch writes the night's features, so it judges the previous night's features**
 
 - **状态**：观察中（0.195.0 + 0.195.0-dagster 已上线；到 10-07 02:30 UTC 批次之后看 lens_hit 行数与步骤顺序）
+- **领域**：`payload`
 - **验收**：10-07 批次后 GS 只读：`features.stock_signal_lens_hit_daily` 的 2026-10-06 ≥ 约 1,000 行、6–7 个 lens，max(computed_at) 晚于同日 iv_percentile；`research_trading_day` 的 STEP_START 顺序为 terrain / flow / vrp / sepa_projection → `engines__signal_hit` → `signal_hit_fwd_fill` → `alert_scan`；`dagster schedule list` 里没有 `research_signal_hit_schedule`
 - **验收结果**：部分 PASS 2026-10-06：dagster-daemon 跑 0.195.0-dagster，`dagster schedule list` 里 `research_signal_hit_schedule` 0 条、`research_trading_day_schedule` 1 条；行数与步骤顺序待 10-07 批次
 - **下一步**：已 suspend 的 `cronjob-signal-hit.yaml` / `cronjob-alert-scan.yaml` 还在跟着升 pin，记为 TD-176
@@ -1270,6 +1298,7 @@
 **P3 · research-data · Earnings estimates are served one name per request, so no universe-wide page can show an Earn column**
 
 - **状态**：观察中（Research 部分已上线 0.193.0 / 0.196.0；前端 301c9bee / 357f237d 在 main，随 10-07 Trade 发版上线后看 Stock screen 的 Earn 列与 catalyst chip）
+- **领域**：`payload`
 - **验收**：`KUBECONFIG=~/.kube/bifrost-k3s.yaml kubectl -n research exec deploy/research-api -- python -c "import urllib.request,json;d=json.loads(urllib.request.urlopen('http://127.0.0.1:8795/research/narrative/earnings/batch?symbols=NVDA,AAPL,KO').read());print(sorted(d['data']))"` → `['AAPL', 'KO', 'NVDA']`，每个都带 `expected_next`（或带原因的空）；`git -C bifrost-trade-frontend grep -n "is served across the universe" origin/main -- src` → 0 行
 - **验收结果**：部分 PASS 2026-10-06：batch NVDA/AAPL/KO 24 ms、逐名与单名路由相等；全宇宙 3,742 名 8 次请求 1.4 s、525 名有预计日；前端 grep 0 行（357f237d）。页面未部署
 - **下一步**：10-07 Trade 发版后在 :5173 看 Stock screen；No-model 下的 Earnings 排序仍未实现（TD-179）；`src/lib/schemas/research.ts` 已到 800 行上限，下次加 schema 先拆
@@ -1293,6 +1322,7 @@
 **P3 · market-data · No read says how many standard and adjusted option contracts a name has, so "only adjusted contracts are listed" is inferred in the browser from ticker shapes**
 
 - **状态**：观察中（Research 部分已上线 0.193.0；前端 301c9bee 随 10-07 Trade 发版上线后看 CUE 的 Symbol 页提示）
+- **领域**：`payload`
 - **验收**：对 CUE（或任一只有调整合约的名字）调用新增的计数读法 → `standard = 0`、`adjusted > 0`；对 NVDA → `standard > 0`；`git -C bifrost-trade-frontend grep -n "isAdjustedOptionTicker" origin/main -- src` → 只剩测试或 0 行
 - **验收结果**：部分 PASS 2026-10-06：composite 对 CUE standard 0 / adjusted 14 {CUE1}，NVDA 4,180 / 0，APTV 70 / 40；前端 `isAdjustedOptionTicker` 只剩防线测试里的正则。页面未部署
 - **现在**：research 0.193.0：`GET /research/exhibit/composite` 加 `option_listing`（as_of、standard / adjusted 计数、adjusted_roots，用共享谓词 `not_adjusted_contract_sql`）；前端 `useDossier` 读同一缓存，`SymbolAdjustedOnlyNote` 只按 Research 的计数显示。防线：`tests/engines/test_adjusted_contracts.py`、`tests/api/test_exhibit_lenses.py`、`SymbolAdjustedOnlyNote.test.tsx`（src 里不准从 ticker 推导调整 root）
@@ -1312,6 +1342,7 @@
 **P3 · research-control · dagster-daemon logs one line over 256 KB at the 22:45 and 03:00 UTC schedule ticks every night**
 
 - **状态**：观察中（修复随 research 0.202.0-dagster 10-07 01:4x UTC 上线；到 22:45 / 03:00 UTC tick 之后看 line_too_long 不再增长）
+- **领域**：`payload`
 - **验收**：Dagster 镜像含 2583cc6 上线后，下一个 22:45 与 03:00 UTC tick 之后：`sum(increase(promtail_mutated_entries_total{reason="line_too_long"}[1d]))` = 0；Loki 里 22:45 那行形如 `'jobs': {'count': …, 'first': […]}`
 - **现在**：道 X 在 Loki 找到那一行：10-06 22:45:33 UTC `market_option_bars_job`，`plugin_http.py:106` 的 `context.log.info("market slot=%s result=%s", slot, result)` 把插件 enqueue-slot 响应里 91,431 条 job 整个打成一行，原始约 17 MB（promtail_mutated_bytes 17,264,403），截断到 256,000。flex 侧 `plugin_batch_assets.py:102` 同样写法一并修。修复：`summarize_result` / `summary_line`（标量原样、列表变 {count, first 3}、长字符串截断、整行上限 16 KB）；job 列表本来无人读，资产 metadata 不变。门禁 lint 0、2196 passed。防线 `tests/orchestration/test_plugin_enqueue_log_size.py`（10 万条 job 的响应，每行 ≤ LOG_LINE_MAX_CHARS；回退旧写法即失败）。03:00 那次（fundamentals-rotate）同一函数，按代码推断、无日志实证，由验收一并覆盖
 - **Claim**: Some logger call in the Dagster daemon / run path writes a single line larger than Loki's 256 KB max_line_size each night (probably a whole result object). Until 10-06 Loki rejected it with 400 and promtail dropped the whole batch (TD-152); from 10-07 promtail truncates it to 250 KB.
@@ -1332,6 +1363,7 @@
 **P2 · research-data · ATM IV has almost no 50–90 DTE expiry from 2026-07-06 to 09-25 (the EOD chain stopped at the third listed expiry until plugin 0.39.0); the fix was forward-only, so term structure reads na for that stretch**
 
 - **状态**：在做（2026-10-10）：此前限定批及本次主64父键均实写/DEV验收PASS，三名90/180均≥60；未发布、整债未结，备用未用，追加范围待另批。历史验收及剩余深度/breadth见下列记录。
+- **领域**：`payload`
 - **97日只读核查 PASS（2026-10-10）**：96日 historical reference 未挂牌（SPY48/AAPL40/NVDA8），AAPL另1日已挂牌无合格bar；聚合权限/抓取错误0，逐笔无权限不能证明完全无成交。根因是当前catalogue候选/校验没有as_of，见 `scripts/audit-iv-request-scope.py:64`、Plugin `ingest/long_pilot.py:114`。具体替代方案46区间/92合同日/23父键（SPY26/44/11，NVDA8/8/2，AAPL12/40/10），正常75 HTTP、硬上限160；SPY08-10的180–220档无候选保留缺口。报告 `docs/audits/TD-172-142_EMPTY_97_2026-10-10.md`。只读14测试PASS，旧23 raw/209 ATM保持；该提案随后已获批并完成46/92限定执行，见下一行；未发布、未扩大。
 - **46/92替代小批验收 PASS（2026-10-10）**：Owner已确认并依次执行SPY→NVDA→AAPL。历史as_of防线在Plugin隔离提交 `cca27d2`，1303 passed/9 skipped；限定实写92 raw /23 ATM /48来源，HTTP75/160；原17821 raw/209 ATM/20937来源全值保持，raw重放HTTP0/新增0、features重放新增0，三名DEV通过。SPY90/180 n35/30→39/33；NVDA44/43、AAPL41/40保持，中期60 n207→208/199→204。TD-172 breadth8653/42775，TD-142 cone90/180 1004/944；仍不足60，不结债。报告 `docs/audits/TD-172-142_REPLACEMENT_2026-10-10.md`。未发布、未扩大，下一批另批。
 - **60-session下一批只读盘点 PASS（2026-10-10）**：固定2026-10-09的252日历格子；SPY90/180为39/33、NVDA44/43、AAPL41/40。380本地候选无新增合格ATM，91历史reference GET全200/完整，复用1日，共92日证明；SPY11日180–220档无标准候选保留缺口。主范围64父键/256raw目标日/76合并区间（SPY闸门拆后82执行区间），另9父键/36目标日/26区间备用，潜在66/60、61/60、61/60，新批拟HTTP220。24测试/ruff及DEV只读API一致PASS，原17913raw/232ATM/20985来源全值保持；报告 `docs/audits/TD-172-142_DEPTH_60_PLAN_2026-10-10.md`，当时未实际补抓、主/备用待确认；Owner随后批准并完成下一行限定主范围；未发布、其余548缺读数symbol-day历史目录仍未核实。
@@ -1358,6 +1390,7 @@
 **P3 · market-data · Console marks fundamentals-rotate missed every Monday 03:45 → Tuesday 03:00 UTC: the trading-day check uses the UTC date of the fire**
 
 - **状态**：观察中（0.81.0 已上线；到 10-12 周一 03:45–10-13 03:00 UTC 看 fundamentals-rotate 仍 on_plan、last_fire 2026-10-10T03:00Z）
+- **领域**：`payload`
 - **验收结果**：部分 PASS 2026-10-06 market-data 0.81.0：已上线，当前 fundamentals-rotate on_plan；周一窗口待 10-12
 - **下一步**：你批 market-data 0.81.0 发布（避开 21:05–23:15 UTC）→ deploy 提交 + `kubectl apply -k` → 验收：pod imageID 为 92af622d…、queue-dashboard 里 ticker-details 读 `slot:ticker-details`；10-12 周一 03:45 之后 fundamentals-rotate 仍 on_plan
 - **现在**：按纽约日期判交易日，三处都改（`_slot_adherence` 的 trading_last、`_previous_expected_fire` 的 last / prev——只改 727 行会在后者里照样记 missed）。只读回放 09-29→10-06 六个 slot 12,102 个时点：翻转 288 个，全是 fundamentals-rotate 周一 03:05→周二 03:00 的假 missed。防线 `tests/test_ingest_dashboard.py` 三个用例（两条在老代码上失败）
@@ -1375,6 +1408,7 @@
 **P3 · research-data · The macro calendar has no CPI dates after 2026-12-10 and no payrolls at all: bls.gov answers 403 from this host, so they could not be read**
 
 - **状态**：在做（**2026 那半已合入** research 481c96c：`2026-11-06` 与 `2026-12-04` 两行 NFP 写进 `macro_calendar.csv`，`MACRO_IMPORTANCE` 给 `NFP` 设 2（与 CPI 同级，否则页面会标成 low、和分红同列）；防线 `test_every_series_has_a_future_date`（注入日期，不读时钟）+ 反例测试；`make test` 2135 passed。**预期告警**：11-05 起 NFP、11-11 起 CPI 会报 WARN（剩余不足 30 天），这是对的，等 2027 日程补上就消失。证据行号从 `:35` 变 `:39`。2027 那半仍等 BLS —— LANE-E 2026-10-07 查证：BLS 官方只排到 2026-12，**2027 全年日程尚未发布**——`/schedule/2027/home.htm` 404，官方 ICS 80672 字节全文无 `2027`；Claude 2026-10-08 用 `empsit.htm` 独立复核，最后一行是 Dec. 04, 2026，页面明确没有 2027。所以 TD-180 的 2027 部分**等 BLS 发布**，不是我们能做的工作。能做的那半已交 LANE-E2：把官方已确认的两行非农写进 CSV——`2026-11-06,08:30,US,NFP,October 2026` 与 `2026-12-04,08:30,US,NFP,November 2026`，三处来源一致）
+- **领域**：`payload`
 - **Claim**: TD-151's seed file carries FOMC through 2027 but CPI only for three 2026 releases (copied from a hand-dropped file) and no Employment Situation dates.
 - **Measured**: MEASURED 10-06 by paydown lane O: bls.gov returned 403 to the Mac; federalreserve.gov answered.
 - **Evidence**:
@@ -1391,6 +1425,7 @@
 **P3 · market-data · W3 snapshot archives are verified readable, but typed restore and first option_daily / short_volume archives remain unverified**
 
 - **状态**：观察中（2026-10-10 只读核查及恢复验收准备完成；实际恢复未运行；到 11-01 看 option_daily / short_volume 首次非零归档并分别验收）
+- **领域**：`payload`
 - **验收**：10-08 与 11-01 的 trim 日志里，每张表 `archived_rows == deleted_rows`，归档文件在 NAS `nfs-cold` 上可读、行数与日志一致；没做完的行留在库里，不被删
 - **现在**：运行 image 0.87.1，NAS archive PVC Bound / 实际挂载可读。10-09 与 10-10 已分别归档 09-08 的 230144 行、09-09 的 343682 行 intraday snapshot，归档与删除行数一致；SHA-256、字节数、manifest/ledger、19 列全量解码、日期及主键摘要检查 PASS。10-08 cutoff=09-08（exclusive）所以合法零行。两张 dated 表最早日期都是 2024-10-01，当前 cutoff=2024-10-01，尚无合格过期行；不是归档失败。
 - **验收结果**：部分 PASS 2026-10-10（隔离分支 codex/td-183，基线 25cb2f1）：两文件共 573826 行只读验证；五项离线异常测试 PASS。恢复执行 NOT RUN；不关闭债、不宣称三表恢复已验收。详见 `docs/audits/TD-183_ARCHIVE_READINESS_2026-10-10.md`。
@@ -1409,6 +1444,7 @@
 **P3 · frontend · The Simulator says "stored with the run" for runs that were not stored: the fix (fe 53d6939e) is on main but not in STG/PROD**
 
 - **状态**：观察中（到下一次 `release.sh`，看前端克隆的提交包含 53d6939e）
+- **领域**：`payload`
 - **验收**：最新 `bifrost-deliver-prod-pinned-*` 的 `clone-frontend` 提交是 53d6939e 的后代：`git -C bifrost-trade-frontend merge-base --is-ancestor 53d6939e <clone commit>`
 - **现在**：10-06 STG `kk259` 与 PROD `cdw6r` 克隆的是 `60ed2368`，不含 53d6939e
 - **下一步**：随下一次 Trade 发布带出，不单独发
@@ -1425,6 +1461,7 @@
 **P3 · research-control · The Pine-vs-TradingView roadmap ledger is a point-in-time judgement: its scores and next steps need a re-evaluation around 11-06**
 
 - **状态**：观察中（到 11-06，重评 `/stocks/LEDGER-pine-tradingview-gaps.md` §0）
+- **领域**：`payload`
 - **验收**：台账 §0 的标题日期是 11 月、§7 有一行重评记录，且 V2（Pine 建议来源）、B4、B5、G5 的状态与当时的实测一致
 - **现在**：10-06 晚的重评：五轮预注册回放 41 个候选都没有超过机械基准，Pine 建议来源按预注册停止；P1 与 S6 已在三环境上线；门槛 thresholds 2026-10-06.3（IV 两段各 ≥ 10 条，research 0.190.0）
 - **下一步**：11-06 前后看：机械来源在新门槛下攒了多少已结算样本（高、低 IV 各几条）；有没有新的信号假设值得写预注册；G5 的 Design 回复（TD-186）
@@ -1441,6 +1478,7 @@
 **P3 · frontend · The app's design registry is still at Rev .157: packages .158–.162 are built but designRoutes / adoption were not re-synced, and the Design project's DS mirror is 0.11.0 against @bifrost/ui 0.13.0**
 
 - **状态**：在做（app 侧登记已到 Rev .162：frontend 85d93f14；剩 Symbol 五条偏离等 Design 回 + Check 小 K 线走查要你填 Research 身份）
+- **领域**：`payload`
 - **验收**：`bifrost-trade-frontend/src/lib/design/designRoutes.generated.ts` 的 `DESIGN_REV` 是 `2026-10-06.162`（或之后的 Rev），adoption 测试全绿；Design 项目的 DS 镜像是 0.13.0；Pine library 的 Check 小 K 线在有 Research 身份的 DEV 上走查过并写进 designNotes
 - **验收结果**：部分 PASS 2026-10-06 frontend 85d93f14：DESIGN_REV = 2026-10-06.162（生成脚本 design-nav-snapshot.mjs 重生成）；`npx vitest run src/lib/design` 71 passed；DS 镜像 0.13.0（RECEIPT-ds-mirror-0.13.0）。/research/stocks、/research/backtest、/research/signal-decay 盖到 .162（reviewing）；/research/symbol 不盖：c9527e86 的五条偏离从未得到 Design 回复，已发 `design/uploads/ASK-symbol-kline-five-divergences-2026-10-06.md`。Check 小 K 线走查未做
 - **现在**：DS 镜像那一半已完成（Pine 会话核过：远端 _ds_sync.json 对 bifrost-ui 2271260，fence 已清）。app 侧：researchPipeline / routeTable.research 停在 .160；.161 已建成（fe 198a8ccf + 60ed2368）未补戳；.162 Design 回执写明 app 无需改代码，纯补登记
@@ -1459,6 +1497,7 @@
 **P3 · research-data · SEPA has no rows for four sessions (08-28, 08-31, 09-08, 09-16): those nights never computed it, so the SEPA lens and its hit rate skip them**
 
 - **状态**：观察中（0.199.0-dagster 已 apply；到 10-07 02:30 UTC research_trading_day 之后看 `sepa_covers_recent_sessions`）
+- **领域**：`payload`
 - **验收**：0.198.0-dagster apply 后的下一次 research_trading_day：`features/sepa_projection` 的 `sepa_covers_recent_sessions` passed，metadata accepted_gaps 为四个日期、missing_sessions 0
 - **验收结果**：部分 PASS 2026-10-07：research-api 里 `missing_sessions` = 08-28 / 08-31 / 09-08 / 09-16 + 10-06（10-06 今晚批次才投影，检查在投影之后跑）
 - **现在**：诊断（副本 ops_dagster）：08-28 / 08-31 是 dbt 步骤加入批次前投影了过期 mart（写的是 08-27 收盘，已被 TD-87 改写）；09-08 / 09-16 是 husbandry_gate 因 IB Flex [1003] 失败、sepa_projection 被跳过。无法忠实回补：基本面 99.3% 在 09-29 后按 v1 重建、IV 库在之间被改写（09-15 的 iv_percentile 518 只对上 3）、dim_universe 只有当前态。所以不回补；新增 WARN 资产检查 `sepa_covers_recent_sessions`（近 30 个交易日缺 SEPA 即告警），四个已判定日期列在 `ACCEPTED_GAPS` 并写明原因（偏离原文「任何缺口都 warn」：否则会红约 3 周，删掉名单即可恢复严格）。防线 `tests/orchestration/test_sepa_session.py`（+6）。后续 TD-192
@@ -1476,6 +1515,7 @@
 **P2 · research-control · One IB Flex failure loses that night's SEPA for good: husbandry_gate blocks sepa_projection although SEPA reads nothing from Flex, and the projection never back-fills a missed night**
 
 - **状态**：观察中（research 0.202.0 + 0.202.0-dagster 10-07 01:4x UTC 上线；到下一个 Flex [1003] 夜看 flex_gate 失败而 sepa_projection 成功）
+- **领域**：`payload`
 - **验收**：下一个 Flex [1003] 夜：同一 research_trading_day run 里 `batch__flex_gate` STEP_FAILURE 且 `features__sepa_projection` STEP_SUCCESS（`ops_dagster.event_logs` 按 run_id 查）
 - **现在**：道 BB：husbandry_gate 下游 77 个资产（54 dbt + 23 Python）里只有 `engines/option_pinned_contract` 读 Flex 派生数据（Trade /executions）。`batch/husbandry_gate` key 不变、只判 Market（fail-closed）；新增 `batch/flex_gate`（failed / stale / none / unknown 都 raise），唯一下游 option_pinned_contract；dbt 源若出现 raw_broker 自动挂 flex_gate。Flex 失败的夜里 run 仍红、告警照常，SEPA / dbt / 引擎照常产出。线上已核：flex_gate 存在，子节点只有 option_pinned_contract。防线 `tests/orchestration/test_flex_gate.py`（16 个：从代码扫 raw_broker. / "/executions 读取方，须与 FLEX_READERS 及 flex_gate 下游一致）+ `test_trading_day_edges.py` 重放 [1003] 夜。后续 TD-244、TD-245
 - **Claim**: husbandry_gate raises when Flex is failed / stale / none (fail-closed per TD-94) and sepa_projection depends on the gate. Two of the four SEPA gaps (09-08, 09-16) are Flex [1003] nights. The projection only writes latest_closed_session, so a skipped night is lost unless research_trading_day is re-run before the next close.
@@ -1492,6 +1532,7 @@
 **P3 · market-data · market-data code strings and scripts still mention CronJobs: the dashboard label 'CronJob archived' and verify-market-data.sh's hint are user-visible**
 
 - **状态**：观察中（market-data 0.84.0 已上线 10-07 03:4x UTC：932f97c 快进进 main、deploy 637bfd6、12 个 pod 都是 0d09ad6d…；到 04:45 UTC 看过去 1 小时 queue-dashboard > 1 s 的请求数）
+- **领域**：`payload`
 - **验收结果**：PASS 2026-10-07 932f97c：五处措辞改为 Dagster；`tests/test_k8s_no_cronjobs.py` 扩到 src / scripts 的字符串与注释、scripts/*.sh；线上 queue-dashboard 本来就不显示该标签（readiness-refresh 不在 slots 里）
 - **Claim**: TD-201's guard scans Markdown only. ingest_dashboard.py:194 renders 'CronJob archived'; scripts/verify-market-data.sh:121 prints 'CronJobs may still be running'; comments in quality.py:22 and scheduler/daily.py:725, :2927.
 - **Measured**: code-read 10-07 by paydown lane Y.
@@ -1583,6 +1624,7 @@
 **P2 · market-data · market-data /ingest/queue-dashboard takes 5–25 s per call, and the platform-api proxy carries the same delay: with the new latency rule live it will page whenever someone keeps the queue dashboard open**
 
 - **状态**：观察中（market-data 0.84.0 已上线 10-07 03:4x UTC：932f97c 快进进 main、deploy 637bfd6、12 个 pod 都是 0d09ad6d…；到 04:45 UTC 看过去 1 小时 queue-dashboard > 1 s 的请求数）
+- **领域**：`payload`
 - **验收结果**：代码层 PASS 2026-10-07：PROD pod 内插桩，未命中缓存一次 1.6 s 里 SQL 只占 0.06 s，98% 花在 `cronutil.iter_cron_fires` 逐分钟判断（每 slot 前后 14 天，一次约 100 万次）；改为按本地日期逐天、只枚举 cron 指定的时分 → 1.66 s → 0.06–0.16 s、CPU 0.81 → 0.02 s，返回逐字节一致。防线 `tests/test_cronutil_fires.py`（旧实现作参照、全 slot + DST）+ `test_a_dashboard_miss_is_a_handful_of_reads_and_little_cpu`（CPU < 0.15 s）。线上 0.83.0 仍每小时 107 次 > 1 s
 - **Claim**: 164 requests over 1 s in 90 minutes on plugin-market-data; PROD platform-api p99 2.5–7.4 s from /api/v1/plugins/market-data/api/*.
 - **Measured**: MEASURED 10-07 by paydown lane CC (Prometheus, the TD-161 / TD-195 metrics).
@@ -1598,6 +1640,7 @@
 **P3 · research-control · agents/journal_distill reads raw_broker.executions_final with no Flex freshness check (own 23:55 UTC schedule, outside any gate)**
 
 - **状态**：观察中（research 0.203.0 已上线 10-07 04:04 UTC：api/mcp 0.203.0、Dagster 0.203.0-dagster；等下一个 Flex 失败夜看 fills_skip_reason）
+- **领域**：`payload`
 - **验收**：上线后下一个 Flex 失败夜：`agents/journal_distill` 的结果带 `fills_skip_reason`、输出检查 WARN，decisions/visits/notes 照跑；单元证据 `cd bifrost-research && pytest tests/orchestration/test_flex_gate.py tests/engines -k distill -q`
 - **验收结果**：PASS（代码层）2026-10-07 fb1808e：run_distill 先问 flex_gate 的判定（同一 freshness-kpis 探针与规则，重试一次、不抛错），failed/stale/unknown 只跳过 fills 记忆并写原因；FLEX_READERS 里 journal_distill 从豁免改为挂 gate，原测试强制。手工 POST /research/journal/memory/distill 走同一闸门
 - **Claim**: TD-192 mapped every Flex reader; journal_distill is one of the four outside the batch and was never gated (before or after the split).
@@ -1614,6 +1657,7 @@
 **P3 · trade-data · Snapshot enrich stores a vendor 'day close' that can sit below the option's intrinsic value (a stale last trade), and P&L attribution then books it as unexplained**
 
 - **状态**：观察中（Trade 10-07 三环境：STG bifrost-deliver-stg-6wrjs、PROD bifrost-deliver-prod-pinned-ntfpf（core 0.58.0 @ 3c79f41，tag v0.58.0）、DEV 跟随；看发布后第一次 enrich 的 OPT 行 mark_source）
+- **领域**：`payload`
 - **验收**：下一次 Trade 发版后 api-monitor `/health` core_sha = 668c63f；之后每环境跑 dry-run SQL，snapshot_date ≥ 发版日的行里不再有 mark 低于内在价值且标 vendor_eod 的
 - **现在**：道 L4 实测：低于内在价值的 OPT 行 DEV / STG 10-05 各 1 行（DAVE 2027-01-15 280C，close 74.3 < 内在 88.94，最后成交停在 09-24），10-06 各 0 行；插件不存 NBBO，拿不到 mid；vendor IV 每个快照都在变（按报价算），BS(vendor iv) 对其余 22 个合约·日有 19 个在 ±4% 内。修法 `snapshot.daily.option_eod_mark`：close ≥ 内在 − 0.01 照旧 `vendor_eod`；否则存 BS(标的收盘, vendor IV, r 0.04) 并以内在为下限，标 `vendor_iv_model`；无 IV / 当天到期 / 模型仍低于内在 → 内在价值，标 `intrinsic_floor`。下游：greeks_quality `vendor_iv_model` → vendor、`intrinsic_floor` → degraded（一行可改：reader/snapshots.py MARKS_WITH_THE_GREEKS）；TD-140 兜底读三种日终来源里最新的一条。防线 `tests/test_snapshot_mark_intrinsic.py`（1728 组合网格、day_close 只经 option_eod_mark 读的 AST 扫描、每个 mark_source 必须归入 greeks 分级之一）+ db 测试。后续 TD-250
 - **Claim**: DEV 10-05 has one LEAP call whose vendor_eod mark is below intrinsic; on 10-06 it accounts for most of the attribution's unexplained residual. TD-138's reader flags it (mark_below_intrinsic) but the writer keeps storing the last trade.
@@ -1630,6 +1674,7 @@
 **P3 · trade-data · A stale vendor close above intrinsic is still stored as vendor_eod: the plugin's snapshot read does not return last_trade_ts, so enrich cannot tell a morning trade from a session close**
 
 - **状态**：观察中（Trade 10-07 三环境：STG bifrost-deliver-stg-6wrjs、PROD bifrost-deliver-prod-pinned-ntfpf（core 0.58.0 @ 3c79f41，tag v0.58.0）、DEV 跟随；看发布后第一次 enrich 的 OPT 行 mark_source）
+- **领域**：`payload`
 - **验收**：插件上线后：`curl -s 'http://127.0.0.1:8780/api/v1/plugins/market-data/api/market/options/snapshots?symbol=DAVE&expiration=2027-01-15&as_of=2026-10-06'` 里 O:DAVE270115C00280000 带 last_trade_ts=2026-10-06T13:48:03.112000+00:00；core 上线后 api-monitor /health core_sha=549a656，且之后第一次 enrich 里 last_trade_ts 早于本 session 的 OPT 行不再是 vendor_eod
 - **验收结果**：插件 PASS 2026-10-07 a7beb5b：DAVE 2027-01-15 280C 返回 last_trade_ts=2026-10-06T13:48:03.112000+00:00，husbandry healthy。core FAIL（未发版，预期）。代码层：插件 pytest 1281 passed，core make test 13459 / test-db 110 passed，防线 tests/test_api_session_and_filters.py 3 个 + test_snapshot_mark_intrinsic.py 网格 12,096 组
 - **Claim**: query_snapshots in the market-data plugin selects iv / greeks / OI / day_volume / day_close / day_vwap but not last_trade_ts (present in raw_market.option_snapshot). DEV 10-06 DAVE 280C close 110.5 came from a 09:48 ET trade, 32% above the vendor-IV model price, and still drives a large unexplained residual.
@@ -1646,6 +1691,7 @@
 **P3 · trade-core · Four LEFT JOINs still read raw_broker.contract_quote_live, which has had no writer since March and none at all after TD-240: the quote columns they feed can only ever come back NULL**
 
 - **状态**：观察中（到 10-09，看四页的价格读数；**已上 PROD** `bifrost-deliver-prod-pinned-j4vg9`，core **0.60.0**（385b0f8，tag v0.60.0）+ frontend 81a796b）。LANE-X 先量后改：发现这四处（Accounts 环形图、Performance 固收市值、Ledger STK 快照、Watchlist Sizing / risk power）直接读 `/status` 的股票价格，读到的是 3 月旧价。core 删掉死 JOIN 后 `/status` 不再带股票价格——10-08 STG 实测持仓行只剩 `avgCost` / `position` / `category`，无价格字段——所以同一批在前端补了 `spotPrice.ts` / `usePricedStatus.ts` / `repriceAccounts`：取价顺序 live → 带日期的收盘 → 仅当 broker mark 比收盘更新才用，三者都没有就留空，**不拿成本价或行权价顶**，来源与时间跟着数字走
+- **领域**：`payload`
 - **Claim**: TD-240 deleted the only writers (`write_contract_quote_live`, the mirror). Owner kept the table, so four read sites remain and each filters on `fresh_quote_sql(alias)` = `updated_at >= now() - make_interval(secs => LIVE_QUOTE_MAX_AGE_SEC)`. The newest row in PROD is 2026-03-28, so every one of these JOINs now matches nothing, for good. They are not broken — they are a live-looking quote path that cannot return a quote, which is the project's own "unmeasured shown as green" class.
 - **Measured**: MEASURED 2026-10-08 (code read + the TD-240 measurement): `raw_broker.contract_quote_live` 13 rows, `max(updated_at)` 2026-03-28 06:16; after TD-240 no code writes it.
 - **Evidence**:
@@ -1857,6 +1903,7 @@
 **P3 · research-data · Non-farm payrolls rows get no theme: the pipeline's theme regex does not recognise `NFP`, so they never join the rate-path group**
 
 - **状态**：在做（已合入 research main **5029084**，随下次 Research 发布上线）。LANE-E3 在 `THEME_LINES` 的利率路径正则加 `\bNFP\b` 与 `Employment Situation`；`macro_calendar.csv` 的三类指标（`CPI` / `FOMC rate decision` / `NFP`）修前只有 NFP 无主题，修后都归「利率路径重定价」。防线 `test_every_macro_calendar_indicator_resolves_theme`（表驱动，CSV 里每个指标都要解析出非空主题）+ 雷达侧 `test_theme_matcher_lines`；两条我单独跑过，2 passed
+- **领域**：`payload`
 - **Claim**: TD-180's first half wrote `NFP` rows into `macro_calendar.csv`. The theme regex matches CPI and FOMC wording but not `NFP`, so those rows carry an empty theme and are not grouped with the rate path. The same regex classifies rows on the way into the event radar.
 - **Measured**: MEASURED 2026-10-08 by LANE-E2, which did not change the regex: out of its lane.
 - **Evidence**:
@@ -1872,6 +1919,7 @@
 **P3 · flex-ib · The flex worker's system messages never leave the pod: it publishes to 127.0.0.1:6379, which is refused in-cluster, so the UI toast for a cash-ingest run is dropped with only a WARNING**
 
 - **状态**：未开始
+- **领域**：`payload`
 - **2026-11-05 更新（台账清理时核对）**：回环地址的问题已修（plugin-flex-query `9f7265e`），症状还在：worker 写 redis-live-prod 现在被 NetworkPolicy `data/redis-live-prod-ingress` 拒（没有放行 plugin-flex-query），11-03 到 11-05 每天 11:30 的 flex 消息仍然丢。Claim 要按这个原因改写，修法改为放行这条连接。
 - **Claim**: `bifrost_flex_query/orchestration/notify.py:64` builds its Redis URL from `effective_redis_dict(config, default_db=0)`. The `flex-query-worker` Deployment carries no `REDIS*` env at all, so the default resolves to `127.0.0.1:6379` and the publish is refused inside the cluster. The message center has real consumers — trade-api runs a blocking XREAD reader loop and the frontend turns those events into toasts and alerts — so the notification for a flex run is lost, not merely unused.
 - **Measured**: MEASURED 2026-10-08 in the 10:30 UTC flex cash run (Der ran the TD-103 acceptance): `WARNING [bifrost_core.core.message_center] message center xadd failed topic=portfolio.flex_executions …: Error 111 connecting to 127.0.0.1:6379. Connection refused.` CODE-READ confirms the default and the absent env; `kubectl get deploy flex-query-worker -o jsonpath=…env` shows no `REDIS*` key.
@@ -1892,6 +1940,7 @@
 **P3 · frontend · Symbol faces hide GEX levels that exist when zero gamma is NULL: the dealer level strip needs all four values and the regime cell needs zero gamma, so a chain with no flip (about a third of expiries) shows neither walls nor regime**
 
 - **状态**：在做（Owner 已看过 DEV 结果；代码已提交隔离分支，未合并/未发布）
+- **领域**：`payload`
 - **Claim**: Since research 0.191.0 / 0.192.0 (TD-157, TD-166) daily GEX levels store NULL for a wall on a side without exposure and for zero gamma when cumulative gamma never changes sign; NULL there is a reading ("no flip: the whole chain is long gamma" or short, by the sign of `total_net_gex`), not missing data. The Symbol faces treat it as missing: the dealer face draws its level strip only when spot, zero gamma and both walls are all present, so the walls that do exist disappear too; the face extras drop the GEX regime cell entirely; the history table and chain chips print `—`. Same class as the closed TD-150 (pages report gaps that are not there).
 - **Measured**: MEASURED 2026-10-08 (acceptance run of TD-166, read-only): zero gamma NULL on 1,426 of 4,262 levels rows written for 10-06 (33.5%) and 1,503 of 4,294 for 10-07 (35.0%); 29,447 NULL in the table. On 10-06, 565 of 2,040 front-expiry readings since 10-01 had no flip. One-sided walls NULL on 24 of the 10-06 rows and 14 of the 10-07 rows.
 - **Evidence**:
@@ -1916,6 +1965,7 @@
 **P3 · market-data · Doctor reports recovered failures as trimmed records and hides retained error evidence**
 
 - **状态**：未开始
+- **领域**：`payload`
 - **Claim**: The actionable-failure query excludes jobs with a newer same-payload attempt. An empty actionable sample is then described as trimmed historical rows, even when the original failed rows survive and all retries succeeded.
 - **Evidence**: `bifrost-platform-plugin-market-data/src/bifrost_market_data/doctor.py:1962` excludes newer attempts; `:1998` infers trimming from the empty sample. Read-only 10-10 SQL finds 131 retained HTTP 401 failures, each with a newer `done` job by 02:30:34Z; cached DEV Doctor says rows were trimmed. See `docs/audits/DATA_INTEGRITY_2026-10-10.md` and `scripts/audit-data-integrity.sql`.
 - **Fix**: Distinguish retained historical failures, recovered jobs, actionable retries, deleted records and query failure. Do not infer retention loss from the actionable sample or treat a successful zero-bar response as proved data loss.
@@ -1928,6 +1978,7 @@
 **P3 · research-data · Term-slope data reaches the exhibit but cannot drive screening**
 
 - **状态**：未开始
+- **领域**：`payload`
 - **Claim**: Fresh fitted expiries support a one-name near/far slope, but the screen reader still marks the lens unscreenable with “no set-based reader yet”.
 - **Evidence**: `bifrost-research/src/bifrost_research/lenses/screen.py:98`; `lenses/exhibit_lenses.py:229` computes the exhibit. DEV AAL 10-09 has eight fits, near 28 DTE / far 70 DTE and slope -0.00350481; daily surface has 700 names. See `docs/audits/DATA_INTEGRITY_2026-10-10.md`.
 - **Fix**: Add a set-based term-fit reader using the exhibit's selection and sign convention. Missing far/near fit stays unknown; real zero remains flat. Use consistent session dates.
@@ -1942,6 +1993,7 @@
 **P2 · research-data · IV coverage counts warm-up NULL scores as readable and exhibits omit the reason**
 
 - **状态**：观察中（隔离分支 codex/td-302 已提交：Research d628fa6、Frontend fda32827；测试与本机 DEV 已验收，未合并/未发布；不视为生产数据修复完成）
+- **领域**：`payload`
 - **Claim**: `_latest_column` returns NULL values and `_read_lens` creates readings for all stored rows; coverage counts dictionary entries, not usable scores. Freshness and a present row conceal the 126-session warm-up requirement.
 - **Evidence**: `bifrost-research/src/bifrost_research/lenses/screen.py:102`, `:241`, `:292`; `engines/volatility/iv_percentile.py:37` has the correct 126-session gate. DEV reports 702/725 rank and percentile coverage; latest seven-day rows have only 631 numerical scores (71 NULL). APT has two sessions and a fresh NULL-score exhibit with empty caveats. See `docs/audits/DATA_INTEGRITY_2026-10-10.md` and `scripts/audit-data-integrity.sql`.
 - **Fix**: Count usable numerical readings, preserve valid zero, and give the existing exhibit caveat path a concrete warm-up/insufficient-history reason. Distinguish an absent row from a present but withheld score. Do not weaken the engine's history gate or fabricate scores.
@@ -2000,6 +2052,7 @@
 **P2 · market-data / data-integrity · 67 empty option responses after a recovered authentication interruption need historical classification**
 
 - **状态**：未开始（bounded inventory identified read-only; no fetch/backfill authorized）
+- **领域**：`payload`
 - **Evidence**: `scripts/audit-data-continuity.sql:17`, Plugin `freshness.py:178`, `doctor.py:1944`; 131 option_daily failed receipts on 2026-10-09 (28 underlyings, authentication 401) ALL have later same-kind/same-payload DONE receipts. Reconciled outcome: 64 positive-price raw rows / 67 empty contract-day requests, all for 10-09. This is not 131 unhandled jobs. A DONE/zero-row response is not proof of no trading or a valid zero reading.
 - **Fix / next read-only scope**: freeze exactly those 67 request keys from retained receipts, verify historical as_of listing, existing source-void and entitlement evidence; classify unlisted/no-trade/permission/fetch/unknown distinctly. Confirm reference completeness before proposing any re-fetch. Do not retry all failed receipts, overwrite valid raw values or create zero bars.
 - **验收**：67/67 dispositions with source/date/as_of evidence, counts reconcile with original receipts and raw key difference; unknown stays unknown. Any proposed retry lists exact remaining keys, reference/bar HTTP budget, order, stop rule and preservation acceptance for Owner confirmation.
@@ -2533,6 +2586,7 @@
 **P3 · data · Golden Source still holds keyless TWS fills from before core 0.60.1, and the frontend types an execution's `account_id` / `symbol` as never null**
 
 - **状态**：未开始（2026-10-16 00:05 记；修 PROD Ledger 白屏时查到。源头已堵：core 0.60.1 的 daemon 先映射再写、不完整的拒写（`ed17560`）；ib-gateway 0.4.1 成交带期权合约字段（`ad01dd7`，10-16 04:46Z 上线）；前端 `stkBuckets` 防空值（`85ed9c45`）。10-15 的两行由 #28 删掉，交给修好的 daemon 重写）
+- **领域**：`payload`
 - **Claim**: before core 0.60.1 the daemon wrote the IB Gateway plugin's fills to `raw_broker.executions_raw_tws` unmapped, so every fill it stored had NULL account_id, quantity, time and source. 20 of those rows have a Flex row with the same exec_id and do not appear in `GET /executions`; they are still in the table. The frontend's `Execution` type says `account_id: string` and `symbol: string`, so a reader that trims them unguarded crashes on such a row (that was the Ledger on 2026-10-15); `src/utils/equityDelta.ts:36` and `src/utils/positionsGrouping.ts:16` are two more unguarded trims of an account id.
 - **Measured**: MEASURED 2026-10-16 (agent_reader): `raw_broker.executions_raw_tws` 211 rows, 22 with NULL account_id, created 2026-08-08 … 2026-10-16; 20 of the 22 have an `executions_raw_flex` row with the same exec_id; the other 2 are #28.
 - **Evidence**: `bifrost-trade-core/src/bifrost_core/portfolio/ib_edge.py` (the unmapped write, fixed in 0.60.1); `bifrost-trade-frontend/src/types/positions.ts:9` (`account_id: string`).
@@ -2657,6 +2711,7 @@
 **P1 · trade-frontend · Rules scope text autosave replaces the entire symbol list when users intend to add**
 
 - **状态**：在做（2026-10-21：已上线，待 Owner 签收；frontend `00d81a38`，STG `bifrost-deliver-stg-1792629368`、PROD `bifrost-deliver-prod-6ec7a8c24da4058f-1` 均通过发布后检查）。
+- **领域**：`payload`
 - **Measured**：Rules opportunity inspector accepts a symbol edit as viewer; PATCH is refused and the operator dialog asks the user to repeat the change. No inline retry or save state; the scope board exposes only symbol filters. Owner also reported the original scope disappearing after entering a new symbol in another opportunity; the whole-list replacement is confirmed in the form code. Scope was restored through the authenticated UI to the list explicitly confirmed by Owner; trade records remained intact. Reproduced in browser, then completed the requested change after Owner signed in.
 - **Evidence**：`bifrost-trade-frontend/src/pages/trade/rules/inspector/OpportunityInspector.tsx:126`；`src/pages/trade/rules/RulesRecord.tsx:111`；`src/hooks/useLiveEdit.ts:51`。
 - **Fix**：Scope-local edit entry; symbol chips plus shared ticker/company search, watchlist/position badges, disabled In scope matches, explicit match selection and deduplication; operator sign-in notice; inline pending/saving/saved/error state and retry without retyping while inspector is open.
@@ -2707,6 +2762,7 @@
 **P2 · market-data plugin · Permanent ticker-detail 404s are retried by nightly healing**
 
 - **状态**：未开始（2026-10-24；outside Work 558's permitted repository）。
+- **领域**：`payload`
 - **Measured**: Stocks workers repeatedly fail MSGKW/MSGRW ticker_sync detail requests with HTTP 404 at 00:45, 03:30 and 05:30 UTC. Doctor reports six failed jobs in 24h and prescribes retrying two again; BifrostMarketDataWarningLingering remains firing after 26h.
 - **Evidence**: `bifrost-platform-plugin-market-data/src/bifrost_market_data/ingest/ticker_sync.py:151`; `src/bifrost_market_data/worker/loop.py:167`; the 2026-10-24 doctor finding failed:ticker_sync and stocks-worker logs. Other ticker jobs and EOD checks succeed.
 - **Fix**: Plugin maintainer should distinguish ticker-detail vendor absence from transient failures, retain an explicit unavailable/boundary outcome and existing data, and prevent doctor healing from endlessly resubmitting the same permanent 404. Do not infer delisting from a 404 alone; validate the vendor catalogue. Keep retries for transient failures and keep genuine ingestion failures alertable.
@@ -2989,6 +3045,7 @@
 **P3 · platform 测试 · relay 的超长邮箱测试在整套里重建超过锁的 5 秒，报 lock lost**
 
 - **状态**：未开始（2026-11-04 记，R5:5.5-12 P-c2 第 3 轮候选的整套 api 时碰到）。
+- **领域**：`foundation`
 - **证据**：`api/internal/agentrt/relay/relay_test.go:262` `TestOverMaxLenLosesSignalsNotMessages` 先写 1200 条消息再 `Rebuild`；夹具的 `LockTTL` 是 5 秒（同文件 `setup`，`:36`）。11-04 本机整套 api（真 PostgreSQL、TZ=UTC）里这个测试跑了 34.06 秒，在 `:271` 报 `relay: lock lost; this relay no longer writes`；同一提交单独连跑 5 次全过，每次约 3 秒。改动不在 relay 包。
 - **影响**：与改动无关的红，推 main 或落地 CI 要重跑。另一面：重建期间不续锁，生产上一次重建超过锁的 TTL 也会自己停写，要先确认生产的 TTL 和重建时长。
 - **修法**：先量生产上的重建时长和 `LockTTL`；重建超过 TTL 的一半时续锁（生产问题），测试夹具给这个大测试单独放宽 TTL；或者两者都做。
@@ -3607,6 +3664,7 @@
 **P2 · platform STG · STG 的 platform-api 内存上限 512Mi 低于启动峰值，启动后被 OOMKilled**
 
 - **状态**：未开始（2026-11-01）。
+- **领域**：`foundation`
 - **证据**：统筹记 STG platform-api 11-01 09:00:46Z 启动 52 秒后 OOMKilled；Prometheus（2026-11-01 23:26Z 读）：STG Pod `platform-api-ff77dcb94-tg4xf` 24 小时内 `last_terminated_reason=OOMKilled`、重启 2 次，采样到的最高工作集 484 MiB。上限来自 `k8s/base-platform/manifest.yaml:71`（512Mi），STG overlay 没有内存补丁（PROD 由 `99ed546` 加了 `k8s/overlays/platform-prod/platform-api-memory.patch.yaml`，1536Mi）。统筹 11-01 03:08 CST 在 PROD 量到：刚换版时约 556 MiB，之后回落到 88–219 MiB；PROD 换版后两个 Pod 的 24 小时峰值是 874 与 921 MiB（峰值发生的时刻没有量）。
 - **影响**：STG 换版可能在启动时被杀、重启，B5 的 STG 发布和 STG 演练受影响。
 - **修法**：STG overlay 加与 PROD 相同的内存补丁（STG 清单改动，按「STG 发布 A」由 Agent 做）；再查启动时是什么在分配（堆剖析），把峰值压下去后两边一起回到较低上限。
@@ -3654,6 +3712,7 @@
 **P1 · research-control · dagster-daemon 自己当 PID 1、不回收孤儿进程：连续运行约 20 天就攒满 pids 上限，整个 Dagster 停摆；恢复时 38 个漏掉的 schedule 会同时补跑**
 
 - **状态**：待你签收（2026-11-02）。research `badd5d6` 已上 main（`73694cc..badd5d6`），2026-11-01 23:51 UTC 经 #255 `owner_run_command` 上线（你在 Console 批后本机 `owner-run.sh`，exit 0：推 main → 活跃 run 为 0 → 服务端 dry-run → server-side apply 接管字段）。`apply_manifest` 这次走不通：C 级只收 main 头上的提交，而且这几个对象一直是手工 client-side apply（managedFields：ConfigMap 09-09、Deployment 10-07），流水线的 server-side diff 撞冲突（`plan-badd5d69-1793575648`：`conflict with "kubectl-client-side-apply" using v1: .data.dagster.yaml`）。#255 之后 ConfigMap 与两个 Deployment 的字段归属只剩 `bifrost-applier`，research-release skill 写的「改 dagster.yaml 用 apply_manifest」已经成立。
+- **领域**：`payload`
 - **证据**：
   - 2026-11-01 23:05 UTC 实测 `research/dagster-daemon-78b6d9cf69-w6rwq`（10-10 启动，0 次重启）：27,650 个进程里 27,646 个是 `python3.11` 僵尸，父进程全是 PID 1（`dagster-daemon run`）；`pids.max` 27,724，`pids.events` `max 17`。僵尸每天 1,370 个、启动间隔中位 63.0 s，与日志每小时 57 次 `dagster.code_server - No heartbeat received in 20 seconds, shutting down` 一致：Dagster 1.13.26 `_daemon/controller.py:51` `RELOAD_WORKSPACE_INTERVAL = 60`，每次 reload 换一个 code server，旧的留下一个孤儿过继给 PID 1。webserver、research-api 0 个僵尸。
   - 10-30 09:45 UTC 起 daemon 日志连串 `pthread_create failed: Resource temporarily unavailable`，最后一行 10:00:00 UTC。`ops_dagster.runs` 最后一个 run 09:30；`ops_jobs.job_ingest` 最后一次 enqueue 08:10（ratios_market），之后 61 小时插件零作业：10-30 的 option_snapshot / option_open_interest / 分窗口链全是 0 行。
