@@ -85,9 +85,25 @@ fi
 # codex exec reads stdin when it is not a terminal: started in the background without </dev/null it waits
 # there forever (2026-12-02, a World dispatch hung 2 h 45 min). Resuming a run: codex -p bifrost-seat … exec resume
 # (exec resume does not take -p after it).
-BIFROST_DISPATCH_TOKEN="$(cat "$HOME/.config/bifrost/lineage-reporter.token")" \
-python3 "$wrapper" \
-  --url http://192.168.10.100:30876 --session local_accccb4e-dispatch --run-key "$run_key" \
-  --root "${node%%:*}" --node "$node" --description "$dir/desc.json" --report "$dir/REPORT.md" \
-  --state-dir "$dir/.dispatch-$run_key" --repo "$dir" \
-  -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true ${model_args[@]+"${model_args[@]}"} ${effort_args[@]+"${effort_args[@]}"} ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says." </dev/null
+# A run whose session never starts (required MCP server handshake timed out while the platform was away)
+# used to exit at once and leave the desk's task claimed with nothing running (2026-12-04, two orders dead
+# at 18:52 CT for 2 h). Retry only that start failure, three times, 60 s then 120 s apart.
+run_once() {
+  BIFROST_DISPATCH_TOKEN="$(cat "$HOME/.config/bifrost/lineage-reporter.token")" \
+  python3 "$wrapper" \
+    --url http://192.168.10.100:30876 --session local_accccb4e-dispatch --run-key "$run_key" \
+    --root "${node%%:*}" --node "$node" --description "$dir/desc.json" --report "$dir/REPORT.md" \
+    --state-dir "$dir/.dispatch-$run_key" --repo "$dir" \
+    -- --skip-git-repo-check --add-dir "$cache" -c sandbox_workspace_write.network_access=true ${model_args[@]+"${model_args[@]}"} ${effort_args[@]+"${effort_args[@]}"} ${profile[@]+"${profile[@]}"} "$@" -C "$dir" "Read BRIEF.md in this directory and do what it says." </dev/null
+}
+for attempt in 1 2 3; do
+  out="$dir/.dispatch-attempt-$attempt.log"
+  run_once 2>&1 | tee "$out"
+  rc=${PIPESTATUS[0]}
+  if [[ $rc -ne 0 && $attempt -lt 3 ]] && grep -q 'required MCP servers failed to initialize' "$out"; then
+    echo "dispatch.sh: session did not start (MCP handshake); retry $((attempt + 1)) of 3" >&2
+    sleep $((attempt * 60))
+    continue
+  fi
+  exit "$rc"
+done
