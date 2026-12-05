@@ -95,3 +95,20 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 3. **进 main 之后**（`wait_for_pipeline_run`，pipeline `bifrost-land`）：每个新会话核三样：`whoami` 的 `seat` 是自己、`get_ledger line=<席位>` 写得进、寄 `roster:<自己>` 被拒为「寄给自己」（说明已解析到自己）。然后挂门铃（「开工」第 6 步）。
 4. **旧线程的信和任务跟着席位走**（平台按名册在 git 上的历史认前任，名册改后最多 10 分钟生效）：寄旧线程号的信转给现任，前任没读的信现任 `wait_for_messages` 读得到，前任派出和收到的任务现任 `list_tasks` 看得到、能交付和给 verdict。直接寄旧地址的信不会让门铃响，下次读信时才看到。
 5. **旧会话归档**由主统筹做，残项写明交给谁。
+
+## 六、给自己的线开一个合同席位（ISSUE-136，11-station/I55）
+
+一块范围明确、需要持续维护和收信的工作，可以开常驻 Codex 合同席位；一次性交付继续用 `request_work`。主人负责划范围和验收，合同席位使用自己的线程收信，交回主人。
+
+在**目标 Mac 主机**的 infra 完整克隆里运行（Python 需 PyYAML）：
+
+```sh
+python3 scripts/station/open-contract-seat.py --id 11-station-example --owner 11-station --domain-id station --scope 'scripts/station/ 中明确分给它的模块' --host macpro
+```
+
+- 默认 dry-run：只打印名册差异、六栏卡、章程、开工简报、plist 和安装/撤销命令。预览线程号全为零，不能安装预览 plist；不写文件、不起 Codex。
+- `--host` 是名册 Codex 账号的机器标签（如 `macpro`、`mini-02`），不通过 SSH 远程执行，也不探测登录账号；命令在哪台机器运行，就在哪台创建会话。工作目录默认 `~/agent-work/codex-<id>`，可用 `--work-dir` 指定新目录；`--repo` 指定目标机器的 infra 克隆。
+- 确定范围后，同一命令加 `--go`：用 `bifrost-seat` profile 起一个只读开工回合，从 JSON `thread.started` 取线程号；生成 `seats.yaml` 合同行（含 `reports_to`）、`cards/<id>.yaml` 六栏卡和 `<id>.md` 章程。工作目录保存 BRIEF、卡、章程、NOTES、`session`、启动日志和真实线程号的 plist。已有 id、卡、章程或工作目录会被拒绝，不覆盖、不暗中再起会话。
+- 工具**不提交、不安装**。主人按「三、进 main」提交名册、卡、章程；确认进 main 后，在目标机器执行打印的安装命令。plist 调用本次克隆里的 `contract-wake.sh`，要保留该克隆；门铃来信时续用同一个线程。首次开工不执行领域工作，避免名册尚未登记就接单。
+- 启动失败时先看工作目录的 `onboarding.jsonl`、`onboarding.stderr` 和 `session`（若已取得）；保留目录，不盲目删除后重跑。若名册在开工期间被别人修改，工具保留线程证据并停止写名册，主人据真实 thread id 合并登记，不再开第二个线程。
+- 撤销：先执行打印的 `launchctl bootout` 命令卸载唤醒器并删除已安装 plist；它不会终止已经在跑的 Codex 回合。主人确认没有在执行的工作、交接未结任务后，再按进 main 流程撤掉名册行、卡和章程。工作目录、日志和已有线程保留作交接证据，不自动删除。
