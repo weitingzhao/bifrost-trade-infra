@@ -82,4 +82,4 @@ humans:
 # 不是席位、但收发信的线程（见文件头）。
 outside_seats:
   - {id: 11-station-desk, name: work-desk, kind: outside, harness: script, session: local_18bb5b6d-d953-4552-893b-10c36b27fe81, domain_id: null, mailbox: unmeasured, works_for: 11-station, note: "派工台的信箱：request_work 的工单发到这里，scripts/agent-host/work-desk.py 以这个会话读信接单（11-station/I22）；不是席位，不握领域"}
-  - {id: chief-of-staff, name: 参谋长, kind: outside, harness: claude, session: local_3172e958-47d7-4138-9de2-2eb474e4d49c, domain_id: null, mailbox: registered, note: "写方案、最后验收；不握领域（决定 2026-11-20、2026-11-21；组织安排，不是规矩）"}
+  - {id: chief-of-staff, name: 参谋长, kind: outside, harness: claude, session: local_750aab48-0d60-430d-b469-9f3600e5c643, domain_id: null, mailbox: registered, account: claude2@macpro, note: "写方案、最后验收；不握领域（决定 2026-11-20、2026-11-21；组织安排，不是规矩）"}
