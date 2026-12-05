@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @72fec18babb8 2026-12-05T19:14:29Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @b708eaf4ee5e 2026-12-05T23:33:32Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -85,18 +85,27 @@ Which blocks agents and the Console read, and how often · 问：brief 用了多
 
 How far a line's plan is, and what moves it · 整页 `#brief?b=line-plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
 
-#### `plan-rounds` · Rounds
-The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui
-
 #### `plan-goal` · Goal
 What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
+
+#### `plan-rounds` · Rounds
+The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui
 
 #### `plan-now` · Now
 What to keep in mind on this page now: what was sent and is still open, what got no answer, what the round still lacks, and the line's note · 问：现在怎么样；有什么要我留意的；离收还差什么 · `#brief?b=line-plan&line=<line>&part=now` · 参数 line=required · 归 ui
 
+#### `plan-note` · Line's note
+The line's newest note on its plan, in its own words: who wrote it, how long ago, and whether the ledger changed after it · 问：线自己怎么说；备注 · `#brief?b=plan-note&line=<line>` · 参数 line=required · 归 ui
+
 #### `plan-tiles` · At a glance
 How far the plan is, by the ledger's rule, and the eight measures · 问：做了多少；百分比 · `#brief?b=line-plan&line=<line>&part=tiles` · 参数 line=required · 归 ui
 - 易混 `lines-plan`：问整个项目各线做了多少给 lines-plan
+
+#### `plan-conclusion` · Conclusion
+How far the round (or goal, or line) is: the share of its items done, every item in one of six states, and how much of the line's work reached PROD · 问：做了多少；到哪了；结论 · `#brief?b=plan-conclusion&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-closing` · Closes when
+What the round going on needs to close: each standard it names and its state now, and the items that move it · 问：什么时候收；离收还差什么；收轮条件 · `#brief?b=plan-closing&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-stages` · How far it got
 Of the items with commits, how many have all of them on main, on STG and on PROD · 问：交付走到哪了；发出去多少 · `#brief?b=line-plan&line=<line>&part=stages` · 参数 line=required · 归 ui
@@ -121,6 +130,12 @@ Cards and questions of this line open on the platform now · 问：有没有等�
 What is being done, who is on it and when it last moved · 问：现在在做什么；谁在干活；是不是卡住了 · `#brief?b=line-plan&line=<line>&part=in-progress` · 参数 line=required · 归 ui
 - 易混 `ci-flow`：问整个 CI 的东西堵在哪给 ci-flow
 
+#### `plan-items` · Items
+Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood · 问：每件事在哪；哪些没人动；事项 · `#brief?b=plan-items&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-depends` · Depends on
+What the plan waits on (another item, another line) and what other lines hand to it · 问：依赖；等谁；卡在别人那 · `#brief?b=line-plan&line=<line>&part=depends` · 参数 line=required · 归 ui
+
 #### `plan-recent` · Recent
 What happened on the line in the last 24 hours · 问：昨晚做了什么；最近有什么动静 · `#brief?b=line-plan&line=<line>&part=recent` · 参数 line=required · 归 ui
 
@@ -135,6 +150,9 @@ Items the system reads done · 问：做完了哪些 · `#brief?b=line-plan&line
 
 #### `plan-handed-out` · Handed out
 Task letters the line sent and received, and where each stands · 问：派出去的活怎么样了；哪些还没验 · `#brief?b=line-plan&line=<line>&part=handed-out` · 参数 line=required · 归 ui
+
+#### `plan-unanswered` · No reply yet
+What the line sent and got no reply to: tasks not read, delivered and not judged, stalled, asks with no letter back · 问：有没有没回的；谁没回信 · `#brief?b=plan-unanswered&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-debt` · Debt
 The line's tech debt · 问：技术债有多少 · `#brief?b=line-plan&line=<line>&part=debt` · 参数 line=required · 归 ui
