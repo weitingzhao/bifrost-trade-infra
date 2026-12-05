@@ -1,0 +1,83 @@
+"""Origin: 2026-12-05, a progress question answered with paragraphs instead of the
+progress page, by two lines the same day (UI chief's letter, 10-cockpit/S7).
+Probe only (LAW-17 六 1).
+
+python3 -m unittest discover -s agent-config/claude/hooks -p 'test_progress_ask_hint.py' -v
+"""
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('progress_ask_hint', HERE / 'progress-ask-hint.py')
+hint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hint)
+
+
+class Card:
+    def __init__(self):
+        self.recorded = []
+
+    def record_hint(self, kind, sid):
+        self.recorded.append(kind)
+
+    def seat_for(self, sid):
+        return '11-station'
+
+
+def entry(kind, text):
+    if kind == 'user':
+        return {'type': 'user', 'message': {'content': text}}
+    return {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': text}]}}
+
+
+class ProgressAskHint(unittest.TestCase):
+    def run_hook(self, prompt, turns):
+        card = Card()
+        hint.load_card = lambda: card
+        with tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False) as f:
+            for k, t in turns:
+                f.write(json.dumps(entry(k, t)) + '\n')
+        self.addCleanup(os.unlink, f.name)
+        os.environ['CLAUDE_CODE_HOST_SESSION_ID'] = 'local_test'
+        sys.stdin = io.StringIO(json.dumps({'prompt': prompt, 'transcript_path': f.name}))
+        out = io.StringIO()
+        saved, sys.stdout = sys.stdout, out
+        try:
+            hint.main()
+        finally:
+            sys.stdout, sys.stdin = saved, sys.__stdin__
+        return out.getvalue(), card.recorded
+
+    def test_owner_question_of_12_05_gets_the_line(self):
+        out, rec = self.run_hook('怎么样？有什么进展没？', [])
+        ctx = json.loads(out)['hookSpecificOutput']['additionalContext']
+        self.assertIn('#brief?b=line-plan&line=11-station', ctx)
+        self.assertEqual(rec, ['progress-asked'])
+
+    def test_control_a_question_about_a_change_gets_nothing(self):
+        out, rec = self.run_hook('这样改 preflight 的规则行不行？', [])
+        self.assertEqual(out, '')
+        self.assertEqual(rec, [])
+
+    def test_previous_progress_answer_without_brief_is_counted(self):
+        _, rec = self.run_hook('好的', [('user', '有什么进展没？'), ('assistant', '做了九件事……')])
+        self.assertEqual(rec, ['progress-reply-no-brief'])
+
+    def test_control_previous_progress_answer_with_brief(self):
+        _, rec = self.run_hook('好的', [('user', '计划呢'),
+                                        ('assistant', '页面在右侧：https://ops.bifrost.lan/#brief?b=line-plan&line=11-station')])
+        self.assertEqual(rec, ['progress-reply-brief'])
+
+    def test_previous_non_progress_turn_is_not_measured(self):
+        _, rec = self.run_hook('好的', [('user', '把这个文件改一下'), ('assistant', '改好了')])
+        self.assertEqual(rec, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

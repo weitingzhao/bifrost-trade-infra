@@ -8,13 +8,14 @@ description: >-
   they are used, or what a line may do itself (which actions run at once, which need a card).
   Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
+  Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v16 12-05
+  试点：CI 线（3-4-verify-release-ci）。 版本 v17 12-05
 ---
 
 # 用块回答进展
 
-版本 v16 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v17 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
