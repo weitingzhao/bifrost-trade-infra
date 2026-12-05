@@ -37,6 +37,13 @@ want='LANE-C, TD-253, W-4, LANE-A6R'
 [ "$got" = "$want" ] || bad "multi: got [$got] want [$want]"
 git -C "$workdir" interpret-trailers --parse "$workdir/msg" | grep -q '^Change-Id: I' || bad "multi: missing Change-Id"
 
+# Origin: 2026-12-05 platform e5fbad33 named LANE-CI-SHADOW in its body and was stamped
+# Work: LANE-CI, so ledger item 3-4/I12 missed it. A LANE id keeps every dash-joined part.
+run dashes "$(printf '%s\n' 'ci: shadow run' '' 'LANE-CI-SHADOW and LANE-CI-PIPEFACTS, LANE-A6R- trails')"
+got=$(work_of)
+want='LANE-CI-SHADOW, LANE-CI-PIPEFACTS, LANE-A6R'
+[ "$got" = "$want" ] || bad "dashes: got [$got] want [$want]"
+
 # Origin: 2026-12-03 the 11-station-tools Codex, started from a Claude shell, first stamped the
 # starting Claude session as its Claude-Session. Its own thread must win.
 printf '%s\n' 'codex commit' > "$workdir/msg"

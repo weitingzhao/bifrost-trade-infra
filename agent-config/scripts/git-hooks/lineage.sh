@@ -64,7 +64,7 @@ if [ "$hook" = commit-msg ] && ! git interpret-trailers --parse "$msg" | grep -q
   ids=$(awk '
     {
       line = $0
-      while (match(line, /TD-[0-9]+|W-[0-9]+|LANE-[A-Z0-9]+/)) {
+      while (match(line, /TD-[0-9]+|W-[0-9]+|LANE-[A-Z0-9]+(-[A-Z0-9]+)*/)) {
         id = substr(line, RSTART, RLENGTH)
         pre = (RSTART > 1) ? substr(line, RSTART - 1, 1) : ""
         if (pre !~ /[A-Za-z0-9]/ && !seen[id]) {
