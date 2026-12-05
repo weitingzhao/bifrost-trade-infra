@@ -104,3 +104,12 @@ class LookOnlyRefusal(unittest.TestCase):
     def test_card_says_a_refused_look_does_not_stop_the_run(self):
         src = (pathlib.Path(__file__).with_name('codex-card.py')).read_text()
         self.assertIn('只为看一眼而跑的命令', src)
+
+
+class OwnNodeModules(unittest.TestCase):
+    """2026-12-04, order m_01M923EBQVWK4S0PZ3PEN74PH9: a run symlinked the shared checkout's stale console node_modules; vitest could not load phaser."""
+
+    def test_card_says_npm_ci_in_own_clone(self):
+        src = (pathlib.Path(__file__).with_name('codex-card.py')).read_text()
+        self.assertIn('npm ci', src)
+        self.assertIn('不要软链或借用共享检出里的 `node_modules`', src)
