@@ -15,6 +15,8 @@
 # the GC let the heap run toward the hard limit. 2Gi with GOMEMLIMIT 1700MiB (~83%) makes the
 # GC tighten before the kernel kills, as platform-api has had since fe37d4ff. The holders are
 # read from the "heap top" log line (platform httpmetrics.LogHeapTop) before either is changed.
+# Request (2026-12-04): Go heap over 24 h mostly 250-450Mi, peaks to ~1Gi, against a 256Mi request;
+# 768Mi follows the measured steady use, the limit stays.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,7 +32,7 @@ spec:
           resources:
             requests:
               cpu: "1"
-              memory: 256Mi
+              memory: 768Mi
             limits:
               cpu: null
               memory: 2Gi

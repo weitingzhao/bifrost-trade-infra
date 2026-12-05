@@ -16,6 +16,9 @@
 # those 10 s (approvals x60 at 828 KB from ui-engine, records 187 KB x14) and the pod was
 # OOM-killed 5 times at 1536Mi. Steady peaks were already 1051-1398Mi (3 h, 11 pods). Limit 3Gi
 # with GOMEMLIMIT 2560MiB so the GC works harder before the kernel kills.
+# Request (2026-12-04): working set over the 24 h after the fix peaked at 1246Mi (Go heap at most
+# 592Mi, no restart) while the request said 256Mi, so the scheduler under-counted ~1Gi on the node.
+# The request follows the measured steady use; the limit stays 3Gi for start-up spikes.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,7 +34,7 @@ spec:
           resources:
             requests:
               cpu: "1"
-              memory: 256Mi
+              memory: 1Gi
             limits:
               cpu: null
               memory: 3Gi
