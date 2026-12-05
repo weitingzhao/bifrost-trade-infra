@@ -16,8 +16,6 @@ spec:
           env:
             - name: APPROVAL_STORE
               value: table
-            - name: QUESTION_STORE
-              value: table
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -30,6 +28,4 @@ spec:
         - name: platform-api
           env:
             - name: APPROVAL_STORE
-              value: table
-            - name: QUESTION_STORE
               value: table
