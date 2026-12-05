@@ -24,7 +24,7 @@ metadata:
     app.kubernetes.io/name: maintainer-reconcile
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-# wall: foundation.maintainer-reconcile-cluster law: LAW-6 一 reviewed: 2026-12-02 guards: the reconcile job reading or changing more of the cluster than it needs revoke: when the reconcile runs inside platform-workers
+# wall: foundation.maintainer-reconcile-cluster law: LAW-6 一 reviewed: 2026-12-02 guards: the reconcile job reading or changing more of the cluster than it needs, where a faulty run could delete what it cannot put back revoke: when the reconcile runs inside platform-workers basis: irreversible
 kind: ClusterRole
 metadata:
   name: maintainer-reconcile
@@ -54,7 +54,7 @@ subjects:
     namespace: monitoring
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-# wall: foundation.maintainer-reconcile-ns law: LAW-6 一 reviewed: 2026-12-02 guards: the reconcile job changing more of its namespace than it needs revoke: when the reconcile runs inside platform-workers
+# wall: foundation.maintainer-reconcile-ns law: LAW-6 一 reviewed: 2026-12-02 guards: the reconcile job changing more of its namespace than it needs; it holds configmap delete, and a faulty run deleting outside the monitoring configmaps cannot be undone revoke: when the reconcile runs inside platform-workers basis: irreversible
 kind: Role
 metadata:
   name: maintainer-reconcile

@@ -38,3 +38,8 @@
   - PROD 30 天 0 张卡。
 - 同一件事还有 apply_manifest（C）和 owner_run_command（D）两条路，强度不降。
 - 这两个提交在 #806 之前就已合入，没带 `Wall-Change` 尾注。本记录就是补登：Wall-Change: remove-dead action.ensure_metrics_server、action.ensure_kube_prometheus_stack、action.sync_kubeconfig、action.ensure_kubeconfig_secret。
+
+## 第七轮（12-05）：k8s 对象三道
+
+- foundation.maintainer-reconcile-cluster、foundation.maintainer-reconcile-ns：basis 写 irreversible。这个 Job 带 configmap 的 delete；范围收在 monitoring 的 configmap，防的是 Job 出错时删到范围外的东西，删了收不回。
+- foundation.alertmanager-webhook-egress：Alertmanager 手里没有令牌，够不上 CORE-1 二；没找到事故或近 90 天真防住过事的记录，如实不写 basis。照 LAW-17 四 该降，但降就是改网络（LAW-15 一），交立法线随下一张 LAW-15 卡提给 Owner；卡批了就删这份策略。
