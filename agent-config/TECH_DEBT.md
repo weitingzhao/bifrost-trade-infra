@@ -616,6 +616,7 @@
 **P2 · infra `agent-config/OWNER_EXEC.md:32`（执行口网络只通三处）· 要 Owner 手的管理员级操作，能走手机卡，但每件都要现写一次性脚本，麻烦且容易白批**
 
 - **状态**：未开始（2026-11-22）。归属：待主统筹分派（不只 CI：凡是要 Gitea、或者集群外系统管理员身份的操作都会撞上）。
+- **领域**：`approvals`
 - **出处**：2026-11-22 CI 线清 298 条受保护的 `land/prod/` 分支（ISSUE-11）：这类操作要越来越简单，不以丧失稳定为代价，靠提高系统能力做到；不只 CI 需要。
 - **证据**：执行口网络只通集群 API、platform-api、DNS（`OWNER_EXEC.md:32`），连不到 Gitea。这次的路是：执行卡读 `gitea-admin/gitea-bootstrap` 的管理员令牌，在 cicd 临时放一个 Secret，起一次性 Job 去调 Gitea API，跑完删掉（#684）。为此写了约 100 行一次性脚本，建卡被平台检查打回 3 次（命令里有 drop、理由缺两行固定开头），第一张卡 #683 因为规则名带斜杠的 URL 写法猜错而失败，Owner 白批了一次。`scripts/gitea/protect-repo.sh` 等管理员脚本仍然只能在 Owner 的 Mac 上跑（`scripts/gitea/lib.sh` 开头注释：port-forward 加 admin kubeconfig）。
 - **现在会不会发生**：会。每次要 Gitea 管理员身份（保护规则、删受保护分支、仓库设置）都要现写脚本、现建卡；其他集群外的管理员操作也一样。
@@ -630,6 +631,7 @@
 **P3 · infra `scripts/owner-exec/node-run.sh` · 节点执行工具的 selftest（24 个用例，不需要集群）没有进 CI**
 
 - **状态**：未开始（2026-11-18）。归属：算力线；改动落在 platform（解耦线维护的 `api/cmd/infracheck`）。
+- **领域**：`approvals`
 - **出处**：2026-11-18 把节点执行工具落进 infra（LAW-6）时发现。
 - **证据**：infra 的 quick 清单由 platform 的 `api/cmd/infracheck` 生成（`scripts/landing/coverage_infra.py` 的 `quick()` 调它）；`scripts/owner-exec` 不在清单里，不在 `RELEASE_TREES`（`scripts/release`、`scripts/gitea`）里。把测试塞进发布门的目录会改到签名规则管着的树，所以这次没有那样做。
 - **现在会不会发生**：工具改坏了不会有人发现，直到有人下一次手跑 `bash scripts/owner-exec/node-run.sh selftest`。工具只生成卡面文字，不执行；Owner 读每一张卡并输码，是主要控制。
@@ -660,6 +662,7 @@
 **P2 · platform api/internal/agentrt/store/*_test.go 与 api/internal/agentrt/planstore · 伸进内部的集成测试代替了合约测试**
 
 - **状态**：按现状收口（2026-11-18，主统筹定）。已进 platform main：计划领域合约 `planstore/doc.go` 和 33 条黑盒测试（`f85dbef0`）；31 条测试原样搬进计划领域（到 `a76668fe`）；端口接线测试改经合约（`a928f0f9`、`d04fc8d0`）；计划读血缘改走端口（`b6c6abc2`）；收回 22 个导出名。留在 store 的：19 条穿过别的领域的测试、3 条用进程级开关的测试。不继续搬的原因：`TestTestsRunInParallel` 要求 store 至少 100 条（现在 102），下限不改；绕行记在共享笔记 `duty/detours.md`。这一条留着，等这些测试有了不靠 store 的写法再关。
+- **领域**：`approvals`
 - **违反的标准**：LAW-10「领域之间只通过合约说话，评判和测试只对着合约做」。跨领域的行为应由两类测试覆盖：各领域对着自己对外合约的黑盒测试，加少数只走对外入口的流程测试。这批两类都不是。
 - **出处**：2026-11-17 计划代码搬出 store（platform `159c4f0b`、`90f25319`）。解耦线当时把这批记成「已知现状、不算欠账」，判断次序错了（先下结论、没先说标准）；主统筹转 Owner 12:1x 的意见更正为欠账。
 - **证据**：store 包里 30 个测试文件仍断言计划代码，靠的是 store_test 包里未导出的整套夹具（`newWorld`/`seededDB`/`seedTemplate`、`newKernelWorld`、`ask`/`answer`、`pv*`、时钟开关 `CtxOf`/`OwnClock`/`FreezeClock`、`SetHook` 等，合计几百行），其中一部分同时断言 store 的接线（端口绑定、记录员导入、外部工作写入）。planstore 为它们多导出 21 个名字：11 个端口调用名和 6 个自留常量（用户 `store/planports_export_test.go`），`ChangeBlocks`、`PendingChangeLimit`（`store/export_test.go`），`ImportOf`、`StreamRoot`（`store/pending_projection_parity_test.go`）。逐文件明细：共享笔记 `biz-align/planstore-tests-2026-11-17.md`。
@@ -718,6 +721,7 @@
 **P2 · owner-exec · 还有几件事 Owner 只能在电脑上办**
 
 - **状态**：部分做完（2026-11-30，823e2208）：Mac 执行口已有（`runner=host`、`host=work-mac`），第 2、9 条剩钥匙串；第 3、6、7 条未开始。
+- **领域**：`approvals`
 - **Claim**：LAW-6 要求要他动手的事手机上都办得完。`agent-config/OWNER_EXEC.md`「还有哪些情况要他回电脑」第 2、3（解冻）、6、7、9 条现在办不到。
 - **证据**：
   - 第 2 条：Mac 上的执行口已有（`runner=host`、`host=work-mac`，#822 跑通），但在 launchd 下读不到钥匙串，要登录的本机命令失败（#818）。
@@ -2720,6 +2724,7 @@
 **P1 · 人工审批归属 · PROD 审批与目标环境执行之间缺少通道**
 
 - **状态**：在做（2026-10-26，Work 609；本地防线与 CUT 已准备，尚未合并/部署，跨环境通道未实施）。
+- **领域**：`approvals`
 - **事故**：Work 582 的 `mark_missions_no_merge` 按“目标 runtime 的平台”建单，STG #2（`appr_687dc07023699256`）落在 `stg.ops.bifrost.lan` 的审批存储。决定 2026-10-26：D-L5 只标 PROD；STG #2 自行过期；所有人工审批回到 `ops.bifrost.lan`。本条依据任务书的事故记录，未对线上单据做操作。
 - **证据**：platform 基线 `45ad51ee` 的 `api/internal/actions/catalog.go:452` 指示到目标平台建单；`:466` 的 `void_exam_paper` 也有同类说明；`api/internal/server/agentrt_nomerge.go:32`、`agentrt_voidpaper.go:28` 只允许本机 runtime 并引导去另一个平台；`api/internal/approvals/service.go:200` 在建单前没有环境防线。PROD 没有 STG runtime DB 的执行能力，改一句入口文案不能补齐执行链。
   - 2026-11-13 核：platform 09439060 已合 main，approvals/service.go:235 与 questions/create.go:32 已有 PROD 环境防线；原 server/agentrt_voidpaper.go 已在 776f4295 删除。旧「尚未合并」不再准确，但跨环境领单、执行、回写的完整通道是否实现查不到；需控制面维护者对照 CUT-approvals-cross-env-2026-10-26.md 的接线与验收记录确认，保留。
@@ -3073,6 +3078,7 @@
 **P2 · agent 流程 · 平台动作能做的集群写入，被写成了执行卡（`owner_run_command`），Owner 批完还要再在终端跑命令**
 
 - **状态**：待你签收（2026-11-21）。
+- **领域**：`approvals`
 - **验收**：`get_request 671` 为 `executed`，`result.applied=[42]`；platform `go test ./internal/approvals ./internal/actions -run Covered` 通过。
 - **验收结果**：PASS 2026-11-21 platform `b8d1b275`（#671：`run_agentrt_migration`，C 级，Console 批，平台起 Job `agentrt-migrate-c6wkd`，13.5 秒，`applied=[42]`；`TestCoveredOwnerCommandCreatesNoApproval`、`TestCoveredBy` 通过）。
 - **证据**：PROD 审批库 2026-10-29 → 11-05 共 124 张单。
@@ -3482,6 +3488,7 @@
 **P2 · security · Owner 级执行口起的后台子进程在卡结束或超时后可能还在跑（独立复核 F3）**
 
 - **状态**：未开始；统筹 2026-11-13 定这一轮不做。复现测试已随 platform `2daf47fb` 进入 main。
+- **领域**：`approvals`
 - **证据**：platform main 的 `api/internal/ownerexec/review_test.go:77`（`TestReviewF3BackgroundCannotOutliveCompletion`）、`:92`（`TestReviewF3DetachedChildRequiresContainment`）。两个测试默认跳过，设 `OWNER_EXEC_REPRO_F3=1` 才跑并且是红的；分别复现正常结束后后台子进程仍写入、脱离原进程组的子进程在超时后仍写入。
 - **影响**：卡已结束或超时，命令的后台后代仍可能继续执行，卡的结果看不到后续动作。
 - **修法**：每条命令用独立的命令容器或 Job，完成和超时都删除隔离实例并确认清理；权限、网络和凭据挂载继续由部署层约束。需要执行协议及清单设计，单靠结束时杀原进程组挡不住 `setsid`。
@@ -3493,6 +3500,7 @@
 **P2 · observability · PROD 执行口版本落后于平台时没有任何提示**
 
 - **状态**：未开始；统筹 2026-11-13 定只记债。
+- **领域**：`approvals`
 - **证据**：2026-11-13 实测：PROD 平台接口发到 `447f17de90e4…`（提交 `ae40a57f`）后，`bifrost-owner-exec` 命名空间的 runner、shell 仍是 `0664d82d06fc…`，从 16:41:54 UTC 起没动过。执行口复核修复（platform `2daf47fb`）中改在 runner、shell 的三项因此在 PROD 没生效，是人工核对镜像才发现的。
 - **影响**：平台发布成功不代表执行口里的修复已生效；版本落后没有提示，容易误以为 PROD 已修好。
 - **原因**：PROD 执行口按设计隔离，镜像安装时钉死，不随平台发布变；保留这个设计。
