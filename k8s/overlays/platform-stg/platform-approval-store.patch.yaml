@@ -1,7 +1,9 @@
-# TD-602: the approval cards are read and written in agentrt.approval_record;
-# the ConfigMap platform-state-approvals is their copy, rewritten after each
-# change. Both processes write cards, so both carry it. To go back, delete this
-# patch: the copy is current and the store reads it again at the next start.
+# TD-602: the approval cards are read and written in agentrt.approval_record
+# (APPROVAL_STORE) and the questions in agentrt.question_record
+# (QUESTION_STORE); the ConfigMaps platform-state-approvals and
+# platform-state-questions are their copies, rewritten after each change. Both
+# processes write, so both carry them. To go back, drop the variable (or this
+# patch): the copy is current and the store reads it again at the next start.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,6 +15,8 @@ spec:
         - name: platform-api
           env:
             - name: APPROVAL_STORE
+              value: table
+            - name: QUESTION_STORE
               value: table
 ---
 apiVersion: apps/v1
@@ -26,4 +30,6 @@ spec:
         - name: platform-api
           env:
             - name: APPROVAL_STORE
+              value: table
+            - name: QUESTION_STORE
               value: table
