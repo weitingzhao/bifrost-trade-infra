@@ -32,7 +32,6 @@
 | action.agentrt_rule_approve | 影响面、可撤性 | 签名规则的容量字段不经签名生效 | 信任根 | 2 / 1 / 1 / 0 / 0 | 规则签名 | 低 | CORE-1 不动 | 2026-11-30 |
 | action.drain_node | 阶段、影响面 | 现阶段硬件和集群架构归 Owner（LAW-6 二） | 节点被排空，PROD 跟着停 | 1 / 0 / 1 / 0 / 0 | 无 | 低 | 留（LAW-6 二） | 2026-11-30 |
 | action.poweroff_compute_node | 阶段、影响面 | 同上 | 机器被关 | 9 / 8 / 1 / 0 / 0，0 分钟 | 无 | 低，批得快 | 留（LAW-6 二） | 2026-11-30 |
-| action.rolling_reboot | 阶段、影响面 | 同上 | 节点轮流重启 | 0 | 无 | 0 | 留（LAW-6 二） | 2026-11-30 |
 | action.unifi_client_fixed_ip | 阶段、影响面 | 现阶段网络归 Owner | 家里网络断开 | 0 | 无 | 0 | 留（LAW-6 二） | 2026-11-30 |
 | action.unifi_firewall_apply | 阶段、影响面 | 同上 | 防火墙规则写坏 | 0 | 无 | 0 | 留（LAW-6 二） | 2026-11-30 |
 | action.law_amend | 影响面 | 法只由 Owner 批（LAW-6 二 1） | 法被改 | 39 / 33 / 0 / 6 / 0，6 分钟 | 无 | 这些卡本来就该推给 Owner | 留（LAW-6 二） | 2026-11-30 |
