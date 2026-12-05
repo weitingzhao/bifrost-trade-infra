@@ -43,3 +43,19 @@
 
 - foundation.maintainer-reconcile-cluster、foundation.maintainer-reconcile-ns：basis 写 irreversible。这个 Job 带 configmap 的 delete；范围收在 monitoring 的 configmap，防的是 Job 出错时删到范围外的东西，删了收不回。
 - foundation.alertmanager-webhook-egress：Alertmanager 手里没有令牌，够不上 CORE-1 二；没找到事故或近 90 天真防住过事的记录，如实不写 basis。照 LAW-17 四 该降，但降就是改网络（LAW-15 一），交立法线随下一张 LAW-15 卡提给 Owner；卡批了就删这份策略。
+
+## 第七轮（12-05）：codeguard 按墙的拦截记录复核（LAW-17 四）
+
+数据：评估读口 ci_failures，11-03 至 12-04（失败的测试名 11-14 起记在证据账里）。集群里的 CI 日志只留到 12-04，逐次核对用的是证据账的 failedTests 和当时会话里留下的日志原文。同一改动变基后、或进了批量候选，会再记一次，所以下面按独立改动数。
+
+| 墙 | 读口次数 | 真拦住（独立改动） | 结论 |
+|---|---|---|---|
+| codeguard.test-only-exports | 13 | 2 次：12-03 coordapi 测试直接调 wallrefusal.With/Marked（ci-platform-s7qrh，改走中间件）；12-01 server 的测试直接调 lawstore 的 7 个内部名字（ci-platform-gvkcv，改成按记录写入） | 留，basis: wall_blocks。另有 7 次只是触发：2 次落地顺序（approvals.TicketMAC，使用方晚一个提交），2 次误伤公开枚举值（approvals.ToOwnerDaily），2 次基线下调提醒，1 次批量候选记到了别的席位头上；2 次没找到 |
+| codeguard.ledger-read | 4 | 2 次：12-01 bus/dailynotice 和 evalreadings 各新写了直接查 agentrt.event 的 SQL（ci-platform-pqcvk、ci-platform-62c26），都改走 eventlog | 留，basis: wall_blocks |
+| codeguard.tests-reach | 2 | 1 次：11-19 在共享的 server 包里新加测试文件（ci-platform-dlg9d），改挪进 actionrecord | 留，basis: wall_blocks |
+| codeguard.domain-imports | 0 | 0 | 降成只记录（platform 16daa828）；评分尺子的「墙」分项交 Owner |
+| codeguard.assembly-reach | 0 | 0 | 降成只记录（platform 2bb90de8） |
+| codeguard.assembly-size | 13 | 依据另写 incident:2026-11-20 | 留 |
+| codeguard.foundation-upward | 0 | 依据另写 incident:2026-11-16 | 留 |
+
+test-only-exports 的误伤（落地顺序、公开枚举值）记在这里：再出现同类误伤时，改测试，让它认得已登记的合约值。
