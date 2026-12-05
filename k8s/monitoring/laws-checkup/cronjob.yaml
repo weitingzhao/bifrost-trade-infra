@@ -130,6 +130,19 @@ data:
             law_scans = json.loads(scans_out.read_text())
         except Exception as e:
             print("law scans did not run:", e, file=sys.stderr)
+        # ZONE-2's counts (scripts/ui-blocks/scan.py), the same kind of record: the scanner of the
+        # platform commit the universe names, reading bifrost-ui and the skills of infra
+        # at theirs. A repository it could not read gets no record and reads unmeasured.
+        ui_scan = root / "bifrost-platform" / "scripts" / "ui-blocks" / "scan.py"
+        if ui_scan.is_file():
+            ui_out = WORK / "ui-scans.json"
+            try:
+                subprocess.run([sys.executable, str(ui_scan), "--ui", str(root / "bifrost-ui"),
+                                "--skills", str(root / "bifrost-trade-infra" / "agent-config" / "claude" / "skills"),
+                                "--records", str(ui_out)], check=True, stdout=subprocess.DEVNULL)
+                law_scans += json.loads(ui_out.read_text())
+            except Exception as e:
+                print("ui-blocks scan did not run:", e, file=sys.stderr)
         now = universe_now()
         moved = [r for r in names if now.get(r) and now[r] != at[r]]
         if not moved:
