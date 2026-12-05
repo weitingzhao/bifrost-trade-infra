@@ -94,7 +94,7 @@ kubectl get pods -A -l 'app.kubernetes.io/name in (platform-api,owner-exec)' -o 
 7. **装进集群的自举清单**（`docs/RELEASE.md` 里写明不走 apply 流水线的那几个：冻结检查的 Task、PROD 平台流水线的检查）：现在还是他在电脑上 apply。能不能改成一张带清单的执行卡没验证过（TD-578）。
 8. **PROD 的 agentrt 迁移 Job：已不用回电脑（2026-11-21 起）**。都由平台的 `run_agentrt_migration` 跑：只增不删的由 Agent 用 `run_agentrt_migration` 直接调，签名规则放行（LAW-6）；会删表等不在那一类的，同一个动作建成 C 级卡，Owner 在 Console 批，平台自己起 Job（第一次：#671，0042 `DROP TABLE`，结果 `applied=[42]`）。号码留着是为了别处按号引用的条目不错位。
 9. **auto mode 规则：应用已不用回电脑（2026-11-30 起），补核还要**。应用走 Mac 上的执行口（第 2 条）：卡里的命令从钉死的 infra main 提交取 `agent-config/claude/auto-mode/` 整个目录，逐个核 sha256，跑 `apply-auto-mode.sh` 和 `apply-release-permissions.sh`，再用 python 按规则文件现算应有结果，核对他的用户级设置文件（第一次：#822）。还缺的一步：用 `claude auto-mode config` 看分类器实际读到的规则，执行口里 CLI 登不上（#818），要他在电脑上的交互会话里跑一次（TD-578）。
-10. **集群级 RBAC 和准入策略**（ClusterRole、ClusterRoleBinding、ValidatingAdmissionPolicy 及其绑定等）：现在两条执行路都办不了。集群里的执行口只许写 PriorityClass、Node；Mac 上的执行口连不到集群（第 2 条，#907、#908 都 exit 2，什么都没改）。在修好之前，这类改动要他在电脑上 apply（TD-619）。Agent 在修好之前不为这类改动建执行卡。
+10. **集群级 RBAC 和准入策略**（ClusterRole、ClusterRoleBinding、ValidatingAdmissionPolicy 及其绑定等）：现在两条执行路都办不了。集群里的执行口只许写 PriorityClass、Node；Mac 上的执行口连不到集群（第 2 条，#907、#908 都 exit 2，什么都没改）。修法已定为给 Mac 执行口配 KUBECONFIG（TD-619），要他在电脑上做一次：`sudo bash bifrost-trade-infra/scripts/owner-exec/host-kubeconfig.sh work-mac <他选的 kubeconfig>`。用哪份、是管理员身份还是专用身份，由他定，Agent 不读也不经手这份文件。脚本先核对这份配置连到的是 Bifrost 集群（kube-system UID），对不上就什么都不改；对得上就装进执行口自己的目录（0600），在它的 LaunchDaemon 里设 KUBECONFIG，再重启执行口。做完后由 Agent 发一张只读核对卡（kube-system UID 和 `auth can-i`），他批了，核对通过，这一条就删。做完之前，Agent 不为这类改动建执行卡。
 
 碰到这张清单以外、却发现非他回电脑不可的事，当作系统的缺口报给统筹并登记进 `TECH_DEBT.md`，不要默默给他派一条终端命令。
 
