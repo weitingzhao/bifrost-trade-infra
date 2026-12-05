@@ -30,6 +30,8 @@ const unquoted = (s) => s.replace(/「[^」]*」/g, '').replace(/没(有)?被拦
 const UTC_TIME = /\b\d{1,2}:\d{2}(:\d{2})?\s*(Z|UTC)\b/
 const WAITING = /(?<![平相对同均高初])等 ?(待|着|它|他|你|一|这|那|Owner|平台|立法|审计|主统筹|卡|批|回|进|发|下一|结果|合入|CI)|进了 ?main ?(后|以后|之后|再)|批了(以后|之后|再)|waiting (on|for)/i
 // A reply that already names its next independent work, or what will wake it, owes nothing.
+// A wait with no deadline is what the Owner found stopped overnight (2026-12-05, ISSUE-2 reading): the prompt asks
+// for a ledger wait, which the Stop hint and the warn state then follow up.
 const WAIT_ANSWERED = /下一件|接着做|叫醒|不靠别人|不依赖(别人|他人)|同时(在)?做|先做|门铃(一直|常|还)?(挂|开)着|后台(等待|任务)?[^。\n]{0,8}(挂着|在跑|在等)|手上(没有|没)[^。\n]{0,6}活|没有能独立做/
 
 // The entries of this turn, newest first, back to the person's last message.
@@ -112,7 +114,7 @@ function check(text, opts = {}) {
   const p = prose(text || '')
   const owed = []
   if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !opts.backgroundStarted) {
-    owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你。')
+    owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你；要等过一小时的，把它登记成台账事项的 wait（since、max_minutes、escalate_to），过期会提醒你、也会告诉被追的人。')
   }
   if (MID_WORK.test(p.trim()) && !WAITING.test(p) && !WAIT_ANSWERED.test(p) && !/在等|后台/.test(p) && !opts.backgroundStarted) {
     owed.push('LAW-5.2：回复停在「正在做」上，这一轮却结束了：接着做完；做不下去就写明在等谁的什么。')
