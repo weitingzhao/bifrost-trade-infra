@@ -7,13 +7,13 @@ description: >-
   what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
   Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
-  (计划、进度、做了多少); what waits on the Owner (有没有等我的); whether a line is working or stuck.
-  试点：CI 线（3-4-verify-release-ci）。 版本 v8 12-04
+  or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
+  试点：CI 线（3-4-verify-release-ci）。 版本 v9 12-04
 ---
 
 # 用块回答进展
 
-版本 v8 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v9 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -37,10 +37,11 @@ description: >-
 线和计划（`line=<席位 id>`，自己的席位见身份卡）：
 
 - 问计划、进度、做了多少：`b=line-plan&line=<自己的席位>`。要带话就把 note 放在块后面：`b=line-plan,note-<id>&line=…`
+- 整个项目、所有线做了多少：`b=lines-plan`（每条线一行，点进去就是它的 line-plan；项目没有总目标时页面写 none，不替它编）
 - 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
 - 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
 
-别的块（服务类 13 块、线类 3 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
+别的块（服务类 13 块、线类 4 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
 
 ## 打开
 
