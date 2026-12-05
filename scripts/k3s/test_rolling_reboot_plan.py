@@ -218,6 +218,21 @@ KUBECTL_STUB = textwrap.dedent(
         print(node)
         sys.exit(0)
 
+    # Node listing for the default catalog (rolling-reboot.sh reads the cluster
+    # when --nodes is not given): name|pool|control-plane|ready|ip per line.
+    if cmd == "get" and len(args) > 1 and args[1] == "nodes":
+        if os.environ.get("FAKE_NODES_FAIL") == "1":
+            sys.exit(1)
+        default = "\\n".join([
+            "gpu-server|compute||True|192.168.10.60",
+            "ubt-k3s-01||true|True|192.168.10.73",
+            "ubt-k3s-02|prod-pool||True|192.168.10.70",
+            "ubt-k3s-04|data-primary||True|192.168.10.75",
+            "ubt-k3s-05|general||True|192.168.10.77",
+        ])
+        print(os.environ.get("FAKE_NODES", default))
+        sys.exit(0)
+
     if cmd == "get" and len(args) > 1 and args[1] == "node":
         node = args[2]
         gets = state.setdefault("node_gets", {})
@@ -486,6 +501,42 @@ class RollingRebootPlanTests(unittest.TestCase):
         self.assertNotIn("switchover-postgres-primary.sh", text)
         self.assertNotIn("ubt-k3s-04:data-primary", text)
         self.assertNotIn("|data-primary", text)
+
+    # 2026-12-05, 6-compute/I46: the fixed default list had only 05/01/02/04, so a
+    # run without --nodes left ubt-k3s-07 and ubt-k3s-08 on their old kernels.
+    def test_default_nodes_are_read_from_the_cluster(self) -> None:
+        rows = "\n".join([
+            "gpu-server|compute||True|192.168.10.60",
+            "ubt-k3s-01||true|True|192.168.10.73",
+            "ubt-k3s-02|prod-pool||True|192.168.10.70",
+            "ubt-k3s-04|data-primary||True|192.168.10.75",
+            "ubt-k3s-07|general||True|192.168.10.80",
+            "ubt-k3s-08|general||False|192.168.10.81",
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = FakeCluster(Path(tmp), primary_node="ubt-k3s-04", replica_node="ubt-k3s-02")
+            result = run(["--dry-run"], {**fake.env, "FAKE_NODES": rows})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            nodes(result.stdout),
+            [
+                ("ubt-k3s-07", "general"),
+                ("ubt-k3s-01", "control-plane"),
+                ("ubt-k3s-02", "prod"),
+                ("ubt-k3s-04", "data"),
+            ],
+        )
+        self.assertIn("gpu-server(pool=compute,ready=True)", result.stdout)
+        self.assertIn("ubt-k3s-08(pool=general,ready=False)", result.stdout)
+
+    # Control for the test above: with no node list from the cluster the run
+    # stops instead of falling back to a stale fixed list.
+    def test_no_node_list_from_the_cluster_stops_the_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = FakeCluster(Path(tmp))
+            result = run(["--dry-run"], {**fake.env, "FAKE_NODES_FAIL": "1"})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("pass --nodes", result.stderr)
 
     def test_primary_on_02_is_last_and_switchover_is_before_it(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

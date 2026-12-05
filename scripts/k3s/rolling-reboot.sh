@@ -27,7 +27,7 @@
 # one instance remains, or no replica on an already-rebooted node is caught up,
 # the run stops and does not reboot the primary node.
 #
-# gpu-server (192.168.10.60) is usually powered off and is not in the plan.
+# Nodes are read from the cluster; gpu-server (workload-pool compute) is not in the plan.
 # One run at a time: --execute takes a lock on this machine and refuses to start
 # while another run holds it. A second run cordons, drains and reboots nodes the
 # first has finished (2026-10-10: the command was submitted twice).
@@ -115,9 +115,9 @@ Usage: rolling-reboot.sh [--dry-run] [--execute --approval <id>] [--allow-weekda
                     prod, data. Optional third field is the SSH address.
                     The current primary is read from CNPG, not from the role.
 
-Default nodes: ubt-k3s-05 (general), ubt-k3s-01 (control-plane), ubt-k3s-02
-(prod), ubt-k3s-04 (data). ubt-k3s-06 left the cluster on 2026-10-17 to be the
-agent host and is not rebooted with it.
+Default nodes: every Ready node in the cluster except workload-pool compute
+(gpu-server), read at start. Role from the labels: control-plane, prod-pool ->
+prod, data-primary -> data, otherwise general.
 EOF
 }
 
@@ -161,11 +161,40 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# Default catalog. gpu-server is intentionally absent. "data" means the node
-# hosts a database instance; it does not mean it is the current primary.
+# Default catalog: the cluster's nodes, read now (a fixed list missed
+# ubt-k3s-07 and ubt-k3s-08 when they joined; 6-compute/I46). The role comes from
+# the labels: control-plane label -> control-plane, workload-pool prod-pool ->
+# prod, data-primary -> data, anything else -> general. The workload-pool
+# "compute" nodes (gpu-server: powered off most of the time) and nodes that are
+# not Ready are skipped and printed. The role only orders the run; the current
+# primary is read from CNPG. load_catalog runs after the refusals at the end
+# of this file: a refused run reads nothing from the cluster.
+load_catalog() {
+SKIPPED_NODES=""
 if [ -z "${NODES_SPEC// /}" ]; then
-  NODES_SPEC="ubt-k3s-05:general:192.168.10.77 ubt-k3s-01:control-plane:192.168.10.73 ubt-k3s-02:prod:192.168.10.70 ubt-k3s-04:data:192.168.10.75"
+  node_rows="$(kubectl get nodes \
+    -o 'jsonpath={range .items[*]}{.metadata.name}{"|"}{.metadata.labels.bifrost\.io/workload-pool}{"|"}{.metadata.labels.node-role\.kubernetes\.io/control-plane}{"|"}{.status.conditions[?(@.type=="Ready")].status}{"|"}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}' 2>/dev/null)" || node_rows=""
+  while IFS='|' read -r n_name n_pool n_cp n_ready n_ip; do
+    [ -n "$n_name" ] || continue
+    if [ "$n_pool" = "compute" ] || [ "$n_ready" != "True" ]; then
+      SKIPPED_NODES="${SKIPPED_NODES} ${n_name}(pool=${n_pool:-none},ready=${n_ready:-unknown})"
+      continue
+    fi
+    if [ "$n_cp" = "true" ]; then n_role=control-plane
+    elif [ "$n_pool" = "prod-pool" ]; then n_role=prod
+    elif [ "$n_pool" = "data-primary" ]; then n_role=data
+    else n_role=general
+    fi
+    NODES_SPEC="${NODES_SPEC} ${n_name}:${n_role}:${n_ip}"
+  done <<EOF
+${node_rows}
+EOF
+  if [ -z "${NODES_SPEC// /}" ]; then
+    echo "ERROR: could not list the cluster's nodes; pass --nodes name:role[:ip],..." >&2
+    exit 2
+  fi
 fi
+SKIPPED_NODES="${SKIPPED_NODES# }"
 
 # Normalized pairs: "name:role:ip" (ip may be empty).
 PAIRS=""
@@ -239,6 +268,7 @@ if [ -z "$REMAINING_NAMES" ]; then
   echo "ERROR: --done covers every node; nothing is left to reboot" >&2
   exit 2
 fi
+}
 
 lookup_field() {
   # lookup_field <name> <role|ip>
@@ -690,7 +720,9 @@ print_plan() {
   else
     echo "upgrade: off"
   fi
-  echo "skipped: gpu-server (192.168.10.60) is usually powered off and is not in this plan"
+  if [ -n "$SKIPPED_NODES" ]; then
+    echo "skipped: ${SKIPPED_NODES} (workload-pool compute or not Ready; pass --nodes to include)"
+  fi
   if [ -n "$DONE_NAMES" ]; then
     echo "done: ${DONE_NAMES} (finished by an earlier run; not touched)"
   fi
@@ -1103,6 +1135,7 @@ if ! command -v kubectl >/dev/null 2>&1; then
   echo "ERROR: kubectl not found in PATH" >&2
   exit 1
 fi
+load_catalog
 
 primary_pod="$(current_primary_pod)" || exit 1
 primary_node="$(resolve_primary_node)" || exit 1
