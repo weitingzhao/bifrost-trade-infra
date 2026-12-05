@@ -52,6 +52,17 @@ else
 fi
 plutil -lint "$plist" >/dev/null
 launchctl bootout "system/$label" 2>/dev/null || true
-launchctl bootstrap system "$plist"
+# A load right after bootout failed with "Bootstrap failed: 5" (2026-12-05):
+# wait until launchd has let the old one go, then retry the load.
+for _ in $(seq 1 20); do
+  launchctl print "system/$label" >/dev/null 2>&1 || break
+  sleep 0.5
+done
+loaded=
+for try in 1 2 3 4 5; do
+  if launchctl bootstrap system "$plist" 2>/dev/null; then loaded=1; break; fi
+  sleep "$try"
+done
+[ -n "$loaded" ] || launchctl bootstrap system "$plist"
 echo "Done: $label now runs with KUBECONFIG=$dest (reaches the Bifrost cluster)."
 echo 'Next: an agent sends a check card (kube-system UID and auth can-i) to this host; approve it to confirm.'
