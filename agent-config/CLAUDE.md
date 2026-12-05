@@ -267,8 +267,9 @@ git commit                      # 不带 -a
   起 `bifrost-deliver-platform`、`bifrost-deliver-stg` 或 `release.sh stg`；改 `k8s/overlays/stg/**`、`k8s/overlays/platform-stg/**`
   （提交里只有这两个目录的文件），推 `ready/<名字>` 进 infra 的 main（这一步不用窗口），进了之后持窗口，再 `gitops_sync_app` 对应的 STG 应用；以及让这次发布或清单改动生效所需的
   `rollout_restart_deployment`。三个前提：该提交的 `ci-*` 是 Succeeded（不用 `--allow-red`）；起 run 或同步之前先持窗口，一次一个会话；
-  发完自己核对（Pod 跑的提交、启动日志），在线程里报结果。不在范围内、照旧要 Owner：`daemon-scale-zero.patch.yaml`（D10）、
-  Secret 对象和它的数据、RBAC / ServiceAccount / NetworkPolicy、对 `bifrost_stg` 的 DDL / DML、任何 PROD / `data` / `cicd` / `monitoring` 的写入。
+  发完自己核对（Pod 跑的提交、启动日志），在线程里报结果。不在本条范围内（本条只放行上面这些），各按自己的法判：`daemon-scale-zero.patch.yaml`（D10，CORE-1 一）、
+  Secret 对象和它的数据（CORE-1 二）、NetworkPolicy（网络，LAW-15 一）、RBAC / ServiceAccount（CORE-1 五：看后悔药）、对 `bifrost_stg` 的 DDL / DML（有数据的删改照 CORE-1 三）；
+  PROD / `data` / `cicd` / `monitoring` 的清单改动照 LAW-6 一：本领域章程登记了这一类的后悔药（撤法、窗口、真撤过一次）就自己做并留记录，没登记的先补登记；Trade 的 PROD 发布照 CORE-1 四。
 - **走平台审批单的 PROD 发版：Owner 在 Console 上批这张单就是批准（RULE，执行 LAW-6）**。不用再先在线程里点头，同一件事不在两处确认。
   建单（`request_action`）前三条都要成立，缺一条就不建：该提交的 `ci-*` 是 Succeeded；STG 跑的是同一个提交并且已核对；
   同一仓库没有另一张未结的发布单。理由只写几行：批了会发生什么、出错怎么撤、哪些没验；细节给文件路径。
