@@ -52,7 +52,8 @@ WAY_IN = (
     '进门：AGENTS.md → CLAUDE.md（规矩和硬边界）→ agent-config/charters/README.md（各线管什么）。\n'
     '活从哪来、交到哪：bifrost-trade-infra/docs/AGENT_WORK.md（任务书 BRIEF.md 由请你的主人席位给，交回给它）。\n'
     '开工、发信和交接、进 main、记东西按什么顺序调哪几个工具：bifrost-trade-infra/docs/AGENT_FLOWS.md。\n'
-    '你若是被某个主人席位请来的临时席位：照它给的任务书做，交回给它；边界以 CLAUDE.md §3、§5 为准。'
+    '你若是被某个主人席位请来的临时席位：照它给的任务书做，交回给它；边界以 CLAUDE.md §3、§5 为准。\n'
+    '你若是来接一个席位的（换账号、换会话）：python3 bifrost-trade-infra/agent-config/scripts/claim-seat.py <席位 id>，照它打印的命令合入。'
 )
 # SERVICE is the one line every session gets at startup, seated or not: what the station
 # desk serves through the system, so a session asks the system before searching by hand.

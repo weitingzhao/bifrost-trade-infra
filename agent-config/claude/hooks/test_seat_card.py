@@ -78,6 +78,7 @@ class SeatCard(unittest.TestCase):
     def test_unknown_session_gets_the_way_in(self):
         out = self.run_hook(json.dumps({'hook_event_name': 'SessionStart'}), sid=None)
         self.assertIn('AGENTS.md', out)
+        self.assertIn('claim-seat.py', out)  # 2026-12-04 second-account takeover: the way in names the claim command
 
     def test_unknown_session_asking_gets_the_ask_clause(self):
         # 2026-12-01 LAW-5.3 / LAW-2.1 prompt: a temporary seat asking a person still gets the four items.
