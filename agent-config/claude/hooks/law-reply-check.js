@@ -123,7 +123,7 @@ function check(text, opts = {}) {
     owed.push('LAW-6.4：别让 Owner 自己跑命令：本机的事走执行卡（owner_run_command，runner=host、host=work-mac；owner-exec-cards），他在手机上批。')
   }
   if (ASKS.test(unquoted(p)) && !HIS.test(p)) {
-    owed.push('LAW-5.3：权限内的事不拿去问：先对身份卡「我自己定、不用问」，在里面就自己定、做、留记录；只有六类（钱在其中）、改法才问 Owner；跨领域改合约发信找参谋长和 Owner，不破坏合约的自理。')
+    owed.push('LAW-5.3：权限内的事不拿去问：先对身份卡「我自己定、不用问」，在里面就自己定、做、留记录；只有六类（钱在其中）、改法才问 Owner；跨领域改合约先发信找参谋长，协调后仍要 Owner 定的才找他，不破坏合约的自理。')
   }
   if (INVERTED.test(unquoted(p)) && !PROTECTS.test(p)) {
     owed.push('LAW-2.3：说「不能做」时不写「规则不让」「被拦了」；写三句：这条规则保护什么、这次的事会不会造成那种坏事、所以做或不做。')
