@@ -9,12 +9,12 @@ description: >-
   Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v12 12-04
+  试点：CI 线（3-4-verify-release-ci）。 版本 v13 12-04
 ---
 
 # 用块回答进展
 
-版本 v12 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v13 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -55,6 +55,7 @@ description: >-
 - 「做到哪、还差什么」写在事项的 `text` 里，进度页 Where it stands 一列就读它；变了才改。
 - 决定不做写 D（text 写为什么，revisit 写何时再议）。技术债仍记在 `TECH_DEBT.md`（进度页的 Debt 段暂时写 not measured）。
 - 给别的线发信用 `send_message`，正文参数是 `body`；写成 `text` 发出去是空信。
+- 自己干活时要看自己线还没结的事项：`get_ledger`，`line` 填自己的席位、`open_only` 填 true，只回未结的，不读整本。给人看进度仍然拼地址。
 - 被问进度：`b=line-plan&line=<自己的席位>`，不抄页面上的数。
 
 ## 打开
