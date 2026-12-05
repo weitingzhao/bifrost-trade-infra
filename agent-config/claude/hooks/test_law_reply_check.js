@@ -81,3 +81,32 @@ test('asking about his own things is quiet', () => { // control for the test abo
   assert.strictEqual(check('这是改法，需要你拍板。'), null)
   assert.strictEqual(check('改好了，已推 ready。'), null)
 })
+
+// 2026-12-05, 5-approvals/I14: three replies the Owner complained about (ISSUE-5, ISSUE-11) passed the checks.
+test('the 12-05 ways of asking get LAW-5.3', () => {
+  assert.match(check('要不要把 65037f4 上 PROD？回「上 PROD」或「先不上」。'), /LAW-5\.3/)
+  assert.match(check('就等你一句话：现在打开，还是明天再开？'), /LAW-5\.3/)
+})
+test('a platform PROD release is not his; Trade PROD is', () => { // control: HIS no longer passes every PROD
+  assert.match(check('要不要我把 platform 发到 PROD？'), /LAW-5\.3/)
+  assert.strictEqual(check('这是 Trade 的 PROD 发布，要不要我建单？'), null)
+})
+test('an either-or that is not a question to him is quiet', () => { // control for the 还是 pattern
+  assert.strictEqual(check('不管现在还是明天，都由流水线自己发。'), null)
+})
+test('handing the Owner a shell command gets LAW-6.4', () => {
+  assert.match(check('你自己跑一条命令清掉：\n```bash\nrm -rf ~/x\n```'), /LAW-6\.4/)
+})
+test('a shell block the agent ran itself is quiet', () => { // control for the test above
+  assert.strictEqual(check('我跑了：\n```bash\nls\n```\n结果正常。'), null)
+  assert.strictEqual(check('auto mode 规则由你应用，你自己跑：\n```bash\nsh apply-auto-mode.sh\n```'), null)
+})
+// 2026-12-05 ISSUE-2 reading: a session stopped 21 minutes on a reply that only said what it was doing.
+test('a reply ending on what it is doing gets LAW-5.2', () => {
+  assert.match(check('我在盘点 UI 的现状（章程、规则、议题），用来给新开的参谋长写背景文档。'), /LAW-5\.2/)
+})
+test('mid-work with a background task, or a finished report, is quiet', () => { // control for the test above
+  assert.strictEqual(check('我在盘点 UI 的现状。', { backgroundStarted: true }), null)
+  assert.strictEqual(check('盘点做完了，背景文档在笔记里。'), null)
+  assert.strictEqual(check('我队列里没有不依赖别人的事，在等它进 STG；门铃挂着，到了我在样例线上按三种宽度截图核。'), null)
+})

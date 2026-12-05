@@ -3,6 +3,7 @@
 // lands: LAW-7.6 kind: prompt
 // lands: LAW-5.2 kind: prompt
 // lands: LAW-5.3 kind: prompt
+// lands: LAW-6.4 kind: prompt
 /**
  * Read the last assistant reply of this turn and say what it owes:
  *   LAW-2.3: a "can't do" reason that names the rule or the block instead of the harm it protects against;
@@ -10,7 +11,10 @@
  *   LAW-5.3: a reply that asks the Owner whether to do something ("要不要我…", "需要你决定", "你看呢") with no sign
  *     it is one of the things that are his (the six classes, a law change, a cross-domain contract, spending);
  *   LAW-5.2: a reply that stops to wait ("等…", "进了 main 后…") while this turn started no background
- *            task, so nothing will wake the session: name the next piece of work that waits on nobody.
+ *            task, so nothing will wake the session: name the next piece of work that waits on nobody;
+ *            and a reply that ends on what it is doing ("我在盘点…") with nothing in the background: it stopped
+ *            mid-work, so carry on;
+ *   LAW-6.4: a reply that hands the Owner a shell command to run himself: the Mac's executor card does it.
  * Returns the reminder text or null. Code blocks, inline code, URLs and paths are not read.
  * on-session-stop.js turns a non-null result into one continuation (decision: block); the
  * continuation itself runs with stop_hook_active and is never checked again, so it costs one turn at most.
@@ -31,8 +35,18 @@ const WAIT_ANSWERED = /下一件|接着做|叫醒|不靠别人|不依赖(别人|
 // The entries of this turn, newest first, back to the person's last message.
 // Asking the Owner whether to do something: ISSUE-5, said again 4 times on 12-02, each time in reply text, where
 // no PreToolUse hook sees it.
-const ASKS = /要不要我|需不需要我|要我(去|来)?(做|改|推|发|开|继续|先)[^。\n？?]{0,20}[吗？?]|需要你(来)?(决定|定|拍板|点头|确认|批)|你(来)?(定|决定)(吧|一下)?[。？?]|你看(呢|怎么样|行吗|可以吗)|等你(点头|拍板|决定|确认)|可以(吗|不)[？?]?\s*$/m
-const HIS = /六类|交易|钱|额度|花钱|口令|Secret|密钥|有数据的删|删数据|PROD 发布|Trade 的 PROD|签名规则|信任根|auto ?mode|改法|修法|立法|跨领域|改合约|合约变|D10/i
+// 12-05 (5-approvals/I14): "要不要把 X 上 PROD", "回『A』或『B』", "现在打开，还是明天再开？" and "就等你一句话" got
+// past the first list.
+const ASKS = /要不要我|要不要把|需不需要我|就等你一句话|回「[^」]{1,20}」或「[^」]{1,20}」|还是[^。\n？?]{1,24}[？?]|要我(去|来)?(做|改|推|发|开|继续|先)[^。\n？?]{0,20}[吗？?]|需要你(来)?(决定|定|拍板|点头|确认|批)|你(来)?(定|决定)(吧|一下)?[。？?]|你看(呢|怎么样|行吗|可以吗)|等你(点头|拍板|决定|确认)|可以(吗|不)[？?]?\s*$/m
+// Only Trade's PROD release is his (CORE-1 四); platform PROD under the signed rules is the line's own (12-05, I14).
+const HIS = /六类|交易|钱|额度|花钱|口令|Secret|密钥|有数据的删|删数据|Trade[^。\n]{0,8}PROD|签名规则|信任根|auto ?mode|改法|修法|立法|跨领域|改合约|合约变|对外合约|D10/i
+
+// A reply ending on what it is doing stopped mid-work (2026-12-05, ISSUE-2 reading: 8ec324de stopped 21 minutes on
+// "我在盘点 UI 的现状…").
+const MID_WORK = /(我(现在)?(正)?在|正在)(?!等)[^。\n]{2,60}[。…]?\s*$/
+// A shell block handed to the Owner with "你(自己)跑" (12-05 08:32Z, 5-approvals/I14).
+const SHELL_BLOCK = /```(bash|sh|zsh|shell|console)?\n/
+const YOU_RUN = /你(自己)?(去|来|在终端里?)?(跑|运行|执行|敲)/
 
 function turnEntries(transcriptPath) {
   if (!transcriptPath) return []
@@ -99,6 +113,12 @@ function check(text, opts = {}) {
   const owed = []
   if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !opts.backgroundStarted) {
     owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你。')
+  }
+  if (MID_WORK.test(p.trim()) && !WAITING.test(p) && !WAIT_ANSWERED.test(p) && !/在等|后台/.test(p) && !opts.backgroundStarted) {
+    owed.push('LAW-5.2：回复停在「正在做」上，这一轮却结束了：接着做完；做不下去就写明在等谁的什么。')
+  }
+  if (SHELL_BLOCK.test(text || '') && YOU_RUN.test(p) && !HIS.test(p)) {
+    owed.push('LAW-6.4：别让 Owner 自己跑命令：本机的事走执行卡（owner_run_command，runner=host、host=work-mac；owner-exec-cards），他在手机上批。')
   }
   if (ASKS.test(unquoted(p)) && !HIS.test(p)) {
     owed.push('LAW-5.3：权限内的事不拿去问：先对身份卡「我自己定、不用问」，在里面就自己定、做、留记录；只有六类（钱在其中）、改法才问 Owner；跨领域改合约发信找参谋长和 Owner，不破坏合约的自理。')
