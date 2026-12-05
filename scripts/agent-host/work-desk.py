@@ -83,7 +83,7 @@ questions_to: {questions_to}
 
 ## 交回
 1. 报告写成本目录的 `REPORT.md`：做成了什么、证据（提交号、测试）、没验什么、花了多少。
-2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type `deliver`，六样写齐；有 task_id 时回信带同名字段，值取任务书头部。派工台收到后转交下单人，由下单人 accepted 或 returned。
+2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type `deliver`，六样写齐；where 一栏第一样写 Ops 链接（如 https://ops.bifrost.lan/#brief?b=services-reach,ci-runs&days=1&pipeline=infra），本机目录只能跟在后面；有 task_id 时回信带同名字段，值取任务书头部。派工台收到后转交下单人，由下单人 accepted 或 returned。
 3. 中途卡住：给头部 questions_to 发 type `ask`，正文带任务信 ID；问题不当作交付。
 '''
 
@@ -337,7 +337,7 @@ def main(argv=None):
             if m.get('task_id'):
                 reply.update(type='deliver', task_id=mid, deliver={
                     'done': 'Not executed: ' + reason, 'evidence': 'work-desk executor selection',
-                    'where': 'list_tasks: ' + mid, 'unverified': 'No work or tests executed',
+                    'where': 'https://ops.bifrost.lan/#brief?b=line-alive&days=1; list_tasks: ' + mid, 'unverified': 'No work or tests executed',
                     'cost': 'No executor started', 'after': 'Sender can return or route the task to another executor',
                 })
             follow.append({'tool': 'send_message', 'args': reply})

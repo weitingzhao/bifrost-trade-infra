@@ -64,6 +64,18 @@ IDLE_OFF = 1800
 LAND_GIVE_UP = 1800
 ACTIONS_URL = os.environ.get('BIFROST_ACTIONS_URL', 'http://192.168.10.100:30876/api/v1/actions')
 DELIVER_KEYS = ('done', 'evidence', 'where', 'unverified', 'cost', 'after')
+OPS = 'https://ops.bifrost.lan'
+PIPELINE = {'bifrost-platform': 'platform', 'bifrost-trade-infra': 'infra', 'bifrost-trade-frontend': 'frontend'}
+
+
+def ops_link(repo=None):
+    """The Ops page a deliver's where names first (LAW-8: a delivery is seen on Ops, not in a host directory).
+
+    The brief's services-reach block shows whether main reached STG and PROD; ci-runs, for a known repo, its
+    pipeline's runs. Audit counts a where without a link as unseen (2026-12-04, 62 of 67 deliveries).
+    """
+    pipe = PIPELINE.get(repo or '')
+    return f'{OPS}/#brief?b=services-reach,ci-runs&days=1' + (f'&pipeline={pipe}' if pipe else '')
 
 PROMPT = '''你在仓库 {repo} 的一个独立克隆里（当前目录）。只做下面这件事，做完就停。
 
@@ -348,7 +360,7 @@ def execute(task, session, work, cap):
             rc = 'timeout'
     secs = int(time.time() - t0)
     cost = f'{harness} on the 4090 ({MODEL}): {secs} s, exit {rc}; no paid model'
-    where = f'mini-01 {d}; list_tasks {tid}'
+    where = f"{ops_link(spec.get('repo'))}; list_tasks {tid}; run dir mini-01 {d}"
     run(['git', 'add', '-A', '--', '.'], repo)  # the runner's own clone: everything in it is this order's
     stat = run(['git', 'diff', '--cached', '--stat'], repo).stdout.strip()
     if not stat:
@@ -493,11 +505,11 @@ def finish(a, task):
     """Run a claimed order and deliver it, or park it once pushed; returns 'delivered' or 'pushed'."""
     why = refusal(task['spec'])
     try:
-        parts = {'done': 'Not executed: ' + why, 'evidence': 'local-runner order check', 'where': 'list_tasks ' + task['task_id'],
+        parts = {'done': 'Not executed: ' + why, 'evidence': 'local-runner order check', 'where': ops_link() + '; list_tasks ' + task['task_id'],
                  'unverified': 'No work or tests executed', 'cost': 'Nothing started',
                  'after': 'Route the order to codex'} if why else execute(task, a.session, a.work, a.cap)
     except Exception as e:  # deliver the failure; a silent claimed task waits forever
-        parts = {'done': 'Failed: ' + str(e)[:800], 'evidence': 'local-runner exception', 'where': 'mini-01 ' + a.work,
+        parts = {'done': 'Failed: ' + str(e)[:800], 'evidence': 'local-runner exception', 'where': ops_link() + '; run dir mini-01 ' + a.work,
                  'unverified': 'Everything after the failure', 'cost': 'One local run', 'after': 'Station reads the run dir'}
     if 'pending' in parts:
         d = pending_dir(a.work)

@@ -413,3 +413,12 @@ class Runner(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OpsLink(unittest.TestCase):
+    """2026-12-04 audit (LAW-8 s3): 62 of 67 deliveries named a host directory in where, not an Ops link."""
+
+    def test_where_starts_with_an_ops_link(self):
+        self.assertTrue(lr.ops_link('bifrost-platform').startswith('https://ops.bifrost.lan/#brief?'))
+        self.assertIn('pipeline=platform', lr.ops_link('bifrost-platform'))
+        self.assertNotIn('pipeline=', lr.ops_link('bifrost-research'))

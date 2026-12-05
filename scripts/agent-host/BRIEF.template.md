@@ -25,6 +25,6 @@ task_id: <平台任务信的 m_… id；不是由任务信派来时删除本行>
 
 ## 交回
 1. 报告写成本目录的 `REPORT.md`，按「交单要什么」写。
-2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type 填 `deliver`，写 summary、deliver 六栏和 `REPORT.md` 路径。有任务信时字段 `task_id` 填头部的任务信 ID；不能仅写在正文或 reply_to。状态用 `list_tasks` 查，派活人回 note 带 task_id 和 verdict=accepted/returned。
+2. 平台信箱 `send_message`：`to` 填上面的 `reply_to`，type 填 `deliver`，写 summary、deliver 六栏和 `REPORT.md` 路径。where 一栏第一样写 Ops 链接（如 https://ops.bifrost.lan/#brief?b=services-reach,ci-runs&days=1&pipeline=infra），本机目录只能跟在后面；有任务信时字段 `task_id` 填头部的任务信 ID；不能仅写在正文或 reply_to。状态用 `list_tasks` 查，派活人回 note 带 task_id 和 verdict=accepted/returned。
 3. 中途卡住：同一个地址，kind 填 `ask` 或 `help`。
 完整说明见 infra `docs/AGENT_WORK.md`。
