@@ -16,6 +16,8 @@ AGENT_CONFIG = pathlib.Path(__file__).resolve().parents[2]
 SEATS = AGENT_CONFIG / 'charters' / 'seats.yaml'
 ARM = ('npx --prefix bifrost-platform/mcp/platform tsx '
        'bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440')
+START_LINE = ('门铃没在跑：发给这个席位的信和审批结果叫不醒你。在工作区根用 Bash 的 run_in_background 起它：'
+              + ARM + '；每响一次，读完、处理完再挂。')
 REASON = (
     '门铃没挂：你停下以后，平台信箱里的来信和审批结果都叫不醒你（ISSUE-2，LAW-6 八）。\n'
     '先在工作区根用 Bash 的 run_in_background 起它（不要用 &）：\n  ' + ARM + '\n'
@@ -24,13 +26,23 @@ REASON = (
 
 
 def seat_with_mailbox(session_id):
-    if not session_id or not SEATS.is_file():
+    if not session_id:
         return False
-    import yaml
-    for s in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []):
-        if s.get('session') == session_id and s.get('mailbox') == 'registered':
-            return True
-    return False
+    if SEATS.is_file():
+        import yaml
+        for s in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []):
+            if s.get('session') == session_id and s.get('mailbox') == 'registered':
+                return True
+    # This checkout's roster can lag infra main (12-05: the metrics seat's session was missing, and this guard
+    # let it stop without a doorbell for 14 hours); the seat the platform named at the session's card counts too.
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('seat_card', pathlib.Path(__file__).with_name('seat-card.py'))
+        card = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(card)
+        return bool(card.seat_for(session_id))
+    except Exception:
+        return False
 
 
 def process_table():
@@ -67,6 +79,14 @@ def doorbell_under(table, root):
             return True
         stack.extend(children.get(pid, []))
     return False
+
+
+def armed(my_pid):
+    """True when a doorbell runs under this session's claude process, False when none does, None when that
+    process cannot be found (then nothing is said)."""
+    table = process_table()
+    root = claude_ancestor(table, my_pid)
+    return None if root is None else doorbell_under(table, root)
 
 
 def decide(payload, session_id, table, my_pid):

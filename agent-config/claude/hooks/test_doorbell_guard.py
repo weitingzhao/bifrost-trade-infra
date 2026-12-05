@@ -57,5 +57,40 @@ class Guard(unittest.TestCase):
         self.assertIsNone(self.run_decide({300: (1, 'python3 x')}))
 
 
+class Roster(unittest.TestCase):
+    # 2026-12-05: the metrics seat's session was missing from this checkout's stale seats.yaml, so the guard
+    # treated it as no seat and let it stop without a doorbell for 14 hours (8-3-metrics, 10-cockpit task
+    # m_01M94099DJ). The seat the platform named at the session's card counts too.
+    def test_platform_named_seat_counts_when_checkout_lacks_it(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            empty = pathlib.Path(t) / 'seats.yaml'
+            empty.write_text('seats: []\n')
+            card_spec = importlib.util.spec_from_file_location('seat_card', pathlib.Path(__file__).with_name('seat-card.py'))
+            real_loader = importlib.util.spec_from_file_location
+            with mock.patch.object(g, 'SEATS', empty), \
+                 mock.patch('importlib.util.spec_from_file_location',
+                            side_effect=lambda name, path: real_loader(name, path)), \
+                 mock.patch.dict('os.environ', {'TMPDIR': t}):
+                import tempfile as tf
+                with mock.patch.object(tf, 'gettempdir', return_value=t):
+                    state = pathlib.Path(t) / 'bifrost-seat-card'
+                    state.mkdir()
+                    import hashlib
+                    sid = 'local_metrics'
+                    (state / ('seat-' + hashlib.sha256(sid.encode()).hexdigest()[:16] + '.txt')).write_text('8-3-metrics')
+                    self.assertTrue(g.seat_with_mailbox(sid))
+                    self.assertFalse(g.seat_with_mailbox('local_nobody'), 'control: no cache, no seat')
+
+    # The start-of-session line: said only when the claude process is found and no doorbell runs under it.
+    def test_armed_reads_the_process_tree(self):
+        with mock.patch.object(g, 'process_table', return_value=BASE):
+            self.assertFalse(g.armed(300))
+        with mock.patch.object(g, 'process_table', return_value=WITH_BELL):
+            self.assertTrue(g.armed(300))
+        with mock.patch.object(g, 'process_table', return_value={300: (1, 'python3 x')}):
+            self.assertIsNone(g.armed(300))
+
+
 if __name__ == '__main__':
     unittest.main()

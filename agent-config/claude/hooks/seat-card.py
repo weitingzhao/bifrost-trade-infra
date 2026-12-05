@@ -71,14 +71,25 @@ ASK_LAW = law_prompts.ASK if law_prompts else ''
 ASK_TAIL = (ASK_LAW + '\n' if ASK_LAW else '') + '要问的是权限外的事，先过 .claude/skills/owner-decision-check/。'
 
 
+def seat_cache(session_id):
+    return STATE / ('seat-' + hashlib.sha256(session_id.encode()).hexdigest()[:16] + '.txt')
+
+
 def seat_for(session_id):
-    if not session_id or not SEATS.is_file():
+    """The seat this session sits: this checkout's seats.yaml first, then the seat the platform named at this
+    session's last card (cached by platform_card). The checkout can lag infra main by days (12-05: the metrics
+    seat's session was missing from it, so no hook treated that session as a seat for 14 hours)."""
+    if not session_id:
         return None
-    import yaml  # only needed once a seats table exists
-    for s in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []):
-        if s.get('session') == session_id and (CARDS / f"{s.get('id')}.yaml").is_file():
-            return s.get('id')
-    return None
+    if SEATS.is_file():
+        import yaml  # only needed once a seats table exists
+        for s in (yaml.safe_load(SEATS.read_text()) or {}).get('seats', []):
+            if s.get('session') == session_id and (CARDS / f"{s.get('id')}.yaml").is_file():
+                return s.get('id')
+    try:
+        return seat_cache(session_id).read_text().strip() or None
+    except OSError:
+        return None
 
 
 SECTIONS = (('我握的', 'owns'), ('对外答应的口子', 'promises'), ('我自己定、不用问', 'decide_alone'),
@@ -143,6 +154,8 @@ def platform_card(session_id):
     try:
         STATE.mkdir(parents=True, exist_ok=True)
         card_cache(session_id).write_text(json.dumps(card, ensure_ascii=False))
+        if seat.get('seat'):
+            seat_cache(session_id).write_text(str(seat['seat']))
     except OSError:
         pass
     if seat.get('title'):
@@ -271,6 +284,23 @@ def extras(payload, seat):
     return lines
 
 
+def doorbell_line(seat):
+    """One line when a seated session starts (or comes back from compaction) with no doorbell under it:
+    12-05 the metrics seat ran 8 hours without one, after a failed MCP handshake at start."""
+    if not seat:
+        return []
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('doorbell_guard', pathlib.Path(__file__).with_name('doorbell-guard.py'))
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        if guard.armed(os.getpid()) is not False:
+            return []
+        return [guard.START_LINE]
+    except Exception:
+        return []
+
+
 def ledger_hint(seat, session_id, deadline):
     """Best-effort ledger probe (LAW-17 六 1), bounded even if a server trickles its response.
 
@@ -335,9 +365,10 @@ def context_for(payload, session_id):
             card = platform_card(session_id)
         except Exception:
             card = None
+        seat = seat_for(session_id)  # the platform may have named a seat this checkout does not know yet
         if not card and seat:
             card = full_card(seat)
-        more = extras(payload, seat)
+        more = list(extras(payload, seat)) + doorbell_line(seat)
         more += ledger_hint(seat, session_id, deadline)
         return ((card or WAY_IN.format(sid=session_id or '无')) + '\n' + SERVICE
                 + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
