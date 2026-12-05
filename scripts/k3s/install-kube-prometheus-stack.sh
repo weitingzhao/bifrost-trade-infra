@@ -11,5 +11,5 @@
 # Service and Endpoints, and the two Secrets (Grafana admin, Alertmanager
 # config). A change to one of those is an owner_run_command card that changes
 # that object alone.
-echo "install-kube-prometheus-stack.sh: retired (TD-618); edit scripts/k3s/values-kube-prometheus.yaml, run scripts/k3s/render-kube-prometheus-stack.sh, commit, then plan_manifest and apply_manifest on k8s/monitoring/kube-prometheus-stack" >&2
+echo "install-kube-prometheus-stack.sh: retired (TD-618); edit scripts/k3s/values-kube-prometheus.yaml, run scripts/k3s/render-kube-prometheus-stack.sh, commit, then plan_manifest and apply_manifest on each part under k8s/monitoring/kube-prometheus-stack/" >&2
 exit 1
