@@ -63,3 +63,11 @@ def test_original_fix_is_the_fix_part():
 def test_reads_the_domain_each_entry_names():
     text = LEDGER.replace("- **状态**：开。\n- **证据**", "- **状态**：开。\n- **领域**：`plan`\n- **证据**", 1)
     assert debt_scan.domains(text) == {"TD-10": "plan", "TD-11": None, "TD-12": None}
+
+
+# TECH_DEBT.md item 1 (2026-12-04): a line's progress page counts debts by
+# state, and entries write states in free words; TD-11 (no 状态 line) and the
+# 「开。」 of TD-10 are the controls that do not count as a state.
+def test_reads_the_state_an_entry_starts_with():
+    text = LEDGER.replace("- **状态**：开。 The word", "- **状态**：在做（2026-12-01，ci）。 The word", 1)
+    assert debt_scan.statuses(text) == {"TD-10": None, "TD-11": None, "TD-12": "在做"}

@@ -13,7 +13,7 @@ import pathlib
 import re
 import subprocess
 
-RULE = 3
+RULE = 4
 FILE = "agent-config/TECH_DEBT.md"
 ENTRY = re.compile(r"(?m)^(?=#{2,3} )")
 HEAD = re.compile(r"### (TD-\d+)\b")
@@ -38,6 +38,24 @@ def domains(text):
         if m:
             d = DOMAIN.search(sec)
             out[m.group(1)] = d.group(1) if d else None
+    return out
+
+
+STATUS = re.compile(r"(?m)^\s*- \*\*(?:状态|Status)\*\*[：:]\s*(.*)")
+# The five states the ledger's head allows (item 1); 已还 entries are deleted.
+STATES = ("未开始", "在做", "观察中", "待你签收")
+
+
+def statuses(text):
+    """{TD-n: state or None}: the state an entry's 「状态」 line starts with, one
+    of STATES; None when the line is missing or starts with another word."""
+    out = {}
+    for sec in ENTRY.split(text):
+        m = HEAD.match(sec)
+        if m:
+            st = STATUS.search(sec)
+            v = st.group(1).strip().lstrip("`*") if st else ""
+            out[m.group(1)] = next((s for s in STATES if v.startswith(s)), None)
     return out
 
 
@@ -68,9 +86,11 @@ def main(argv=None):
     no_domain = sorted(td for td, d in owners.items() if d is None)
     report = {"rule": f"debt_scan@{RULE}", "ref": a.ref, "entries": n, "incomplete": len(recs), "records": recs,
               "domains": owners, "no_domain": len(no_domain)}
+    states = statuses(text)
+    report["statuses"], report["other_status"] = states, sum(1 for v in states.values() if v is None)
     if a.json:
         pathlib.Path(a.json).write_text(json.dumps(report, ensure_ascii=False, indent=1))
-    print(f"debt entries: {n}, missing a part: {len(recs)}, no domain: {len(no_domain)}")
+    print(f"debt entries: {n}, missing a part: {len(recs)}, no domain: {len(no_domain)}, other status: {report['other_status']}")
     for r in recs:
         print(f"  {r['td']}: {', '.join(r['missing'])}")
 
