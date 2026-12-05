@@ -49,7 +49,7 @@ class ClaimSeat(unittest.TestCase):
         with self.assertRaises(SystemExit):
             cs.claim(REAL, '11-station', seated)
         with self.assertRaises(SystemExit):
-            cs.claim(REAL, 'station-claude-mini02', 'local_new')  # a temporary row, not a seat
+            cs.claim(REAL, 'mini01-codex-rt1', 'local_new')  # a temporary row that ended
 
     def test_move_clears_the_old_row(self):
         seated = SEATED
@@ -58,6 +58,34 @@ class ClaimSeat(unittest.TestCase):
         sessions = {r['id']: r['session'] for r in t['seats']}
         self.assertEqual(sessions['11-station'], seated)
         self.assertIsNone(sessions['company-coordinator'])
+
+    # 12-05 account switch: UI's sub-lines had no roster row, so roster:<name> could not reach them
+    # after their session ids changed; open temporary rows are claimed like seats now.
+    def test_open_temporary_row_is_claimed(self):
+        out = cs.claim(REAL, 'ui-design', 'local_new', account='claude@macpro')
+        row = next(r for r in yaml.safe_load(out)['temporary'] if r['id'] == 'ui-design')
+        self.assertEqual((row['session'], row['account']), ('local_new', 'claude@macpro'))
+        self.assertEqual(len(changed(REAL, out)), 1)
+
+    # 12-05: a dozen sessions each pushing one neighbouring line took about an hour to land; one commit does it.
+    def test_batch_moves_every_row_in_one_file(self):
+        tmp = HERE / '.claim-test.yaml'
+        batch = HERE / '.claim-test.batch'
+        tmp.write_text(REAL)
+        batch.write_text('# seat session [account]\n11-station local_b1\nui-design local_b2 claude@macpro\n')
+        try:
+            r = subprocess.run([sys.executable, str(HERE / 'claim-seat.py'), '--batch', str(batch),
+                                '--account', 'claude2@macpro', '--file', str(tmp)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            t = yaml.safe_load(tmp.read_text())
+            seat = next(x for x in t['seats'] if x['id'] == '11-station')
+            sub = next(x for x in t['temporary'] if x['id'] == 'ui-design')
+            self.assertEqual((seat['session'], seat['account']), ('local_b1', 'claude2@macpro'))
+            self.assertEqual((sub['session'], sub['account']), ('local_b2', 'claude@macpro'))
+            self.assertEqual(len(changed(REAL, tmp.read_text())), 2)
+            self.assertIn('ready/claim-batch', r.stdout)
+        finally:
+            tmp.unlink(); batch.unlink()
 
     def test_dry_run_writes_nothing(self):
         tmp = HERE / '.claim-test.yaml'

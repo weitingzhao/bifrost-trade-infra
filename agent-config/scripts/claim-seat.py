@@ -3,14 +3,20 @@
 
     python3 claim-seat.py <seat-id> [--session local_...] [--account LABEL]
                           [--new-account LABEL --host TEXT] [--move] [--dry-run]
+    python3 claim-seat.py --batch FILE [--account LABEL] [--dry-run]
+
+--batch takes one "<seat-id> <session> [account]" per line (# comments): an account switch moves every
+seat in one commit and one landing, instead of a dozen sessions each pushing a neighbouring line and
+rebasing on each other (12-05: about an hour from the first claim to the last). A temporary row that is
+still open (ended: null; a line's sub-line, such as UI's) is claimed the same way as a seat.
 
 session defaults to CLAUDE_CODE_HOST_SESSION_ID (then CODEX_THREAD_ID). Only the seat's own row line
 changes (session, harness, account); --new-account also appends one row to the accounts table. The roster,
 ledger write check, mailbox roster:<seat> and the seat card all read this column, so once the commit is on
 main the new session is the seat. The script never commits or pushes: it prints the commands to land it.
 
-Refuses: an unknown seat id; a seat whose kind is not owner or contract; a session already seated in
-another row unless --move (that row's session is then cleared to null, so one session sits one seat).
+Refuses: an unknown seat id; a seat whose kind is not owner or contract, or a temporary row that ended; a
+session already seated in another row unless --move (that row's session is then cleared to null, so one session sits one seat).
 Rows are one-line flow maps, so edits are done on the row text and the rest of the file stays byte-equal.
 """
 import argparse, os, pathlib, re, subprocess, sys
@@ -44,14 +50,17 @@ def claim(text, seat, session, account=None, move=False, new_account=None, host=
         m = ROW.match(line)
         if not m:
             continue
-        if section == 'seats' and m.group('id').strip() == seat:
+        if section in ('seats', 'temporary') and m.group('id').strip() == seat and target is None:
             target = i
         elif field(line, 'session') == session:
             others.append(i)
     if target is None:
-        raise SystemExit(f'claim-seat: no seat {seat} in seats.yaml (seats: section)')
+        raise SystemExit(f'claim-seat: no seat {seat} in seats.yaml (seats: or temporary: section)')
     kind = field(lines[target], 'kind')
-    if kind not in ('owner', 'contract'):
+    if kind == 'temporary':
+        if field(lines[target], 'ended') not in (None, 'null'):
+            raise SystemExit(f'claim-seat: {seat} is a temporary row that ended; only open ones are claimed')
+    elif kind not in ('owner', 'contract'):
         raise SystemExit(f'claim-seat: {seat} is kind {kind}; only owner and contract seats are claimed')
     if others and not move:
         ids = ', '.join(ROW.match(lines[i]).group('id') for i in others)
@@ -80,9 +89,24 @@ def claim(text, seat, session, account=None, move=False, new_account=None, host=
     return ''.join(lines)
 
 
+def read_batch(path):
+    out = []
+    for n, raw in enumerate(pathlib.Path(path).read_text().splitlines(), 1):
+        parts = raw.split('#', 1)[0].split()
+        if not parts:
+            continue
+        if len(parts) not in (2, 3):
+            raise SystemExit(f'claim-seat: {path}:{n}: want "<seat-id> <session> [account]"')
+        out.append((parts[0], parts[1], parts[2] if len(parts) == 3 else None))
+    if not out:
+        raise SystemExit(f'claim-seat: {path}: no lines')
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('seat')
+    ap.add_argument('seat', nargs='?')
+    ap.add_argument('--batch')
     ap.add_argument('--session', default=os.environ.get('CLAUDE_CODE_HOST_SESSION_ID') or os.environ.get('CODEX_THREAD_ID'))
     ap.add_argument('--account')
     ap.add_argument('--new-account')
@@ -91,11 +115,26 @@ def main(argv=None):
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--file', default=str(SEATS))
     a = ap.parse_args(argv)
-    if not a.session:
-        raise SystemExit('claim-seat: no session (set --session, or run inside a Claude or Codex session)')
+    try:
+        import yaml  # noqa: F401  check-seats needs it; fail before writing, not after
+    except ImportError:
+        raise SystemExit(f'claim-seat: {sys.executable} has no PyYAML; run this with a python that has it')
+    if a.batch:
+        if a.seat or a.new_account or a.move:
+            raise SystemExit('claim-seat: --batch takes no seat, --new-account or --move')
+        jobs = [(s_, sess, acct or a.account) for s_, sess, acct in read_batch(a.batch)]
+    else:
+        if not a.seat:
+            raise SystemExit('claim-seat: name a seat, or pass --batch FILE')
+        if not a.session:
+            raise SystemExit('claim-seat: no session (set --session, or run inside a Claude or Codex session)')
+        jobs = [(a.seat, a.session, a.account)]
     path = pathlib.Path(a.file)
     before = path.read_text()
-    after = claim(before, a.seat, a.session, a.account, a.move, a.new_account, a.host)
+    after = before
+    for i, (seat, session, account) in enumerate(jobs):
+        after = claim(after, seat, session, account, a.move,
+                      a.new_account if i == 0 else None, a.host)
     if a.dry_run:
         sys.stdout.writelines(l for l in __import__('difflib').unified_diff(
             before.splitlines(True), after.splitlines(True), 'seats.yaml', 'seats.yaml'))
@@ -105,10 +144,17 @@ def main(argv=None):
     if path == SEATS and subprocess.run([sys.executable, str(check)]).returncode:
         path.write_text(before)
         raise SystemExit('claim-seat: check-seats failed; seats.yaml restored')
-    print(f'claim-seat: {a.seat} -> {a.session}. Land it (from a worktree of bifrost-trade-infra on origin/main):\n'
-          f'  git add agent-config/charters/seats.yaml && git commit -m "Seats: {a.seat} sat by {a.session}"\n'
+    if a.batch:
+        title, branch = f'Seats: {len(jobs)} seats move sessions', 'claim-batch'
+        for seat, session, _ in jobs:
+            print(f'claim-seat: {seat} -> {session}')
+    else:
+        title, branch = f'Seats: {a.seat} sat by {a.session}', f'claim-{a.seat}'
+        print(f'claim-seat: {a.seat} -> {a.session}')
+    print(f'Land it (from a worktree of bifrost-trade-infra on origin/main):\n'
+          f'  git add agent-config/charters/seats.yaml && git commit -m "{title}"\n'
           f'  python3 scripts/station/precheck.py . && h=$(git rev-parse HEAD) && '
-          f'git push origin ${{h}}:refs/heads/ready/claim-{a.seat}')
+          f'git push origin ${{h}}:refs/heads/ready/{branch}')
     return 0
 
 

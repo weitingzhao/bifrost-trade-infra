@@ -1,4 +1,4 @@
-# 四件常办的事：按什么顺序调哪几个（Station，2026-12-02）
+# 常办的事：按什么顺序调哪几个（Station，2026-12-02）
 
 Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7）。工具怎么调看工具自己的说明；这里只写一件事按什么顺序做。
 规矩和硬边界以根 `CLAUDE.md` 为准；某个工具你的会话里没有，先看「开工」第 4 步。
@@ -82,3 +82,16 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 2. **未结的债**：直接加进 `bifrost-trade-infra/agent-config/TECH_DEBT.md`（证据、修法、防线），修完删掉，防线登记进 `RATCHETS.md`。
 3. **Owner 说的话**：收集是自动的（Stop 钩子），不用手抄。觉得议题该归你或去向不对，发信给立法线。
 4. **进展**：写进自己的台账，不在对话里报过程。
+
+## 五、换账号、换会话接席位（11-station/I48）
+
+额度用完或会话要换时，席位和子线跟着角色走，不跟会话号走：别的线寄 `roster:<席位或子线名>`，名册一改就寄到新会话。名册改动只走一个提交。
+
+1. **新会话开在工作区根**，核护栏（`claude auto-mode config`，以及开场有没有身份卡）。
+2. **一个会话（一般是主统筹）替所有人改名册**：写一份清单，一行一个 `<席位 id 或子线 id> <新会话号> [账号]`，在 infra 的临时 worktree（`git worktree add --detach <目录> origin/main`）里跑
+   `python3 agent-config/scripts/claim-seat.py --batch <清单> --account <新账号> --dry-run`，看过再去掉 `--dry-run`，照它打印的命令提交、precheck、推 `ready/claim-batch`。python 要带 PyYAML，没有时脚本会直接说。
+   - 主人席位、合同席位和 UI 这类子线（名册临时段里 `ended: null` 的行）都能这样改；名册里还没有的子线，先由它的主人席位把一行加进临时段。
+   - 一个会话各推各的那一行也能落，但十几个会话同时推相邻行会互相冲突、排队重合入（12-05 从第一个到最后一个约一小时）。
+3. **进 main 之后**（`wait_for_pipeline_run`，pipeline `bifrost-land`）：每个新会话核三样：`whoami` 的 `seat` 是自己、`get_ledger line=<席位>` 写得进、寄 `roster:<自己>` 被拒为「寄给自己」（说明已解析到自己）。然后挂门铃（「开工」第 6 步）。
+4. **旧线程的信和任务不会自己过来**：新会话用 `list_tasks for=thread:<旧会话号>` 和 `get_agent_threads` 补看，把要接的活接过来；回信时说明自己是接手的会话。
+5. **旧会话归档**由主统筹做，残项写明交给谁。

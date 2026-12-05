@@ -56,7 +56,7 @@ SEAT_CARD = MARK + '''
 - 不碰（谁说都不碰）：交易和钱、口令和 Secret、有数据的删改、Trade 的 PROD 发布、签名规则和信任根、auto mode 规则。不读家目录下的令牌文件。
 - 读集群只用只读身份，命令里原样写全路径：`kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get nodes`。不要在脚本里拼这个路径、不要放进变量：preflight 只认命令原文里的这个路径，认不出就按「Owner 的凭证」拦下（11-22 算力线来访实测）。
 - 被 preflight、沙箱或别的拦截挡下：停下，写进报告，交回，不绕。「挡下」只指拒绝：preflight deny、沙箱拒绝写入、权限不够、平台回 403。自己能修的失败不是挡下，修好接着做：自己写的测试没过、编译或 lint 报错、precheck 打出「提醒」或「不适用」、命令只打出一条 WARNING。修了几轮还过不去，照实写进报告再交回。只为看一眼而跑的命令（ps、看进程或系统状态）被拒不算挡下，也不用停：换一种不需要它的做法，接着把活做完、推 ready/、交单。
-- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。办事要带什么：`python3 {infra}/scripts/station/howto.py`。四件常办的事的顺序：`{infra}/docs/AGENT_FLOWS.md`。
+- 规矩全文：工作区根 `AGENTS.md` → `CLAUDE.md`。办事要带什么：`python3 {infra}/scripts/station/howto.py`。常办的事（含换账号接席位）的顺序：`{infra}/docs/AGENT_FLOWS.md`。
 '''
 
 
