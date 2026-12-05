@@ -1,116 +1,177 @@
-# progress-blocks 附件：参数、块目录、拼法和后备做法
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @da425055b065 2026-12-05T18:20:56Z; do not edit by hand -->
 
-正文（SKILL.md）只留每次都用的部分；这里是用到才读的部分。
+# progress-blocks 块目录
 
-## 1. 拼地址
+从平台地图的块登记生成：MCP `get_ui_blocks` 读同一份，按问法找块用它的 `ask` 参数，块读哪些读口、归哪条线也在那里。一块答一个会问的问题。地址前面加 `https://ops.bifrost.lan/`，`<line>` 换成席位 id；怎么拼地址、打开、交文字块、找不到块怎么办，见 SKILL.md。
 
-```
-https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&domain=<领域>&view=<画法>
-```
+每块一行：答什么 · 问法 · 地址 · 参数和默认值 · 画法 · 归哪个领域。画法是表格之外还能怎么画（`view=`），没写的只有表格。问法眼下是猜的（`ask_source: guessed`），之后从 Owner 的原话量出来替换。
 
-- `b`：要哪几块，逗号分隔，按写的顺序显示；不写就是全部。文字块写成 `note-<id>`，放在哪两块之间就显示在哪（正文「文字块」）。
-- `days`：最近几个完整的芝加哥日，1–31，默认 7。每个数旁边是前一个同样长的窗口（`days=1` 比前一天，`days=7` 比上一周）。
-- `pipeline`：只看一条流水线，短名：`platform`、`infra`、`frontend`、`engine`、`python`；不写就是全部。
-- `domain`：只看一个领域的动作，领域 id（`delivery`、`cluster`、`verification`……，以动作目录里的为准）；只影响 `services-can` 和 `services-actions`。你的领域看身份卡（get_seat_card）。
-- `view`：怎么画，`table`（默认）、`trend`（按天，每天一根柱）、`share`（各行占总数多少）。整页一个画法；画不了的块保留表格，块下第一行写 `view=…: 原因`。
-- 地址里只能放这几样。数字和文字放不进去，页面不认（只说「有几处没看懂」）。页面顶上一行写这页有几块、哪几块是系统的数、哪几块是 Agent 的话。
+## `brief` · Brief
 
-块目录（一块答一个会问的问题；范围用 `days`、`pipeline`、`domain` 调；「画法」列是除表格外还能怎么画）：
+The brief's blocks, any of them on one page · 整页 `#brief` · 问：给我一份简报 · 归 ui
 
-**CI**（参数 `days`、`pipeline`）
+#### `services` · Services for agents
+Which kinds of service agents have, and how much each is used · 问：有哪些服务；服务用了多少 · `#brief?b=services` · 参数 days=7 · 归 station
 
-| 块 | 答什么 | 画法 |
-|---|---|---|
-| `ci-highlights` | 有什么特别的问题：四块里比上一窗变差最多的几行 | 只有表格 |
-| `ci-runs` | 跑了几次、成功率变了没有 | trend |
-| `ci-duration` | 跑得变慢了没有 | trend |
-| `ci-queue` | 排队变长了没有 | 只有表格（按天读数只读事件账，排队时间来自 Prometheus，trend 写 not measured） |
-| `ci-failures` | 失败在哪一步最多 | trend、share |
+#### `services-current` · Have the services reached every line
+Whether each line's session runs the latest MCP, hooks and skills · 问：服务到没到各线；谁的 MCP 是旧的 · `#brief?b=services-current` · 参数 days=7 · 归 station
 
-**线和计划**（参数 `line=<席位 id>`；不在默认页里，要点名）
+#### `services-reach` · Has what landed on main reached where it goes
+How many commits each repository is behind on STG and PROD, and for how long · 问：进了 main 的到没到；PROD 差几个提交 · `#brief?b=services-reach` · 参数 days=7 · 归 station
 
-| 块 | 答什么 | 画法 |
-|---|---|---|
-| `lines-plan` | 所有线的进度：每条线的目标、分段条、做完的比例、等 Owner 几条、过期几条、台账最近被写的时间；等 Owner 的排前，点一行进它的 line-plan | 只有它自己的画法 |
-| `line-plan` | 一条线的进度页，段落和顺序各线一样：Goal（带标准读数）→ 四个数（Done、Waiting on you、Overdue、Standards met）和分段条 → Needs you → In progress → Not started → Done → Debt → Decisions → What changed；状态只有 done、in progress、waiting、overdue、not started 五个词（必须带 `line`；`words=1` 加每项线自己的话） | 只有它自己的画法 |
-| `needs-owner` | 有哪些单在等 Owner 批、哪些问题在等他回答，按发起的线 | 只有表格 |
-| `line-alive` | 各线在不在干活：醒着没有、最近的心跳、读信、提交，未读的信，手上在做哪件 | 只有表格 |
+#### `services-tools` · MCP tools, most used first
+Which tool is used most, which nobody uses, and what each costs · 问：哪个工具用得多；哪个工具没人用 · `#brief?b=services-tools` · 参数 days=7 · 画法 share · 归 station
 
-**给 Agent 的服务**（参数 `days`；`services-can`、`services-actions` 另认 `domain`）
+#### `services-skills` · Skills
+Which skills are in use · 问：哪个 Skill 在用 · `#brief?b=services-skills` · 参数 days=7 · 归 station
 
-| 块 | 答什么 | 画法 |
-|---|---|---|
-| `services` | 有哪几类服务、各用了多少 | 只有表格 |
-| `services-current` | 服务到没到各线（每个会话的 MCP 是否最新，按线名） | 只有表格 |
-| `services-reach` | 进了 main 的到没到：各仓库在 STG、PROD 差几个提交、差多久；共享检出、MCP、Skill 正文 | 只有表格 |
-| `services-tools` | 哪个工具用得多、哪个没人用、贵不贵 | share |
-| `services-can` | 我这个领域能自己做什么、什么要出卡 | 只有表格 |
-| `services-actions` | 有哪些平台动作 | share |
-| `services-outcomes` | 动作做成了几次、失败几次、被拒几次 | 只有表格 |
-| `services-skills` | 哪个 Skill 在用 | 只有表格 |
-| `services-hooks` | 钩子装到哪些主机了 | 只有表格 |
-| `services-guard` | 边界拦了几次、按哪条规则 | 只有表格 |
-| `services-users` | 哪家 harness 在用，各占多少 | share |
-| `services-lines` | 哪条线用得多、读得多 | 只有表格 |
-| `services-gaps` | Agent 想要却没有的 | 只有表格 |
+#### `services-hooks` · Hooks
+Which hooks the hosts run · 问：有哪些钩子 · `#brief?b=services-hooks` · 参数 days=7 · 归 station
 
-常用拼法：
+#### `services-guard` · Boundary hook refusals
+Which boundary rules refused how often · 问：被拦了几次；哪条规则拦得多 · `#brief?b=services-guard` · 参数 days=7 · 归 station
 
-| 被问 | 地址 |
-|---|---|
-| 有什么特别的问题 | `#brief?b=ci-highlights,ci-failures` |
-| 给我看趋势 | `#brief?b=ci-runs,ci-duration,ci-failures&view=trend` |
-| 谁用得多、各占多少 | `#brief?b=services-users,services-tools&view=share` |
-| 昨天 CI 怎么样（每日简报） | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&days=1` |
-| 这周 CI 怎么样 | `#brief?b=ci-runs,ci-duration,ci-queue,ci-failures` |
-| platform 为什么老红 | `#brief?b=ci-failures,ci-runs&pipeline=platform` |
-| CI 变慢了吗 | `#brief?b=ci-duration,ci-queue` |
-| Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |
-| 新工具到各线了没有 | `#brief?b=services-current` |
-| 进了 main 发没发、到没到 | `#brief?b=services-reach` |
-| 我的计划做了多少、进度怎样 | `#brief?b=line-plan&line=<自己的席位>` |
-| 有没有等我批的、等我回答的 | `#brief?b=needs-owner` |
-| 某条线是不是卡住了 | `#brief?b=line-alive&line=<那条线>` |
-| 哪条线用得多、读得多 | `#brief?b=services-lines,services-users` |
-| 我能自己做什么、什么要出卡 | `#brief?b=services-can&domain=<你的领域>` |
-| 哪些工具没人用 | `#brief?b=services-tools`（排在最后的就是） |
+#### `services-can` · What a line can do
+What a domain may do itself and what becomes a card · 问：我能自己做什么；什么要出卡 · `#brief?b=services-can` · 参数 days=7, domain=yours · 归 station
 
-## 2. 打开
+#### `services-actions` · Platform actions
+Which platform actions there are, by tier and domain · 问：有哪些平台动作 · `#brief?b=services-actions` · 参数 days=7, domain=yours · 画法 share · 归 station
 
-- Claude 桌面版：`mcp__Claude_Browser__preview_start`，`url` 填整个地址；紧接着调 `mcp__ccd_view__show_pane`（`pane: "preview"`），把浏览器面板切到用户眼前。切不了（工具不在、结果说没显示出来）就在对话里直说「页面在后面，点这个地址」并附上地址，不写「具体数在右侧」。页面说读被拒，请用户在面板里登录一次 Console。
-- 别的 harness：把地址作为一行链接发出去，用户在手机上或浏览器里打开也一样。
+#### `services-outcomes` · Action outcomes
+How often actions were done, failed or refused · 问：动作做成了几次；失败了几次 · `#brief?b=services-outcomes` · 参数 days=7 · 归 station
 
-## 2a. 自己要用数时：只读要用的几块
+#### `services-users` · Who calls the MCP tools
+Which harness calls the tools, and its share · 问：谁在用 MCP · `#brief?b=services-users` · 参数 days=7 · 画法 share · 归 station
 
-只在表里第二种情况走到这里。不读给人看的页面，也不拉原始读数（`get_evaluation_readings` 整包十几万字符）。`b` 只写你要用的那一两块，不要把页面上的块全读一遍：
+#### `services-lines` · MCP use by line
+How much each line calls MCP, reads and waits · 问：各线用了多少 MCP · `#brief?b=services-lines` · 参数 days=7 · 归 station
 
-- Claude 桌面版：在一个后台标签里打开 `#brief?b=<要用的块>&as=text`（`tabs_create` 再 `navigate`），`get_page_text` 读完就关掉这个标签；用户看的那个标签不动。
-- 别的 harness（没有浏览器）：调 MCP `get_brief`，`b` 同样只写要用的块。例行回答不调它：拼好地址发给用户就停。
+#### `services-gaps` · What agents wanted and did not find
+What agents looked for and did not find · 问：Agent 找不到什么；缺什么工具 · `#brief?b=services-gaps` · 参数 days=7 · 归 station
 
-## 2b. 量 token 时分两种记
+#### `ci-highlights` · What stands out in CI
+Which rows of the four CI blocks got worst against the window before · 问：CI 有什么特别的问题 · `#brief?b=ci-highlights` · 参数 days=7, pipeline=all · 归 verification
 
-- 零读取的例行回答：拼地址、切面板、写一两句，没有读任何数。
-- 需要读数的分析回答：记下读了什么（哪个地址或哪次 `get_brief`、哪几块、多少字符）。
+#### `ci-runs` · CI runs and success
+How many runs, and whether success changed · 问：CI 跑了几次；成功率变了没有 · `#brief?b=ci-runs` · 参数 days=7, pipeline=all · 画法 trend · 归 verification
 
-## 3. 文字块：正文之外的几条
+#### `ci-duration` · CI run time (median)
+Whether runs got slower · 问：CI 变慢了没有 · `#brief?b=ci-duration` · 参数 days=7, pipeline=all · 画法 trend · 归 verification
 
-- 列表里没有 `put_brief_note`（MCP 进程是 12-04 15:42 CT 之前起的）：用 `put_artifact`，`kind` 写 `brief`，`media_type` 写 `application/json`，`content` 写 `{"kind":"brief-note","text":"…","days":N}`（`days` 可不写），id 取回执 `artifact_id` 去掉 `sha256:` 后的前 12 位。别的 harness 也这样做。两样都用不了，才把话写在对话里，并写明为什么。
-- 文字块只增不改：要改就再交一次，拿新 id。页面显示 90 天内的文字块，写明哪个会话、什么时间写的，并注明里面的数是自述、不是读数（LAW-8）。
-- 框里写「not shown」时，照它写的原因办。
-- 页面写「not read here」的，是 STG 没有 PROD 的记录，换 PROD 地址看。
-- 块里没有的问题（某个提交为什么没进 main、什么时候上 PROD、单元情况、台账），照旧用原来的工具答。
+#### `ci-queue` · CI queue before start (median)
+Whether the queue got longer · 问：排队变长了没有 · `#brief?b=ci-queue` · 参数 days=7, pipeline=all · 归 verification
 
-## 4. 找不到合适的块
+#### `ci-failures` · Where CI fails
+Which step fails most · 问：失败在哪一步最多 · `#brief?b=ci-failures` · 参数 days=7, pipeline=all · 画法 trend, share · 归 verification
 
-问题没有块能答（`brief:no-block`），或被要的画法这块画不了（页面写 `view=…: 原因`，记 `brief:no-view`），先记一笔，再照旧答；答案交成了文字块的，带上它的 note id，方便以后把它升成块：
+#### `lines-plan` · Every line: plan and progress
+Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少 · `#brief?b=lines-plan` · 归 ui
+- 易混 `plan-tiles`：问一条线做了多少给那条线的 plan-tiles
 
-```
-send_message  to: roster:10-cockpit  type: note  matter: ui  about: ["brief:no-block"]   # 画法不行时写 "brief:no-view"
-  summary: 没找到块：<被问的原话大意> · 缺：<哪类数或哪种画法，例如「某提交何时上 PROD」「ci-queue 按天」> · note-<id>（有就写）
-```
+#### `line-plan` · A line's plan and progress
+One line's plan page: goal, measures, needs you, in progress, done, debt, decisions · 问：计划怎么样；进展如何 · `#brief?b=line-plan&line=<line>` · 参数 line=required · 归 ui
 
-这笔记录是服务块里「够不够」的来源，也决定下一批做哪些块。不用等回信。
+#### `needs-owner` · What waits on the Owner
+Which cards and questions wait on the Owner, by the line that asked · 问：有没有等我的；等我批的有几个 · `#brief?b=needs-owner` · 归 ui
+- 易混 `plan-needs-you`：问一条线等我的给 plan-needs-you
 
-## 5. 记录
+#### `line-alive` · Is each line working
+Whether each line is awake and working, and on what · 问：各线在干吗；有没有人空着 · `#brief?b=line-alive` · 归 ui
 
-每次调用这个 Skill，心跳会带上它的名字，平台按名字计数（读数 `skill_calls`）。不用另外记。
+#### `brief-use` · How much the brief is used, by block and face
+Which blocks agents and the Console read, and how often · 问：brief 用了多少；哪些块有人看 · `#brief?b=brief-use` · 参数 days=7 · 归 ui
+
+## `plan` · Plan
+
+How far a line's plan is, and what moves it · 整页 `#brief?b=line-plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
+
+#### `plan-rounds` · Rounds
+The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui
+
+#### `plan-goal` · Goal
+What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
+
+#### `plan-tiles` · At a glance
+How far the plan is, by the ledger's rule, and the eight measures · 问：做了多少；百分比 · `#brief?b=line-plan&line=<line>&part=tiles` · 参数 line=required · 归 ui
+- 易混 `lines-plan`：问整个项目各线做了多少给 lines-plan
+
+#### `plan-stages` · How far it got
+Of the items with commits, how many have all of them on main, on STG and on PROD · 问：交付走到哪了；发出去多少 · `#brief?b=line-plan&line=<line>&part=stages` · 参数 line=required · 归 ui
+- 易混 `ci-flow`：问所有合进 main 的东西走到哪给 ci-flow
+
+#### `plan-rhythm` · Delivery rhythm
+When each item's commits reached main, STG and PROD, on one clock · 问：交付节奏；什么时候发的 · `#brief?b=line-plan&line=<line>&part=rhythm` · 参数 line=required · 归 ui
+
+#### `plan-needs-you` · Needs you
+Cards and questions of this line open on the platform now · 问：有没有等我的 · `#brief?b=line-plan&line=<line>&part=needs-you` · 参数 line=required · 归 ui
+
+#### `plan-in-progress` · In progress
+What is being done, who is on it and when it last moved · 问：现在在做什么；谁在干活；是不是卡住了 · `#brief?b=line-plan&line=<line>&part=in-progress` · 参数 line=required · 归 ui
+- 易混 `ci-flow`：问整个 CI 的东西堵在哪给 ci-flow
+
+#### `plan-recent` · Recent
+What happened on the line in the last 24 hours · 问：昨晚做了什么；最近有什么动静 · `#brief?b=line-plan&line=<line>&part=recent` · 参数 line=required · 归 ui
+
+#### `plan-not-started` · Not started
+Items no commit names yet, and items with no Work key · 问：还有什么没做 · `#brief?b=line-plan&line=<line>&part=not-started` · 参数 line=required · 归 ui
+
+#### `plan-candidates` · Candidates
+Open items in no round yet, under a goal a round covers: what the next round may take · 问：下一轮可能做什么；还有哪些候选 · `#brief?b=line-plan&line=<line>&part=candidates` · 参数 line=required · 归 ui
+
+#### `plan-done` · Done
+Items the system reads done · 问：做完了哪些 · `#brief?b=line-plan&line=<line>&part=done` · 参数 line=required · 归 ui
+
+#### `plan-handed-out` · Handed out
+Task letters the line sent and received, and where each stands · 问：派出去的活怎么样了；哪些还没验 · `#brief?b=line-plan&line=<line>&part=handed-out` · 参数 line=required · 归 ui
+
+#### `plan-debt` · Debt
+The line's tech debt · 问：技术债有多少 · `#brief?b=line-plan&line=<line>&part=debt` · 参数 line=required · 归 ui
+
+#### `plan-decisions` · Decisions
+What the line decided, in its own words · 问：哪些决定不做了 · `#brief?b=line-plan&line=<line>&part=decisions` · 参数 line=required · 归 ui
+
+#### `plan-changed` · What changed
+Each day's moves on the ledger · 问：计划改了什么 · `#brief?b=line-plan&line=<line>&part=changed` · 参数 line=required · 归 ui
+
+## `ci` · CI
+
+How CI is doing this window against the one before · 整页 `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page` · 问：CI 怎么样；CI 这周怎么样；看一下 CI · 归 verification
+
+#### `ci-glance` · At a glance
+Is CI well now, and which measure is worst · 问：CI 好不好；CI 有没有问题 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance` · 参数 days=7, pipeline=all · 归 verification
+
+#### `ci-worse` · Got worse
+What got worse against the window before, and by how much · 问：CI 哪里变差了；这周比上周差在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse` · 参数 days=7, pipeline=all · 归 verification
+- 易混 `ci-trend`：问「是这几天才坏的还是一直这样」给 ci-trend
+
+#### `ci-pipelines` · Pipelines
+Which pipeline the trouble is in · 问：哪条流水线有问题；各流水线怎么样 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines` · 参数 days=7, pipeline=all · 归 verification
+
+#### `ci-trend` · By day
+Whether it went bad in the last days or has always been so · 问：过去几天的对比；CI 的趋势；这周对上周 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend` · 参数 days=7, pipeline=all · 归 verification
+- 易混 `ci-worse`：问「差在哪」给 ci-worse
+
+#### `ci-flow` · Merge flow
+How far what landed on main got, and where it waits · 问：合进去的东西发出去了吗；堵在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow` · 参数 days=7, pipeline=all · 归 verification
+- 易混 `plan-stages`：问一条线的事项走到哪给 plan-stages
+- 易混 `services-reach`：问每个仓库差几个提交给 services-reach
+
+#### `ci-failed-steps` · Where it fails
+Which step and which test fail · 问：CI 失败在哪一步；哪些测试在挂 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures` · 参数 days=7, pipeline=all · 归 verification
+
+## `scene` · Scenes
+
+Whole-screen views of the system · 整页 `#city` · 问：打开大屏 · 归 ui
+
+#### `scene-city` · City
+The whole system as a city: each domain a district, what runs and what is wrong where · 问：打开城市；整体看一眼 · `#city` · 归 ui
+
+#### `scene-signals` · Signals
+The live signals of the runtime on one screen, for a wall · 问：大屏；实时信号 · `#signals` · 归 ui
+
+#### `scene-agents` · Agents
+Every agent session at work, its line, its letters and what it is on · 问：工坊；Agent 都在干什么 · `#agents` · 归 ui
+
+#### `scene-lanes` · Delivery lanes
+Each delivery lane from main to PROD and where a change waits · 问：流水线；发布走到哪 · `#work?section=delivery` · 归 ui
+- 易混 `ci-flow`：问 CI 页的合并流给 ci-flow
