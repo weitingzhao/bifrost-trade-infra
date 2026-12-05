@@ -341,20 +341,8 @@
 | [TD-597](#td-597) | P3 | delivery | 交付流水线把前端和后端绑在一起发：只改一层也会把另一层重新构建、重新上线（LAW-11 四） | 不用批 |
 | [TD-599](#td-599) | P3 | delivery | 准入策略 `bifrost-platform-pipelinerun` 里还留着已删的 S5 检查器的例外放行（`variables.s5`），没人用、也放不进东西；集群级对象执行口写不了，等下次改这份策略一起删 | 不用批 |
 | [TD-618](#td-618) | P2 | metrics | 监控栈（kube-prometheus-stack、Loki）是手工 helm 装的，不在仓库渲染路径上：改资源、调度只能出执行卡 | 不用批 |
-| [TD-619](#td-619) | P2 | metrics | 评估读数每次进程启动都逐个提交向 Gitea API 读提交信息和改动文件，一个窗口上千次，打满 Gitea | 不用批 |
 
 ## 条目
-
-### TD-619
-
-**P2 · metrics（evalreadings）· 评估读数每次进程启动都逐个提交向 Gitea API 读提交信息和改动文件**
-
-- **状态**：止血已落（通讯线）：同一进程同时最多 1 个提交读（0a8fa488，之前是每次调用 8 个），部分结果不再快速重算（f7d5eebc）。长久修法没做。
-- **证据**：`bifrost-platform/api/internal/evalreadings/wallblocks.go` 的 `trailersOf`（读提交信息取尾注）、`outofdomain.go` 的 `filesOf`（读改动文件），结果只在进程内存里；platform-api 新进程启动后补满各窗口要读上千个提交。事故 2026-12-05：09:00 CT 前后 5 分钟算了 123 次读数，Gitea 到 3.6 核，几个仓库的 ready/ 合入因 Gitea 超时被拒两次。
-- **影响**：每次 platform 发版（STG、PROD 各一次）之后 Gitea 都有一段高峰，同一时段的合入和 CI 拉代码会变慢或超时；读数第一次补满也慢。
-- **修法**：不在每次启动时向 Gitea 逐个读。尾注从提交血缘（lineage）取，它已经有 Session、Change-Id、Work；缺的 Fixes 和改动文件让 lineage 落库时一起记下，或者 evalreadings 把读过的提交（sha 不变，结果不变）存进表里，启动时只读新提交。
-- **防线**：`commitReadSlots`（进程内共享的读并发上限）和测试 `TestCommitReadsShareOneCapInTheProcess`；修完之后上限可以保留，读 Gitea 的次数应降到只有新提交。
-- **验收**：platform-api 重启后 10 分钟内，evalreadings 向 Gitea 发出的提交读次数等于这段时间新进 main 的提交数量级（几十以内），Gitea CPU 没有发版高峰。
 
 ### TD-618
 
