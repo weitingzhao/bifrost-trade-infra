@@ -8,7 +8,7 @@ never removed: 1465 dirs, 45 GiB on 2026-12-05. This removes a top-level dir of 
   - nothing in it outside .git was written for DONE_DAYS (14) when it carries a dispatch end marker (run.done,
     dispatch.reported), else for IDLE_DAYS (30);
   - every Git repository or worktree inside it reports a clean tree, no stash, and no commit that is on no
-    remote-tracking ref; a Git error, or a tree too deep to read, keeps the dir;
+    remote-tracking ref, by sha or by Change-Id (the landing train rebases ready/ branches); a Git error, or a tree too deep to read, keeps the dir;
   - its record files (RECORD_SUFFIXES, at most RECORD_MAX bytes each, outside .git and node_modules) were
     written to AGENT_WORK/.archive/workdirs/<name>.tar.gz and read back whole.
 
@@ -19,6 +19,7 @@ regenerable.
     workdir_retention.py              report only (the default): what would go, and why the rest stays
     workdir_retention.py --apply      archive, then remove what the report says can go
     --json                            the report as JSON
+    --fetch                           fetch a repo once before keeping it for commits off its remotes
 Environment: AGENT_WORK (~/agent-work).
 """
 from __future__ import annotations
@@ -74,7 +75,22 @@ def git(repo: Path, *args: str) -> str:
     return p.stdout
 
 
-def repo_ok(repo: Path) -> None:
+def repo_ok(repo: Path, fetch: bool = False) -> None:
+    try:
+        _repo_ok(repo)
+    except Keep as k:
+        # Remote-tracking refs in old clones stop where they were last fetched (October in the 2026-12-05 run):
+        # one fetch, then judge again. It only moves the clone's own remote-tracking refs.
+        if not fetch or 'commits on no remote' not in str(k):
+            raise
+        p = subprocess.run(['git', '-C', str(repo), 'fetch', '-q', '--all'], capture_output=True, text=True,
+                           timeout=180)
+        if p.returncode:
+            raise Keep(f'{k}; fetch failed: {p.stderr.strip()[:120]}')
+        _repo_ok(repo)
+
+
+def _repo_ok(repo: Path) -> None:
     if git(repo, 'status', '--porcelain').strip():
         raise Keep(f'uncommitted changes in {repo}')
     if git(repo, 'stash', 'list').strip():
@@ -82,11 +98,21 @@ def repo_ok(repo: Path) -> None:
     # HEAD may be unborn in an empty clone: then there is nothing to lose.
     if subprocess.run(['git', '-C', str(repo), 'rev-parse', '-q', '--verify', 'HEAD'], capture_output=True).returncode:
         return
-    if int(git(repo, 'rev-list', '--count', 'HEAD', '--branches', '--not', '--remotes').strip() or 0):
+    off = git(repo, 'log', '--format=%H %(trailers:key=Change-Id,valueonly,separator=%x2C)', 'HEAD', '--branches',
+              '--not', '--remotes').split('\n')
+    off = [line.split(' ', 1) for line in off if line.strip()]
+    if not off:
+        return
+    # The landing train rebases a ready/ branch, so a landed commit sits on the remote under another sha with the
+    # same Change-Id. A commit without one, or whose Change-Id no remote ref carries, keeps the dir.
+    if any(len(c) < 2 or not c[1].strip() for c in off):
+        raise Keep(f'commits on no remote in {repo}')
+    landed = set(git(repo, 'log', '--remotes', '--format=%(trailers:key=Change-Id,valueonly,separator=%x2C)').split())
+    if any(cid.strip() not in landed for c in off for cid in c[1].split(',')):
         raise Keep(f'commits on no remote in {repo}')
 
 
-def judge(d: Path, now: float, dev: int) -> dict:
+def judge(d: Path, now: float, dev: int, fetch: bool = False) -> dict:
     """What happens to one top-level dir: {'name', 'kb', 'go': bool, 'why', 'records': [rel paths]}."""
     out = {'name': d.name, 'kb': 0, 'go': False, 'why': '', 'records': []}
     try:
@@ -117,7 +143,7 @@ def judge(d: Path, now: float, dev: int) -> dict:
         if age < days:
             raise Keep(f'written {age:.0f} days ago (keeps {days})')
         for r in repos:
-            repo_ok(r)
+            repo_ok(r, fetch)
         out.update(go=True, why=f'{"done" if done else "idle"} {age:.0f} days, {len(repos)} repos clean and pushed',
                    records=sorted(records))
     except Keep as k:
@@ -152,13 +178,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--fetch', action='store_true', help='fetch a repo once before keeping it for commits off its remotes')
     a = ap.parse_args(argv)
     aw = Path(os.environ.get('AGENT_WORK') or Path.home() / 'agent-work')
     if not aw.is_dir() or aw.resolve() in (Path('/'), Path.home().resolve()):
         print(f'AGENT_WORK={aw} is not a work dir', file=sys.stderr)
         return 2
     dev, now = aw.stat().st_dev, time.time()
-    report = [judge(aw / n, now, dev) for n in sorted(os.listdir(aw)) if not n.startswith('.')]
+    report = [judge(aw / n, now, dev, a.fetch) for n in sorted(os.listdir(aw)) if not n.startswith('.')]
     for j in report:
         if a.apply and j['go']:
             try:

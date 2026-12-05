@@ -93,6 +93,31 @@ class T(unittest.TestCase):
         self.assertFalse(j['go'])
         self.assertIn('commits on no remote', j['why'])
 
+    # 2026-12-05: the landing train rebases ready/ branches, so a landed commit is on the remote under another sha
+    # with the same Change-Id; 164 dirs (11.6 GiB) were kept for that alone.
+    def test_commit_landed_under_another_sha_by_change_id(self):
+        d = self.clone('w-landed', push=False)
+        r = d / 'repo'
+        git('commit', '-q', '--amend', '-m', 'a\n\nChange-Id: I1234', cwd=r)
+        other = pathlib.Path(tempfile.mkdtemp())
+        git('clone', '-q', str(self.remote), 'o', cwd=other)
+        o = other / 'o'
+        (o / 'b.txt').write_text('b')
+        git('add', 'b.txt', cwd=o)
+        git('commit', '-qm', 'b\n\nChange-Id: I1234', cwd=o)
+        git('push', '-q', 'origin', 'HEAD:refs/heads/main', cwd=o)
+        age(d)
+        self.assertIn('commits on no remote', self.judge('w-landed')['why'], 'not fetched yet: the remote ref lacks it')
+        j = wr.judge(d, time.time(), self.dev, fetch=True)
+        self.assertTrue(j['go'], j['why'])
+
+    # Control: a Change-Id no remote carries keeps the dir.
+    def test_unlanded_change_id_keeps(self):
+        d = self.clone('w-cid', push=False)
+        git('commit', '-q', '--amend', '-m', 'a\n\nChange-Id: I9999', cwd=d / 'repo')
+        age(d)
+        self.assertIn('commits on no remote', self.judge('w-cid')['why'])
+
     # Control: an uncommitted change keeps it.
     def test_dirty_tree_keeps(self):
         d = self.clone('w-dirty')
