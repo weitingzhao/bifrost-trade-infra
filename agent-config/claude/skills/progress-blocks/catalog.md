@@ -27,6 +27,14 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 | `ci-queue` | 排队变长了没有 | 只有表格（按天读数只读事件账，排队时间来自 Prometheus，trend 写 not measured） |
 | `ci-failures` | 失败在哪一步最多 | trend、share |
 
+**线和计划**（参数 `line=<席位 id>`；不在默认页里，要点名）
+
+| 块 | 答什么 | 画法 |
+|---|---|---|
+| `line-plan` | 一条线的计划做了多少：目标、各状态几项、每项到哪、等谁（必须带 `line`；`words=1` 加每项线自己的话） | 只有它自己的画法 |
+| `needs-owner` | 有哪些单在等 Owner 批、哪些问题在等他回答，按发起的线 | 只有表格 |
+| `line-alive` | 各线在不在干活：醒着没有、最近的心跳、读信、提交，未读的信，手上在做哪件 | 只有表格 |
+
 **给 Agent 的服务**（参数 `days`；`services-can`、`services-actions` 另认 `domain`）
 
 | 块 | 答什么 | 画法 |
@@ -59,6 +67,9 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 | Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |
 | 新工具到各线了没有 | `#brief?b=services-current` |
 | 进了 main 发没发、到没到 | `#brief?b=services-reach` |
+| 我的计划做了多少、进度怎样 | `#brief?b=line-plan&line=<自己的席位>` |
+| 有没有等我批的、等我回答的 | `#brief?b=needs-owner` |
+| 某条线是不是卡住了 | `#brief?b=line-alive&line=<那条线>` |
 | 哪条线用得多、读得多 | `#brief?b=services-lines,services-users` |
 | 我能自己做什么、什么要出卡 | `#brief?b=services-can&domain=<你的领域>` |
 | 哪些工具没人用 | `#brief?b=services-tools`（排在最后的就是） |

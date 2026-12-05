@@ -6,13 +6,14 @@ description: >-
   where CI fails, whether anything stands out, for a trend or who takes the most, how long runs or queues take,
   what services agents have and how much
   they are used, or what a line may do itself (which actions run at once, which need a card).
-  Also whether what landed on main has reached STG, PROD and the sessions.
-  试点：CI 线（3-4-verify-release-ci）。 版本 v7 12-04
+  Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
+  (计划、进度、做了多少); what waits on the Owner (有没有等我的); whether a line is working or stuck.
+  试点：CI 线（3-4-verify-release-ci）。 版本 v8 12-04
 ---
 
 # 用块回答进展
 
-版本 v7 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v8 12-04。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -33,7 +34,13 @@ description: >-
 - 趋势：`b=ci-runs,ci-duration,ci-failures&view=trend`
 - 进了 main 到没到环境和各会话：`b=services-reach`
 
-别的块（服务类 13 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
+线和计划（`line=<席位 id>`，自己的席位见身份卡）：
+
+- 问计划、进度、做了多少：`b=line-plan&line=<自己的席位>`。要带话就把 note 放在块后面：`b=line-plan,note-<id>&line=…`
+- 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
+- 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
+
+别的块（服务类 13 块、线类 3 块）、`domain` 参数、更多拼法：读本目录的 `catalog.md`。
 
 ## 打开
 
@@ -45,6 +52,6 @@ Claude 桌面版：`mcp__Claude_Browser__preview_start`（`url` 填整个地址�
 - `put_brief_note`（`text`），把回执里的 `b_token` 放进 `b` 里要它出现的位置。工具是延迟加载的名字时用 ToolSearch 取，不用重连；列表里没有这个工具，做法见 `catalog.md`。
 - 讲变好、变差时，地址的 `days` 要和你说的那段时间对上（昨天就 `days=1`），同一个 `days` 也传给工具；拿不准方向，先读那一两行。
 - 交完打开地址看一眼：框里有你的正文才算成。
-- 不抄页面上的数；页面写 not measured、too few 的不补算。
+- 不抄页面上的数：百分比、几项做完、几项在等，都不在对话里再写一遍，指路就够。页面写 not measured、too few 的不补算。
 
 没有块能答、或要的画法画不了：照旧答，再按 `catalog.md`「找不到合适的块」记一笔。
