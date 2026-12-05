@@ -116,6 +116,25 @@ class Desk(unittest.TestCase):
             wd.main(['--go', '--work', t])  # reported already: no second letter
             self.assertEqual(len([c for c in calls if c['tool'] == 'send_message']), 1)
 
+    # 2026-12-05 8-2 envelope: a running Codex's session id goes to the ordering line once, as executor.
+    def test_executor_status_once_from_the_session_id(self):
+        mid = 'm_01M92YKXCP0SJ8NHZJKH76SY8A'
+        task = {'task_id': mid, 'from': 'thread:owner', 'to': 'thread:desk', 'state': 'claimed'}
+        with tempfile.TemporaryDirectory() as t:
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            (d / 'dispatch.log').write_text('Reading additional input from stdin...\nsession id: 01a244bd-93db-75d0-a2f8-25048d32ebd9\n')
+            (mark, call), = wd.executor_notes([task], t, 'desk')
+            self.assertEqual((call['args']['type'], call['args']['task_id'], call['args']['executor']),
+                             ('status', mid, 'thread:01a244bd-93db-75d0-a2f8-25048d32ebd9'))
+            mark.write_text('x')
+            self.assertEqual(wd.executor_notes([task], t, 'desk'), [])
+            # Control: no session id printed yet, or the task no longer open: nothing to send.
+            mark.unlink()
+            self.assertEqual(wd.executor_notes([{**task, 'state': 'delivered'}], t, 'desk'), [])
+            (d / 'dispatch.log').write_text('Reading additional input from stdin...\n')
+            self.assertEqual(wd.executor_notes([task], t, 'desk'), [])
+
     # Control for the same case: a run still alive, or a task already delivered, is left alone.
     def test_live_or_delivered_run_is_not_reported(self):
         mid = 'm_01M91YX1200000000005G4P9FNBZQ'

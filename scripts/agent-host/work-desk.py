@@ -23,6 +23,10 @@ A Codex that exits without handing back (it could not start a session, or died) 
 tick: the desk sends the sender a deliver saying it was not executed, with the end of dispatch.log, so the
 task reads delivered instead of staying claimed. dispatch.reported marks it sent once.
 
+Once a running Codex has printed its session id in dispatch.log, the desk sends one status letter on the
+task naming it (executor: thread:<id>, the 8-2 envelope), so the platform knows who works the task while
+it is open; dispatch.executor marks it sent.
+
 A taken order gets a run dir ~/agent-work/codex-w-<id>/ with a BRIEF.md built from the order, started with
 dispatch.sh (registered on the platform under the order's Work id, else LANE-DESK); the sender gets a note.
 For task mail the executor hands back to the desk with task_id; the desk relays the six-part result
@@ -279,6 +283,28 @@ def alive(pid):
     return r.returncode == 0 and any(w in r.stdout for w in ('dispatch.sh', 'codex'))
 
 
+SESSION_ID = re.compile(r'^session id: ([0-9a-f]{8}-[0-9a-f-]{27})\s*$', re.M)
+
+
+def executor_notes(tasks, work, session):
+    """Status calls naming the Codex thread on each open task whose run has printed its session id."""
+    calls = []
+    for t in tasks:
+        if t['to'] != f'thread:{session}' or t['state'] != 'claimed':
+            continue
+        d = run_dir(work, t['task_id'])
+        log, mark = d / 'dispatch.log', d / 'dispatch.executor'
+        if mark.exists() or not log.exists():
+            continue
+        m = SESSION_ID.search(log.read_text(errors='replace'))
+        if not m:
+            continue
+        calls.append((mark, {'tool': 'send_message', 'args': {
+            'to': t['from'], 'type': 'status', 'task_id': t['task_id'], 'executor': f'thread:{m.group(1)}',
+            'summary': f'executor: Codex thread:{m.group(1)}'}}))
+    return calls
+
+
 def silent_exits(tasks, work, session):
     """Deliver calls for claimed tasks whose Codex run has exited without a result (task mail only)."""
     calls = []
@@ -426,9 +452,9 @@ def main(argv=None):
             (d / 'dispatch.started').write_text(str(process.pid) + '\n')
         follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
                        'summary': f'work order taken by Codex: run dir {d.name}, lands on ready/codex-w-{slug}, hands back to you'}})
-    exits = silent_exits(tasks, a.work, session)
+    exits = executor_notes(tasks, a.work, session) + silent_exits(tasks, a.work, session)
     for _, call in exits:
-        print(f"{call['args']['task_id']}: Codex exited without a result; reporting to {call['args']['to']}")
+        print(f"{call['args']['task_id']}: {call['args']['summary']}")
     if acks:
         follow.append({'tool': 'ack_messages', 'args': {'message_ids': acks}})
     if follow and a.go:
@@ -438,10 +464,16 @@ def main(argv=None):
         print(f'would send {len(follow)} call(s): ' + ', '.join(c['tool'] for c in follow))
     for mark, call in exits:
         if a.go:
-            result(call, session)
-            mark.write_text('reported\n')
+            try:
+                result(call, session)
+            except RuntimeError as e:
+                if call['args']['type'] != 'status':
+                    raise
+                print(f"{call['args']['task_id']}: executor status not sent ({str(e)[:160]}); next tick tries again")
+                continue  # until the platform reads executor (8-2, ready/task-executor) the field is refused
+            mark.write_text(call['args'].get('executor', 'reported') + '\n')
         else:
-            print(f"would report {call['args']['task_id']} as not executed")
+            print(f"would send {call['args']['type']} on {call['args']['task_id']}")
     return 0
 
 
