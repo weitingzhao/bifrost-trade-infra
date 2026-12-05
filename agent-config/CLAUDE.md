@@ -231,6 +231,12 @@ git commit                      # 不带 -a
 
 `git stash` 不在拦截范围内，但它同样会把别的会话的在制品从工作树里抽走 —— 用之前先看 `git status`。
 
+走 `ready/<名字>` 进 main 的仓库（infra、platform、engine），提交不落在共享检出的本地 `main` 上：
+在临时 worktree 里提交再推（`git worktree add --detach <临时目录> origin/main`，推完 `git worktree remove`）。
+ready/ 进 main 时会变基成另一个 sha，本地那份就成了只在本机的提交，共享检出从此快进不了，大家的钩子和工具都停在旧版。
+
+> 事故 2026-12-05：infra 和 platform 的共享检出因此分叉，主统筹对齐不了，钩子改动迟迟不生效。
+
 > 两次事故：2026-09-07 与 2026-09-22。第二次一整组 greeks 修复被并进了一个标题完全无关的提交，
 > 35 个提交之后才发现。git 不认为整树暂存是破坏性操作（什么都没丢），所以 auto mode 的
 > [Git Destructive] 分类器不管它 —— 这条闸门补的就是这个缺口。
