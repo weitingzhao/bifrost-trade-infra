@@ -9,8 +9,8 @@ owns:
   - 特权三数台账（特权次数、问权限内的事、权限内的事往外推）
   - 归因（原 Triage）：每条「没达到」判原因（法、Agent、工具）和去向
 promises:
-  - 收信：平台信箱 thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0
-  - 结论和归因写在一处，分两栏：domains/2-lineage/audit/ledger-plan-round1.md，同时落在计划同一步骤的 post_plan_note
+  - 收信：平台信箱 roster:12-audit（名册上坐这个席位的线程）
+  - 结论写平台 verify 工件（audit.conclusion/v1），结论 verdict 与归因 attribution 分两栏；事项和进度写平台台账（get_ledger line=12-audit）
   - 归因去向是法时，把证据交立法线（0 Legislation）；不自己写规矩
   - 数只认系统产的，每个数标存档或临时；量不到写「没量」，不推算
 decide_alone:
