@@ -41,7 +41,8 @@ class LedgerStopHint(unittest.TestCase):
         self.payload = {'session_id': 'cli-test', 'transcript_path': str(self.transcript)}
         self.env = dict(os.environ, CLAUDE_CODE_HOST_SESSION_ID=SID,
                         PLATFORM_VIEWER_TOKEN='fake-viewer', PLATFORM_REPORTER_TOKEN='fake-reporter',
-                        BIFROST_WORKSPACE=str(self.workspace), PYTHONDONTWRITEBYTECODE='1')
+                        BIFROST_WORKSPACE=str(self.workspace), PYTHONDONTWRITEBYTECODE='1',
+                        TMPDIR=str(self.root))
         self.doc = {'items': [], 'done': {'count': 0, 'recent': []}}
         self.requests = []
         self.delay = 0
@@ -102,6 +103,10 @@ class LedgerStopHint(unittest.TestCase):
         self.assertLessEqual(len(out['reason'].splitlines()), 2)
         return out['reason']
 
+    def forget(self):
+        for f in (self.root / 'bifrost-seat-card').glob('stop-hints-*.json'):
+            f.unlink()
+
     def item(self, **kwargs):
         return dict(kind='item', id='t1/I1', status='pending', changed_at=self.iso(self.started - 1), **kwargs)
 
@@ -147,7 +152,34 @@ class LedgerStopHint(unittest.TestCase):
             item.update(status='boundary', id=f't1/I{i}\ninjected line')
         self.assertIn('12 条等待已过期', self.run_hook())
         self.commit('one', self.started + 10)
+        self.forget()
         self.assertEqual(len(self.run_hook().splitlines()), 2)
+
+    # 2026-12-05, sample 10-cockpit/I91 (wait past its time): the ledger reads an overdue wait as warn, and the
+    # hook that only took boundary never gave this hint (0 times across local transcripts). A pending item is the control.
+    def test_overdue_wait_read_as_warn_is_hinted_and_pending_is_not(self):
+        wait = {'since': self.iso(self.started), 'max_minutes': 1}
+        self.doc['items'] = [dict(self.item(wait=wait), status='pending', id='t1/I8')]
+        self.assertEqual(self.run_hook(), '')
+        self.doc['items'] = [dict(self.item(wait=wait), status='warn', id='t1/I9')]
+        self.assertIn('1 条等待已过期：t1/I9', self.run_hook())
+
+    # 2026-12-05, 11-station scan of local transcripts: one session got the unchanged-ledger hint 28 times,
+    # once per stop. A hint is given once per session; a changed overdue set is new and is given again.
+    def test_each_hint_once_per_session_and_a_changed_one_again(self):
+        self.commit('one', self.started + 10)
+        self.doc['items'] = [self.item()]
+        self.assertIn('本会话有提交', self.run_hook())
+        self.assertEqual(self.run_hook(), '')
+        self.forget()  # a new session starts with nothing given
+        self.assertIn('本会话有提交', self.run_hook())
+        self.doc['items'].append(dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}), status='boundary', id='t1/I2'))
+        reason = self.run_hook()
+        self.assertIn('1 条等待已过期：t1/I2', reason)
+        self.assertNotIn('本会话有提交', reason)
+        self.doc['items'].append(dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}), status='boundary', id='t1/I3'))
+        self.assertIn('2 条等待已过期', self.run_hook())
+        self.assertEqual(self.run_hook(), '')
 
     def test_future_wait_and_nonboundary_due_are_silent(self):
         self.doc['items'] = [self.item(due=self.iso(self.started)), self.item(wait={'since': self.iso(time.time()), 'max_minutes': 30})]

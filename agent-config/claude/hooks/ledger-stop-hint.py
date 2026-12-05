@@ -7,10 +7,14 @@
 
 Reads the transcript's first timestamp for this CLI session and exact Claude-Session
 trailers across the workspace's local repositories (all refs, including worktrees).
-Reuses seat-card's roster and viewer/reporter connection. Nothing is written; any
-failure is silent. A seven-second overall budget leaves room under Stop's ten seconds.
+Reuses seat-card's roster and viewer/reporter connection. Each hint is given once per session:
+the texts already given are kept in seat-card's temp state dir, so a session that keeps stopping
+without touching the ledger is told once, and a new overdue set is told again (2026-12-05: one
+session got the same hint 28 times). Any failure is silent. A seven-second overall budget leaves
+room under Stop's ten seconds.
 """
 import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -89,7 +93,8 @@ def hints(doc, seat, first, now):
         lines.append(f'台账提示 [{seat}]：本会话有提交，但台账里没有比第一个提交更晚的条目更新或证据；该写就写一笔（put_ledger_entry），不该写就不用理。')
     overdue = []
     for item in items:
-        if item.get('status') != 'boundary':
+        # A wait past its time reads warn, not boundary (the ledger computes it so): both count.
+        if item.get('status') not in ('boundary', 'warn'):
             continue
         wait = item.get('wait') or {}
         due = timestamp(item.get('due'))
@@ -125,7 +130,22 @@ def probe(payload, deadline):
         doc = json.loads(response.read())
     workspace = pathlib.Path(os.environ.get('BIFROST_WORKSPACE') or os.environ.get('CLAUDE_PROJECT_DIR') or card.WORKSPACE)
     first = first_commit(workspace, sid, session_start(payload), deadline)
-    return hints(doc, seat, first, time.time())
+    lines = hints(doc, seat, first, time.time())
+    if not lines:
+        return []
+    key = hashlib.sha256(f"{sid}\0{payload.get('session_id', '')}".encode()).hexdigest()[:16]
+    state = card.STATE / f'stop-hints-{key}.json'
+    try:
+        given = set(json.loads(state.read_text()))
+    except (OSError, ValueError, TypeError):
+        given = set()
+    fresh = [line for line in lines if line not in given]
+    if fresh:
+        SAVE.append((state, sorted(given | set(fresh))))
+    return fresh
+
+
+SAVE = []  # (path, texts): written only once the hint is printed, so a timed-out run gives it again
 
 
 def main():
@@ -145,6 +165,12 @@ def main():
     reader.join(max(0, deadline - time.monotonic()))
     if not reader.is_alive() and result:
         print(json.dumps({'decision': 'block', 'reason': '\n'.join(result)}, ensure_ascii=False))
+        for path, texts in SAVE:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(texts, ensure_ascii=False))
+            except OSError:
+                pass
     return 0
 
 
