@@ -18,7 +18,8 @@
 - 审批卡的存储从 ConfigMap 切到表 `agentrt.approval_record`（TD-602，平台 42dfdb657）。开关是环境变量 `APPROVAL_STORE=table`，由 overlay 补丁 `k8s/overlays/{platform-stg,platform-prod}/platform-approval-store.patch.yaml` 加到 platform-api 和 platform-workers 上。切换以后 ConfigMap 仍是每次写完都重写的副本。
 - 撤法：删掉补丁文件和 kustomization 里对应的那一行，走 ready/ 合入，Argo 同步后两个进程重启，回到读写 ConfigMap。编号不会重复，因为副本的 last_number 一直跟着写。
 - 窗口：合入加上滚动重启约 10 分钟。
-- 真撤过一次：2026-12-05，在 STG 上（infra 8b57d4d7 撤下，b4e3b4c2 加回）。撤下后两个进程日志里都没有切表的那一行，`get_approval_readings` 和撤之前一致（retained 2，没有未结的卡）。
+- 真撤过一次：2026-12-05，在 STG 上（infra 8b57d4d7 撤下，6b3a3b17 加回）。撤下后两个进程日志里都没有切表的那一行，`get_approval_readings` 和撤之前一致（retained 2，没有未结的卡）。
+- 问题的存储同样切到表 `agentrt.question_record`（平台 a9a362d3），开关 `QUESTION_STORE=table`，写在同一个补丁文件里。撤法：去掉这个变量。窗口同上。真撤过一次：2026-12-05，在 STG 上（infra 5ea1da24 撤下，加回的是紧随其后的提交「platform-stg: questions on agentrt.question_record again」）。撤下之后两个进程都读回 ConfigMap，list_questions 读到的 99 个问题和在表上时逐条一致。
 
 ---
 
