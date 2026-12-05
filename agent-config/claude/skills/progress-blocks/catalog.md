@@ -31,8 +31,8 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 
 | 块 | 答什么 | 画法 |
 |---|---|---|
-| `lines-plan` | 所有线的计划：每条线的目标、各状态几项、做完的比例，和全部线的合计；每行点进它的 line-plan | 只有它自己的画法 |
-| `line-plan` | 一条线的计划做了多少：目标在最上面，一条按状态分段的进度条和做完的比例，到了 PROD 的提交另算，每天动了什么（台账有按天的数时），事项按状态分组、每项到哪、等谁、多久前改过（必须带 `line`；`words=1` 加每项线自己的话） | 只有它自己的画法 |
+| `lines-plan` | 所有线的进度：每条线的目标、分段条、做完的比例、等 Owner 几条、过期几条、台账最近被写的时间；等 Owner 的排前，点一行进它的 line-plan | 只有它自己的画法 |
+| `line-plan` | 一条线的进度页，段落和顺序各线一样：Goal（带标准读数）→ 四个数（Done、Waiting on you、Overdue、Standards met）和分段条 → Needs you → In progress → Not started → Done → Debt → Decisions → What changed；状态只有 done、in progress、waiting、overdue、not started 五个词（必须带 `line`；`words=1` 加每项线自己的话） | 只有它自己的画法 |
 | `needs-owner` | 有哪些单在等 Owner 批、哪些问题在等他回答，按发起的线 | 只有表格 |
 | `line-alive` | 各线在不在干活：醒着没有、最近的心跳、读信、提交，未读的信，手上在做哪件 | 只有表格 |
 
