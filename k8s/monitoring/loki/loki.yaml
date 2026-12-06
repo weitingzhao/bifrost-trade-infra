@@ -530,4 +530,4 @@ spec:
           name: loki-runtime
       - name: data
         persistentVolumeClaim:
-          claimName: loki-data-fast
+          claimName: loki-data-nfs

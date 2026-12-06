@@ -1,3 +1,4 @@
+# NOT IN USE (12-06): holds a partial copy from the failed move #919; Loki runs on loki-data-nfs.
 # Loki's data on the NAS SSD volume (nfs-fast, dynamic, reclaim Retain), mounted at /var/loki by the
 # loki StatefulSet (scripts/k3s/values-loki.yaml: singleBinary.extraVolumes). It replaces loki-data-nfs
 # (nfs-hot, the HDD pool) under I42: the one-time move is k8s/monitoring/loki-move-to-fast.sh.
