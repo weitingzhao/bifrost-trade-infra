@@ -5,14 +5,15 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v4 12-06
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v5 12-06
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v4 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v5 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
+v5：12-06 台账分出验证条目 V（5-approvals 的结构，platform 079a4cf2），第 2–4 条跟着改，加第七节「已有台账怎么拆」；样本是 10-cockpit 的逐条拆分。
 v4：12-06 10-cockpit 项目经理试点（ui-pm-r3，26 圈，m_01M968EY02AAAAYTE6M43H2RQQ）补第 20–22 条。
 v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次写入里 5 次纠错，卡的几处补进第 0、1、4 条和第 18、19 条。
 分工：本页讲「怎么推」；字段怎么写（id、parent、work、wait、request）、进度页怎么打开在 `progress-blocks`；
@@ -23,9 +24,9 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 0. 选事项前读正文，不照标题选：标题看着没做完的，可能早做完了；挂着的标准可能量的是已经下掉的东西。用 `get_ledger line=<线> parent=<目标> brief=true`（也可以加 `open_only=true`）：每条事项带状态、`work`、`standards` 和正文前 200 字，标准带 `measure` 和读数状态。定进不进时，拿不准的那几条再用 `get_ledger_entry` 读全文。不带 `brief` 的整页，大目标会超出上限。
    新的 S、R 编号：在 `get_ledger line=<线>` 里找同一字母的最大号加一。拿不准就照写，号被占时回执会拒绝，并告诉你下一个空号。
 1. 一个目标同一时间只有一个当前轮（`kind: round`、`parent` 写那个目标）。收轮标准一般 3–5 条（`kind: standard`），每条写预计达到的日子。真有用的不到 3 条就少写，不凑数。
-2. 进轮的事项都要挂本轮的一条收轮标准（`standards`）；挂不上的不进这一轮，留作候选。
-3. 每条事项先分两类：上线就能判的（能力），上线后要观察一段才能判的（效果）。效果类在标准的 `measure` 里写观察多久。
-4. 收轮只看交付：挂收轮标准的事项都交付了就收。走发版的，交付是上了 PROD；不走发版的（节点配置、治理文字、一次性操作），照事项自己的 `measure` 判，由审计线评。观察类的目标挂在目标上，按到期日判，不挡收轮；下一轮里真依赖上一轮「管用」的那一条才等。
+2. 轮只装交付事项：进轮的事项挂本轮的一条收轮标准（`standards`）；挂不上的不进这一轮，留作候选。验证条目（V）不进轮。
+3. 每条事项想清两件：交付是什么（哪些提交），交付后怎么验。怎么验另写一条 V（`verifies` 指向事项，`how` 是 reading、audit 或 self，`after` 是交付后多久验），写法见 `progress-blocks`。上线就能判的，`after` 写短；要观察一段的，写观察多久。
+4. 收轮只看交付：轮里的事项都交付了就收。走发版的，交付是上了 PROD；不走发版的（节点配置、治理文字、一次性操作），照事项自己的 `measure` 判。验证按 V 自己的日子判，不挡收轮；没达标的，补救另开事项写进 V 的 `fixed_by`，放进下一轮。下一轮里真依赖上一轮「管用」的那一条才等。
 5. 别的线做的事项用 `includes` 收进本轮，或在自己的事项上写 `delivered_by`；不在自己台账里抄一份。
 
 ## 二、派活
@@ -59,6 +60,16 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 20. 巡查的会话是临时席位，没有自己的卡：能做什么写在派它的任务书里，墙跟着它所服务的线（`whoami` 的 `bounds`、`walls`）。它只读、只报：定轮、收轮、写台账、派单都留给主人。
 21. 巡查每一圈：先读自己的信箱，再读台账和单；和上一圈比没有变化就不发信；平台读口断了，改用会话信（`ccd_session_mgmt` 的 send_message）报一次就停，不连发。
 22. 报给主人的时间先换成芝加哥时间（读口全是 UTC），信里写明是哪一圈读的。
+
+## 七、已有台账怎么拆（交付归交付，验证归验证）
+
+各线自己拆自己的，一次做完，样本是 10-cockpit 的拆分表（共享笔记 `delivery-verify-split-10-cockpit.md`）。逐条过一遍未结的和已交付的事项：
+
+23. 事项正文里的验收、等读数的 `wait`、`stage`、`verify_due`，搬到一条新的 V 上（`verifies` 指向这条事项）；事项只留做什么、由哪些提交量。
+24. 本身不出提交的条目（「验收」「核一遍」「评一遍」）整条改成 V，原事项写 `archived` 说明去了哪。
+25. 代码到了、还有后续的，后续另开一条交付事项，原条算交付。
+26. 标准 S 写明它验哪几条事项：每条挂 `standards` 的事项都有一条 V 引用这个标准，回执不再提示「没有 V」就算齐了。
+27. 从没写过怎么验的已交付事项，不为了凑数补 V；要不要补，和审计线一起过一遍再定。
 
 ## 哪几条由系统在那一刻提醒（不靠记得读本页）
 
