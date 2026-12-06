@@ -677,6 +677,10 @@ function shouldSkip(body, last, now) {
   if (matchesPending(body, last)) return false
   if (body.event !== 'before_tool' && body.event !== 'after_tool') return false
   if (body.tool_timeout_s) return false
+  // A skill run is counted from its before-tool beat (bifrost_agent_skill_calls_total); a throttled beat is a
+  // lost count. Skill calls come mid-turn right after other tools, so throttling dropped nearly all of them
+  // (12-03..12-05: one counted on PROD in three days).
+  if (body.event === 'before_tool' && typeof body.tool === 'string' && body.tool.startsWith('Skill:')) return false
   // A tool-less after-tool once the turn ended is a background task or subagent finishing
   // (SubagentStop) while the session is idle. Sent, it reopens the turn on the platform and no
   // Stop follows, so the thread reads silent. A real tool call names its tool and still goes out.

@@ -126,6 +126,11 @@ function throttle() {
   assert.equal(shouldSkip({ event: 'after_tool', tool: 'Bash' }, { at: t - 1000, ev: 'turn_end' }, t), false, 'first tool event after a turn end reopens the thread')
   assert.equal(shouldSkip({ event: 'before_tool', tool: 'Bash' }, { at: t - 1000, ev: 'turn_end' }, t), false)
   assert.equal(shouldSkip({ event: 'before_tool', tool_timeout_s: 600 }, { at: t - 1000, ev: 'after_tool' }, t), false)
+  // 2026-12-05 8-3-metrics: skill_calls read one Skill beat on PROD in three days; the before-tool beat of a
+  // Skill call came within 15 s of the previous tool's beat and was throttled away.
+  assert.equal(shouldSkip({ event: 'before_tool', tool: 'Skill:progress-blocks' }, { at: t - 1000, ev: 'after_tool' }, t), false, 'a skill beat is never throttled')
+  // Control for the row above: an ordinary tool's beat at the same moment is throttled.
+  assert.equal(shouldSkip({ event: 'before_tool', tool: 'Bash' }, { at: t - 1000, ev: 'after_tool' }, t), true)
   assert.equal(shouldSkip({ event: 'turn_end' }, { at: t - 1000, ev: 'after_tool' }, t), false)
   assert.equal(shouldSkip({ event: 'turn_start' }, { at: t - 1000, ev: 'after_tool' }, t), false)
   const pending = { at: t - 1000, ev: 'before_tool', pending: { tool: 'Bash', id: 'tu-hour', timeout: 3600 } }
