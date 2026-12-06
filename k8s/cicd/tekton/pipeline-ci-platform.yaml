@@ -533,3 +533,47 @@ spec:
               python3 bifrost-platform/scripts/ui-blocks/scan.py
               python3 bifrost-platform/scripts/ui-blocks/gen_catalog.py \
                 --check bifrost-trade-infra/agent-config/claude/skills/progress-blocks/catalog.md
+    # A probe, not a gate (LAW-17 six; LANE-CI-MCPTESTS): the MCP server's own tests
+    # (mcp/platform, node --test), which no CI task ran before 2026-12-06 (c3560ac00
+    # turned them red on main and nobody saw). It runs them and writes the outcome; a
+    # red does not fail the run. Making it block is the Owner's call (LAW-9 three).
+    - name: test-mcp
+      runAfter: [clone]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        results:
+          - name: outcome
+            description: passed, failed, or not-run (the install failed)
+        volumes:
+          - name: build-cache
+            persistentVolumeClaim:
+              claimName: ci-build-cache
+        steps:
+          - name: test
+            image: node:20-slim
+            onError: continue
+            volumeMounts:
+              - name: build-cache
+                mountPath: /ci-cache
+            workingDir: $(workspaces.source.path)/bifrost-platform/mcp/platform
+            script: |
+              #!/bin/sh
+              printf not-run > "$(results.outcome.path)"
+              # The console task's npm cache (its month directory; that task trims old months).
+              export npm_config_cache="/ci-cache/npm/$(date -u +%Y-%m)"
+              mkdir -p "$npm_config_cache"
+              npm ci --prefer-offline --no-audit --no-fund >/tmp/install.log 2>&1 \
+                || npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund >/tmp/install.log 2>&1 \
+                || { tail -20 /tmp/install.log; echo "==> MCP tests not run: the install failed"; exit 1; }
+              if npm test; then
+                printf passed > "$(results.outcome.path)"
+                echo "==> MCP tests passed"
+              else
+                printf failed > "$(results.outcome.path)"
+                echo "==> MCP tests failed (a probe: the run is not failed for it)"
+                exit 1
+              fi
