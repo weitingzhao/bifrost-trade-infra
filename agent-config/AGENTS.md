@@ -22,7 +22,7 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 | 你是 | 已经自动加载 | 开工前还要读 |
 |------|-------------|-------------|
 | Claude Code | `CLAUDE.md` | 无 |
-| Codex、Cursor 和其他 Agent | 只有本文件（派活起的 Codex 还有进门卡） | `CLAUDE.md` 全文、`AGENT_FACTS.md`、跨线的做法（见下） |
+| Codex、Cursor 和其他 Agent | 只有本文件（派活起的 Codex 还有进门卡） | `CLAUDE.md`（每节要点，全文按话题在 `agent-config/claude/skills/`，表里列了哪个话题读哪页）、`AGENT_FACTS.md`、跨线的做法（见下） |
 
 - **跨线的做法**（每条线都执行）：开工先调 MCP `get_law_brief`，一次拿到每条法一行的精要和查原文的指针（原文用 `get_laws`）。Claude 开工和压缩后由钩子自动加载，派活起的 Codex 写在进门卡里；看不到 MCP 说明的会话（Codex、Cursor 等）自己调这一次。连不上平台时读 `bifrost-trade-infra/agent-config/claude/hooks/law_prompts.py` 里的 `STARTUP` 和 `ASK`。
 - **规则**：`CLAUDE.md`（工作区级的 Cursor 规则副本已在 2026-11-12 删除，规则只有这一份）。
@@ -31,7 +31,7 @@ Instructions for **Claude Code, Codex**, and other coding agents working in this
 - **活从哪来、交到哪**：`bifrost-trade-infra/docs/AGENT_WORK.md`。活由请你的主人席位用任务书 `BRIEF.md` 给，做完交回给它；计划树不是领活入口。
 - **要办一件事，找谁、怎么办**：能力目录 `bifrost-trade-infra/agent-config/CAPABILITIES.md`，按事查 `python3 bifrost-trade-infra/scripts/station/howto.py find <关键词>`（例：`find 叫醒 4090`、`find 发信`）。查不到的找工坊（`roster:11-station`）。
 - **办一件事要带什么**（合入 main 等）：`python3 bifrost-trade-infra/scripts/station/howto.py`；推之前跑同目录的 `precheck.py <检出目录>`。
-- **Owner 的吐槽、痛点、需求**：在一个领域开工前先读自己领域的议题（MCP `get_owner_issues`，`to` 填领域 id）；收集是自动的，不用手抄。见 `CLAUDE.md` §5「Owner 的吐槽、痛点、需求」。
+- **Owner 的吐槽、痛点、需求**：在一个领域开工前先读自己领域的议题（MCP `get_owner_issues`，`to` 填领域 id）；收集是自动的，不用手抄。见 skill `line-comm`。
 - **你坐哪个席位**：`bifrost-trade-infra/agent-config/charters/seats.yaml` 按会话号对；不在表里，就是被某个主人席位请来的临时 Agent，照它的任务书做。
 
 ## 硬边界在哪里
