@@ -307,13 +307,15 @@ spec:
       type: RuntimeDefault
   storage:
     volumeClaimTemplate:
+      metadata:
+        name: alertmanager-fast
       spec:
         accessModes:
         - ReadWriteOnce
         resources:
           requests:
             storage: 1Gi
-        storageClassName: nfs-hot
+        storageClassName: nfs-fast
   affinity:
     podAntiAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:

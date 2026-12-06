@@ -33,6 +33,7 @@ TD-444 第 5 步 11-03 备好的组，执行到哪了：
 > - **Alertmanager、Prometheus 随后**（Loki 那张卡跑通再出）：不删旧 PVC、不拷两次。operator 给 volumeClaimTemplate 命名为 `<kind>-fast` 的 CR 建的 PVC 叫 `<kind>-fast-<pod>`，所以先在 nfs-fast 上建好这个名字的 PVC，CR 缩到 0，拷贝比对，再把 CR 的 volumeClaimTemplate 改成这个名字和 nfs-fast，operator 重建 StatefulSet 就挂上新卷。脚本 `k8s/monitoring/prometheus-move-to-fast.sh`，卡的命令是首行 `KIND=alertmanager`（或 `prometheus`）加脚本全文。回退：去掉 CR 上的名字、存储类改回 nfs-hot，旧 PVC、旧 PV 都没动。`scripts/k3s/values-kube-prometheus.yaml` 等卡跑完再改成同样的存储（先改的话，applier 被准入挡住改存储字段，monitoring 的整份 apply 会失败）。下面第 1、4 步的静态 PV 写法作废。
 > - **12-06 Alertmanager #921 已搬完**（15:39 CT，exit 0）：Pod 挂 `alertmanager-fast-…`，CR 存储 nfs-fast，静默搬前搬后都是 0 条，通知照发。旧 PVC 留着回退。
 > - **Prometheus 改成两段**（脚本同一个文件）：约 20 GB、约 19 个块。一次停机拷完再全量 sha256，停写可能超过十几分钟、还可能撞 Job 期限（#919 的教训）。现在先在 Prometheus 照常运行时用 `move-prometheus-pre` 预拷已封存的块（块写完不再变，逐块经临时名拷贝、比对 sha256、登记进 `.move-verified`），再缩到 0，由 `move-prometheus-final` 删掉被合并掉的块、拷 WAL / head chunks / 新切出的块，只给这部分算 sha256，并比对整棵目录树。停写只剩最后一段（预计几分钟）。预拷 Job 最长跑 3 小时，卡只等 13 分钟：没拷完就什么都不停，再跑一次同一张卡接着等或续拷。本机用 alpine 3.22 在模拟目录上测过两段（块被合并删掉、新块、WAL 增长、目标里残留未登记的块），结果与源逐字节一致。
+> - **12-06 Prometheus #922 已搬完**（16:04–16:18 CT，exit 0）：预拷 19 块全部核过（约 12 分钟，Prometheus 照跑），停写后只拷 11 个文件，按样本算停写约 1 分钟。最早样本仍是 11-25 21:00 CT，19 块都在。`values-kube-prometheus.yaml` 已改成 `<kind>-fast` + nfs-fast 并重新渲染。旧 nfs-hot 两个 PVC 留着回退，清理另议。
 
 先小后大：Alertmanager 最小、停了影响最短，用它把整套手续走一遍。
 

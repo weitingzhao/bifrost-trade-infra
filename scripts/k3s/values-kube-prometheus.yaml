@@ -52,10 +52,16 @@ prometheus:
     # size is not enforced on NFS (docs/STORAGE_CEILINGS.md); retentionSize is
     # the real cap. Measured 2026-10-10: 5.75k samples/s, about 10 GB for 10 days.
     retentionSize: 25GB
+    # I42: on nfs-fast (the NAS SSD pool) since card #922 (2026-12-06), which copied the
+    # data to the claim prometheus-fast-<pod> and pointed the CR at it; the old nfs-hot
+    # claim is kept for rollback. The template's name is what makes the operator bind
+    # that claim: renaming it or dropping it points Prometheus at an empty volume.
     storageSpec:
       volumeClaimTemplate:
+        metadata:
+          name: prometheus-fast
         spec:
-          storageClassName: nfs-hot
+          storageClassName: nfs-fast
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
@@ -125,10 +131,13 @@ grafana:
 alertmanager:
   alertmanagerSpec:
     # TD-289: silences and the notification log, same reason as Prometheus above.
+    # I42: on nfs-fast since card #921 (2026-12-06), claim alertmanager-fast-<pod>; as above.
     storage:
       volumeClaimTemplate:
+        metadata:
+          name: alertmanager-fast
         spec:
-          storageClassName: nfs-hot
+          storageClassName: nfs-fast
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:

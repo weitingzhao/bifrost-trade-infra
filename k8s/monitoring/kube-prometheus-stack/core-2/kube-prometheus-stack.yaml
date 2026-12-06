@@ -72,13 +72,15 @@ spec:
       release: kube-prometheus-stack
   storage:
     volumeClaimTemplate:
+      metadata:
+        name: prometheus-fast
       spec:
         accessModes:
         - ReadWriteOnce
         resources:
           requests:
             storage: 30Gi
-        storageClassName: nfs-hot
+        storageClassName: nfs-fast
   affinity:
     podAntiAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:
