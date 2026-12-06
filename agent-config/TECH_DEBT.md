@@ -3399,6 +3399,18 @@
 - **防线**：`agent-guard/test.js` 加用例：bdev 的一次性会话放行，手工长跑照旧拦。
 - **验收**：一个会话用它起一套实例、用内置浏览器在 localhost 批一张测试卡，结束后端口和状态目录都没有残留。
 
+### TD-619
+
+**P2 · cicd · platform 钉住的 infra 停在 b2bf087e（落后 500 多个提交）；挪不动，因为 platform 的「硬编码事实」已经超过 infra 现在的基线**
+
+- **状态**：未开始（2026-12-06 记）。
+- **领域**：`delivery`
+- **证据**：platform `bifrost.units.yaml:26` 把 infra 钉在 `b2bf087e`（advance: manual），platform CI 的 code-health 和跨仓库对照测试都读这个钉，不读 infra main。12-06 infra `3c773412`、`92bccbc8` 把三个插件仓库加进 python-ci 触发器（I37）以后，platform `api/internal/delivery/ci_run.go:15` 的 `pythonCIRepos` 要跟着加，`TestPythonCIRepoFilterEquivalence` 才对得上；而 platform 提交 `9e8e37a4` 把钉挪到 infra `66f3e43f` 时，code-health 判红：hard-coded facts 151 > 基线 131（ci-platform-hqqwj）。这个基线是 infra `b64d1da8`（12-02）从 165 降到 131 的，platform 后来又涨回 151；旧钉读的还是 165，所以一直没人看见。
+- **影响**：platform 的 `pythonCIRepos` 只能停在 4 个仓库：`start_pipeline_run` 不能给插件提交手动起 bifrost-ci-python（webhook 起的照常）。谁下次挪钉，同时撞上这两件事；钉越久不挪，platform CI 测的 infra 离真实的越远。
+- **修法**：先把 platform 的硬编码事实降回 131 以下（`agent-config/scripts/code-health/scan.sh` 指标 5 列出的那些行，搬进读口或 token），再在同一个 platform 提交里改 `pythonCIRepos`（加三个插件）并把钉挪到 infra main 头。
+- **防线**：钉的年龄要有读数（钉落后 infra main 多少个提交、多少天），超过一个窗口就提醒挪；没有之前，这条靠本条目。
+- **验收**：platform 一个提交同时把钉挪到含 `92bccbc8` 的 infra 提交、`pythonCIRepos` 含三个插件，ci-platform 全绿。
+
 ### TD-559
 
 **P2 · cicd · platform 仓库里有一份 infra CI 流水线定义的副本，改 infra 的 CI 流水线要两个仓库同时动**
