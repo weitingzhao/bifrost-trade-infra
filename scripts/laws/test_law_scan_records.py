@@ -72,3 +72,30 @@ def test_window_scans_carry_the_span_they_read():
     # positive control for the line above: a tree scan has no span
     d = law_scan_records.record("debt", 2, "bifrost-trade-infra", "b" * 40, "2026-12-03T06:30:00Z", [])
     assert "since" not in d and "until" not in d
+
+
+# 2026-12-06 (11-station/I61): owner_law drift went to the summary only; the law-scan route takes it since
+# platform 493a3075. One record per drifted row, clause LAW-1.1, ref names the row and why; none drifted is
+# a record with count 0 (the control), not a missing one.
+def test_owner_law_drift_is_a_record(monkeypatch):
+    import law_scan_records as m
+    rec = lambda rows: [r for r in _build_infra_only(monkeypatch, m, rows) if r["scan"] == "owner_law"]
+    got = rec([{"row": "23", "why": "CLAUDE.md no longer has: x"}])
+    assert len(got) == 1 and got[0]["count"] == 1
+    assert got[0]["records"][0] == {"file": "agent-config/OWNER_LAW.md", "clause": "LAW-1.1", "kind": "drift",
+                                    "ref": "23: CLAUDE.md no longer has: x"}
+    assert rec([])[0]["count"] == 0
+
+
+def _build_infra_only(monkeypatch, m, drift):
+    import pathlib
+    infra = pathlib.Path("/nonexistent/bifrost-trade-infra")
+    monkeypatch.setattr(m.rs, "repos", lambda: [infra])
+    monkeypatch.setattr(m.rs, "owner_law_drift", lambda: drift)
+    monkeypatch.setattr(m.rs, "owner_words", lambda: [])
+    monkeypatch.setattr(m.rs, "read_deferred", lambda: set())
+    monkeypatch.setattr(m, "head", lambda repo: "0" * 40)
+    monkeypatch.setattr(m, "reaches", lambda repo, since: False)
+    monkeypatch.setattr(m.debt_scan, "scan", lambda text: (None, []))
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: type("P", (), {"stdout": ""})())
+    return m.build(["bifrost-trade-infra"], None, 1, None, "2026-12-06T00:00:00Z")

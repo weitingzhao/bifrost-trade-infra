@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The four law scans as the metrics line's law-scan records, one per (scan, repository):
+"""The law scans as the metrics line's law-scan records, one per (scan, repository):
 POST /api/v1/readings/law-scan takes each as it is (LAW-8 三: the scans give raw records,
 the metrics line computes the reading).
 
@@ -129,6 +129,11 @@ def build(names, laws, days, end, now):
         _, recs = debt_scan.scan(text)
         items = [{"file": debt_scan.FILE, "clause": "LAW-9.7", "kind": ",".join(r["missing"]), "ref": r["td"]} for r in recs]
         out.append(record("debt", debt_scan.RULE, infra.name, head(infra), now, items))
+        # owner_law: OWNER_LAW.md rows marked 已落 whose landing sentence is gone or whose superseded
+        # sentence is back in a rule file (residual_scan.owner_law_drift; LAW-1.1). Target 0.
+        items = [{"file": "agent-config/OWNER_LAW.md", "clause": "LAW-1.1", "kind": "drift", "ref": f"{d['row']}: {d['why']}"}
+                 for d in rs.owner_law_drift()]
+        out.append(record("owner_law", rs.RULE_SHA, infra.name, head(infra), now, items))
     rule = label_scan.load_rule()
     for name, repo in repos.items():
         if not reaches(repo, since):
