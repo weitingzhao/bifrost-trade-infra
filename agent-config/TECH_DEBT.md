@@ -3613,18 +3613,6 @@
 - **防线**：同一测试；在 ci-platform 里单独跑一次无 race 的基准步骤。
 - **验收**：`go test -race -count=3 ./internal/agentrt/store/` 三次全绿；无 race 的专门运行仍守 1 秒。
 
-### TD-479
-
-**P3 · platform 落地 · 主线对账说明把缺的 outcome 写成 Go 的 `<nil>`（「Main reconciled: landed <nil>」）**
-
-- **状态**：未开始（2026-11-01，PROD R5:5.1 模块详情 09:10Z 看到）。
-- **领域**：`verification`
-- **证据**：`api/internal/agentrt/store/landing_reconcile.go:397-400` `appendMainRecord` 用 `fmt.Sprintf("Main reconciled: %v %v", r["kind"], r["outcome"])` 写事件正文；`:663` 的 `landed` 记录和 `:93` 的 `failed` 记录都没有 `outcome`，于是存进流里的文字是 `landed <nil>` / `failed <nil>`，Console 原样显示。
-- **影响**：Owner 看到的活动行里有程序内部的空值字样；已经存下的事件不会自己变。
-- **修法**：`appendMainRecord` 没有 outcome 时只写 kind（或写 `not recorded`）；Console 显示活动文字时对旧事件里的 `<nil>` 同样换成 `not recorded`。
-- **防线**：store 测试：`landed`、`failed` 两种记录的说明文字不含 `<nil>`；Console 格式化测试覆盖旧文字。
-- **验收**：测试通过；PROD 模块详情的 Recent activity 里不再出现 `<nil>`。
-
 ### TD-478
 
 **P2 · platform STG · STG 的 platform-api 内存上限 512Mi 低于启动峰值，启动后被 OOMKilled**
