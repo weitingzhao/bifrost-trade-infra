@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @caae8e247601 2026-12-06T02:27:18Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @6131e356 2026-12-06T03:46:14Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -66,7 +66,7 @@ Which step fails most · 问：失败在哪一步最多 · `#brief?b=ci-failures
 
 #### `lines-plan` · Every line: plan and progress
 Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少 · `#brief?b=lines-plan` · 归 ui
-- 易混 `plan-tiles`：问一条线做了多少给那条线的 plan-tiles
+- 易混 `plan-conclusion`：问一条线做了多少给那条线的 plan-conclusion
 
 #### `line-plan` · A line's plan and progress
 One line's plan page: goal, measures, needs you, in progress, done, debt, decisions · 问：计划怎么样；进展如何 · `#brief?b=line-plan&line=<line>` · 参数 line=required · 归 ui
@@ -98,7 +98,7 @@ Does the rule text agree with the registered law · 问：规矩文字和法对�
 
 ## `plan` · Plan
 
-How far a line's plan is, and what moves it · 整页 `#brief?b=line-plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
+How far a line's plan is, and what moves it · 整页 `#brief?preset=plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
 
 #### `plan-goal` · Goal
 What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
@@ -106,25 +106,14 @@ What the line is for, in its own words · 问：目标是什么 · `#brief?b=lin
 #### `plan-rounds` · Rounds
 The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui
 
-#### `plan-now` · Now
-What to keep in mind on this page now: what was sent and is still open, what got no answer, what the round still lacks, and the line's note · 问：现在怎么样；有什么要我留意的；离收还差什么 · `#brief?b=line-plan&line=<line>&part=now` · 参数 line=required · 归 ui
-
 #### `plan-note` · Line's note
 The line's newest note on its plan, in its own words: who wrote it, how long ago, and whether the ledger changed after it · 问：线自己怎么说；备注 · `#brief?b=plan-note&line=<line>` · 参数 line=required · 归 ui
-
-#### `plan-tiles` · At a glance
-How far the plan is, by the ledger's rule, and the eight measures · 问：做了多少；百分比 · `#brief?b=line-plan&line=<line>&part=tiles` · 参数 line=required · 归 ui
-- 易混 `lines-plan`：问整个项目各线做了多少给 lines-plan
 
 #### `plan-conclusion` · Conclusion
 How far the round (or goal, or line) is: the share of its items done, every item in one of six states, and how much of the line's work reached PROD · 问：做了多少；到哪了；结论 · `#brief?b=plan-conclusion&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-closing` · Closes when
 What the round going on needs to close: each standard it names and its state now, and the items that move it · 问：什么时候收；离收还差什么；收轮条件 · `#brief?b=plan-closing&line=<line>` · 参数 line=required · 归 ui
-
-#### `plan-stages` · How far it got
-Of the items with commits, how many have all of them on main, on STG and on PROD · 问：交付走到哪了；发出去多少 · `#brief?b=line-plan&line=<line>&part=stages` · 参数 line=required · 归 ui
-- 易混 `ci-flow`：问所有合进 main 的东西走到哪给 ci-flow
 
 #### `plan-rhythm` · Delivery rhythm
 When each item's commits reached main, STG and PROD, on one clock · 问：交付节奏；什么时候发的 · `#brief?b=line-plan&line=<line>&part=rhythm` · 参数 line=required · 归 ui
@@ -135,15 +124,8 @@ What is moving on the plan right now: the newest records first, and what each it
 #### `plan-idle` · Who is idle and why
 Which sessions of the line are working, waiting (on CI, the release window, another line, your card) or free, and why · 问：谁空着；谁在等什么 · `#brief?b=line-plan&line=<line>&part=idle` · 参数 line=required · 归 ui
 
-#### `plan-push` · Not moving
-What is not moving, grouped by what holds it, where to start, and a letter to send from the page · 问：什么卡住了；该催谁 · `#brief?b=line-plan&line=<line>&part=push` · 参数 line=required · 归 ui
-
 #### `plan-needs-you` · Needs you
 Cards and questions of this line open on the platform now · 问：有没有等我的 · `#brief?b=line-plan&line=<line>&part=needs-you` · 参数 line=required · 归 ui
-
-#### `plan-in-progress` · In progress
-What is being done, who is on it and when it last moved · 问：现在在做什么；谁在干活；是不是卡住了 · `#brief?b=line-plan&line=<line>&part=in-progress` · 参数 line=required · 归 ui
-- 易混 `ci-flow`：问整个 CI 的东西堵在哪给 ci-flow
 
 #### `plan-items` · Items
 Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood · 问：每件事在哪；哪些没人动；事项 · `#brief?b=plan-items&line=<line>` · 参数 line=required · 归 ui
@@ -151,17 +133,8 @@ Every item of the round once, grouped by state (waiting on you, nobody moving, w
 #### `plan-depends` · Depends on
 What the plan waits on (another item, another line) and what other lines hand to it · 问：依赖；等谁；卡在别人那 · `#brief?b=line-plan&line=<line>&part=depends` · 参数 line=required · 归 ui
 
-#### `plan-recent` · Recent
-What happened on the line in the last 24 hours · 问：昨晚做了什么；最近有什么动静 · `#brief?b=line-plan&line=<line>&part=recent` · 参数 line=required · 归 ui
-
-#### `plan-not-started` · Not started
-Items no commit names yet, and items with no Work key · 问：还有什么没做 · `#brief?b=line-plan&line=<line>&part=not-started` · 参数 line=required · 归 ui
-
 #### `plan-candidates` · Candidates
 Open items in no round yet, under a goal a round covers: what the next round may take · 问：下一轮可能做什么；还有哪些候选 · `#brief?b=line-plan&line=<line>&part=candidates` · 参数 line=required · 归 ui
-
-#### `plan-done` · Done
-Items the system reads done · 问：做完了哪些 · `#brief?b=line-plan&line=<line>&part=done` · 参数 line=required · 归 ui
 
 #### `plan-handed-out` · Handed out
 Task letters the line sent and received, and where each stands · 问：派出去的活怎么样了；哪些还没验 · `#brief?b=line-plan&line=<line>&part=handed-out` · 参数 line=required · 归 ui
@@ -198,8 +171,8 @@ Whether it went bad in the last days or has always been so · 问：过去几天
 
 #### `ci-flow` · Merge flow
 How far what landed on main got, and where it waits · 问：合进去的东西发出去了吗；堵在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow` · 参数 days=7, pipeline=all · 归 verification
-- 易混 `plan-stages`：问一条线的事项走到哪给 plan-stages
 - 易混 `services-reach`：问每个仓库差几个提交给 services-reach
+- 易混 `plan-items`：问一条线的事项走到哪给 plan-items
 
 #### `ci-failed-steps` · Where it fails
 Which step and which test fail · 问：CI 失败在哪一步；哪些测试在挂 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures` · 参数 days=7, pipeline=all · 归 verification
