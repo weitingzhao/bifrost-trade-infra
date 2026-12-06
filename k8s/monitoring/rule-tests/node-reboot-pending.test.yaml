@@ -26,8 +26,8 @@ tests:
               description: >-
                 Node node-overdue has had /var/run/reboot-required for
                 more than 14 days. This alert records the fact and does not
-                page. Reboot with scripts/k3s/rolling-reboot.sh --execute
-                --approval <id>.
+                page. Reboot one node at a time with scripts/k3s/node-reboot-card.sh
+                (cordon first).
 
   - name: reboot required for less than fourteen days stays silent
     interval: 1m
@@ -79,5 +79,5 @@ tests:
               description: >-
                 Node node-crossing has had /var/run/reboot-required for
                 more than 14 days. This alert records the fact and does not
-                page. Reboot with scripts/k3s/rolling-reboot.sh --execute
-                --approval <id>.
+                page. Reboot one node at a time with scripts/k3s/node-reboot-card.sh
+                (cordon first).

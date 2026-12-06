@@ -69,7 +69,7 @@ tests:
   - name: rolling reboot (cordoned before the drain, uncordoned after Ready) does not page
     interval: 1m
     input_series:
-      # rolling-reboot.sh: cordon at 20m, reboot, boot at 30m, uncordon at 40m.
+      # node-reboot-card.sh: cordon at 20m, reboot, boot at 30m, uncordon at 40m.
       - series: 'node_boot_time_seconds{instance="192.168.10.77:9100",job="node-exporter"}'
         values: '-86400x25 _x4 1800x70'
       - series: 'node_uname_info{instance="192.168.10.77:9100",job="node-exporter",nodename="ubt-k3s-05"}'

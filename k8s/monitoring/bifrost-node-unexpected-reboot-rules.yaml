@@ -1,7 +1,7 @@
 # W-38 (S0-14, the alert half of TD-288). A node booted within the last hour
 # and was not cordoned at any point in the last 90 minutes.
 #
-# Planned reboots go through scripts/k3s/rolling-reboot.sh, which cordons the
+# Planned reboots go through scripts/k3s/node-reboot-card.sh, which cordons the
 # node before the drain and uncordons it only after the node is Ready again, so
 # kube_node_spec_unschedulable is 1 across the boot. gpu-server stays cordoned
 # while it is powered off, so a wake is also planned. A reboot with no cordon
