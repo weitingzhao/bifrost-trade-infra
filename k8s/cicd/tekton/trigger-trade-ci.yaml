@@ -437,7 +437,7 @@ spec:
     # Succeeded ci-* run for the exact commit it pushes. A push that deletes a branch
     # (after = forty zeros) runs nothing. github-sync below stays main and tags only.
     # Platform attempt branches (agent/…) run no CI of their own (R5:5.7-1, platform-ci).
-    # L2: Python repos (Trade + Research + the plugins whose ruff and pytest pass on
+    # L2: Python repos (Trade + Research + the three plugins, whose ruff and pytest pass on
     # python:3.11 with core installed beside them). Plugins join for the CI run the signed
     # release rule asks of a PROD apply; push-main's CI_REPOS, which makes a green run a
     # condition of pushing, is a separate list and does not change with this one.
@@ -456,6 +456,7 @@ spec:
                 body.after != '0000000000000000000000000000000000000000' &&
                 body.repository.name in ['bifrost-trade-core', 'bifrost-trade-api',
                   'bifrost-trade-worker', 'bifrost-research',
+                  'bifrost-platform-plugin', 'bifrost-platform-plugin-market-data',
                   'bifrost-platform-plugin-flex-query']
             - name: overlays
               value:

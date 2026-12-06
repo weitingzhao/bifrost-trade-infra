@@ -63,6 +63,9 @@ def push(repo, ref, after=SHA, mirror=False):
         # 2026-12-06: plugin releases had no ci-* run, so every PROD apply of one became a card
         # (#920); flex-query passes ruff and pytest on python:3.11 and joins the python-ci list.
         ("bifrost-platform-plugin-flex-query", ["python-ci"]),
+        # The other two joined once their repos pinned ruff and skipped kubectl-only checks.
+        ("bifrost-platform-plugin", ["python-ci"]),
+        ("bifrost-platform-plugin-market-data", ["python-ci"]),
         ("bifrost-ui", ["frontend-ci-ui", "platform-ci-ui"]),
         ("bifrost-trade-infra", []),
         # 2026-11-24: bifrost-engine's CI (pipeline-ci-engine.yaml), R0C.
