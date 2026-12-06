@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v18 12-05
+  试点：CI 线（3-4-verify-release-ci）。 版本 v19 12-06
 ---
 
 # 用块回答进展
 
-版本 v18 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v19 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -46,6 +46,8 @@ description: >-
 别的块：读本目录的 `catalog.md`（从平台块登记生成，别手改）。`domain` 等参数、更多拼法、打开方式：读本目录的 `guide.md`。
 
 ## 自己的计划：一整圈（定 → 进系统 → 执行中更新 → 被问）
+
+怎么定一轮、派活、核结果、等待（推项目的做法）见 `line-owner-loop`；本节只讲台账怎么写。
 
 - 什么时候写台账（`put_ledger_entry`，只写自己线的）：接了新活、范围变了、等的人或期限变了、决定不做了。别的时候不写。
 - 事项 I 必填：`work`（Work 键，提交带同名 Work 尾注）；等人就写 `waiting_on` 和 `wait`（what、since、max_minutes、escalate_to）；用 `standards` 挂到它要推动的标准上。
