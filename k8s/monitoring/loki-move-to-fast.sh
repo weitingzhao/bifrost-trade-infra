@@ -10,6 +10,8 @@
 #   5. scale back to 1 and wait for the rollout
 #
 # Rerun: when the StatefulSet already uses loki-data-fast it only makes sure Loki is up and says so.
+# The waits add up to at most 25 minutes, inside the executor's 30-minute limit (a kill there skips the
+# trap and would leave Loki at 0 replicas).
 # On a failure before step 4 the StatefulSet goes back to 1 replica on the old claim (nothing changed there).
 # Rollback after the move: set the volume back to loki-data-nfs (the old PV is Retain and untouched);
 # logs written after the switch stay only on loki-data-fast.
@@ -21,7 +23,7 @@ claim() { k get sts loki -o jsonpath='{.spec.template.spec.volumes[?(@.name=="da
 
 up() {
   k scale sts loki --replicas=1
-  k rollout status sts/loki --timeout=600s
+  k rollout status sts/loki --timeout=300s
 }
 
 cur=$(claim)
@@ -51,7 +53,7 @@ spec:
 PVC
 i=0
 until [ "$(k get pvc loki-data-fast -o jsonpath='{.status.phase}')" = "Bound" ]; do
-  i=$((i + 1)); [ "$i" -le 60 ] || { echo "loki-move: loki-data-fast not Bound after 5 min"; exit 1; }
+  i=$((i + 1)); [ "$i" -le 24 ] || { echo "loki-move: loki-data-fast not Bound after 2 min"; exit 1; }
   sleep 5
 done
 
@@ -59,7 +61,7 @@ trap 'echo "loki-move: failed before the switch; Loki back on loki-data-nfs"; up
 k scale sts loki --replicas=0
 i=0
 while k get pod loki-0 >/dev/null 2>&1; do
-  i=$((i + 1)); [ "$i" -le 60 ] || { echo "loki-move: loki-0 still there after 5 min"; exit 1; }
+  i=$((i + 1)); [ "$i" -le 36 ] || { echo "loki-move: loki-0 still there after 3 min"; exit 1; }
   sleep 5
 done
 
@@ -74,7 +76,7 @@ metadata:
     app.kubernetes.io/name: loki-move-copy
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 1800
+  activeDeadlineSeconds: 900
   ttlSecondsAfterFinished: 604800
   template:
     spec:
@@ -139,7 +141,7 @@ while :; do
   bad=$(k get job loki-move-copy -o jsonpath='{.status.failed}')
   [ "${ok:-0}" -ge 1 ] && break
   [ "${bad:-0}" -ge 1 ] && { k logs job/loki-move-copy --tail=20 || true; echo "loki-move: copy failed"; exit 1; }
-  i=$((i + 1)); [ "$i" -le 360 ] || { echo "loki-move: copy not done after 30 min"; exit 1; }
+  i=$((i + 1)); [ "$i" -le 180 ] || { echo "loki-move: copy not done after 15 min"; exit 1; }
   sleep 5
 done
 k logs job/loki-move-copy --tail=3
