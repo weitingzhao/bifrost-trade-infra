@@ -258,6 +258,31 @@ class Desk(unittest.TestCase):
             self.assertFalse(list(pathlib.Path(t).glob('codex-w-*')))
             self.assertTrue((pathlib.Path(t) / 'work-desk' / 'session').read_text().startswith('local_'))
 
+    # 2026-12-05, coordinator letter m_01M94FTT93: asks to the desk stayed unread for a person, the desk
+    # mailbox read as an unheard thread and nobody answered. Now they go to the workshop's seat, then are acked.
+    def test_ask_is_forwarded_to_station_then_acknowledged(self):
+        calls = []
+        ask = {'message_id': 'm_ask', 'from': 'thread:local_x', 'type': 'ask', 'summary': 'how do I order?', 'text': 'details'}
+        dlv = {'message_id': 'm_dlv', 'from': 'thread:local_y', 'type': 'deliver', 'task_id': 'm_unknown', 'summary': 'x'}
+        note = {'message_id': 'm_note', 'from': 'controller', 'kind': 'note', 'summary': 'bus'}
+        def fake(c, s):
+            calls.extend(c)
+            return [{'tool': call['tool'], 'text': json.dumps(
+                {'tasks': []} if call['tool'] == 'list_tasks' else {'messages': [ask, dlv, note]}
+                if call['tool'] == 'wait_for_messages' else {'message_id': 'm_sent', 'ok': True})} for call in c]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
+             patch.object(wd, 'desk_session', return_value='desk'), patch.object(wd.cq, 'running', return_value=0):
+            wd.main(['--go', '--work', t])
+        tools = [c['tool'] for c in calls]
+        fwd = [c['args'] for c in calls if c['tool'] == 'send_message']
+        self.assertEqual(len(fwd), 1)
+        self.assertEqual((fwd[0]['to'], fwd[0]['refs']), ('roster:11-station', ['m_ask']))
+        self.assertIn('reply_to m_ask', fwd[0]['body'])
+        self.assertIn('details', fwd[0]['body'])
+        self.assertLess(tools.index('send_message'), tools.index('ack_messages'), 'forward before ack')
+        acked = next(c['args']['message_ids'] for c in calls if c['tool'] == 'ack_messages')
+        self.assertEqual(sorted(acked), ['m_ask', 'm_note'], 'an unrelayable deliver stays unread')
+
     # 2026-12-04 first local 4090 trial (I43): request_work stores acceptance as one bulleted string, and the
     # forward to the runner came out as "- - a"; each bullet must become one acceptance line.
     def test_bulleted_acceptance_string_splits_into_lines(self):

@@ -17,8 +17,10 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
 - Hard needs must fit this dispatch path: network and mcp_write are wired by dispatch.sh and its seat
   profile. Multi-repository and long-running service work have no desk contract yet; unsupported needs
   are reported before consuming quota. Budget and deadline text still travel with the brief.
-- a letter that is not an order is acknowledged and logged, except asks, helps, decides and delivers: those
-  stay unread for a person to answer, and so does a deliver the desk could not relay (it is tried again).
+- a letter that is not an order is acknowledged and logged. Asks, helps and decides need a person: the desk
+  forwards each to the workshop's seat (roster:11-station) with the sender and message id, then acknowledges it,
+  so the desk's own mailbox does not sit unread (2026-12-05: kept unread, they read as an unheard thread and
+  nobody answered). A deliver the desk could not relay stays unread and is tried again.
 
 A Codex that exits without handing back (it could not start a session, or died) is reported on the next
 tick: the desk sends the sender a deliver saying it was not executed, with the end of dispatch.log, so the
@@ -288,6 +290,19 @@ def relay_delivery(message, tasks, work, session, go):
     return task['state'] in ('claimed', 'returned', 'delivered', 'accepted')
 
 
+STATION = 'roster:11-station'
+
+
+def ask_forward(m):
+    """A letter that needs a person, passed on to the workshop's seat; the answer goes to the sender, not the desk."""
+    sender, mid = m.get('from', ''), m['message_id']
+    body = m.get('text') or m.get('body') or ''
+    return {'to': STATION, 'type': 'note', 'matter': 'station', 'refs': [mid],
+            'summary': f"desk mailbox: {sender} wrote ({m.get('type') or m.get('kind')}): {m.get('summary') or ''}"[:200],
+            'body': (f'Sent to the work desk, which only runs work orders. Answer {sender} directly '
+                     f'(reply_to {mid}).\n\n' + body)[:8000]}
+
+
 def alive(pid):
     """Whether pid is still a dispatch run (a reused pid that is not dispatch.sh or codex counts as gone)."""
     r = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True, text=True)
@@ -392,7 +407,10 @@ def main(argv=None):
             continue  # list_tasks, not an unread letter, decides whether a task is runnable
         elif parse_order(m)[1] != 'not a work order':
             orders.append(m)
-        elif m.get('type') not in ('deliver', 'ask', 'decide') and m.get('kind') not in ('ask', 'help'):
+        elif m.get('type') in ('ask', 'decide') or m.get('kind') in ('ask', 'help'):
+            follow.append({'tool': 'send_message', 'args': ask_forward(m)})
+            acks.append(m['message_id'])
+        elif m.get('type') != 'deliver':
             acks.append(m['message_id'])
     for m in orders:
         mid, sender = m['message_id'], m.get('from', '')
