@@ -128,6 +128,11 @@
       "taskspec_sha256": "3c93e970e327d5086879f007fcb706b377050048e516b03f6af843385b928171"
     },
     {
+      "pipeline": "bifrost-ci-platform",
+      "task": "test-mcp",
+      "taskspec_sha256": "26ad8c4c90bd66e607f626829b5657205f7f1bced72bc1ffcf77bf7924877d4c"
+    },
+    {
       "pipeline": "bifrost-ci-frontend",
       "task": "resolve-ui",
       "taskspec_sha256": "4ff7402666713512f7ac2e71b621e32417a784dcff3ad24d659db70a0135bbae"
