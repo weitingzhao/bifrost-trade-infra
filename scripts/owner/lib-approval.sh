@@ -1,4 +1,4 @@
-# Sourced by owner-run.sh and k3s/rolling-reboot.sh. Not run on its own.
+# Sourced by owner-run.sh. Not run on its own.
 #
 # Approval reads use the PROD viewer token. A run claims the approval with the
 # PROD admin token (PLATFORM_OWNER_RUN_TOKEN overrides it): the platform lets
