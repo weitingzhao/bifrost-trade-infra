@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @bc9e4c197b5a 2026-12-06T22:47:55Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @393f075a76ed 2026-12-06T22:59:59Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -102,6 +102,21 @@ What delivery left owed and which to pay back first: standards dated and not met
 #### `owed-list` · Owed list
 Every owed row, each with its source, line, due date or how long it is owed, now against target and a link back; overdue first, then by due date; filtered by source, due and line · 问：欠账清单；哪些过期了 · `#brief?preset=owed&line=<line>` · 参数 line=optional: without it every line, of=optional: plan, debt or scan, due=optional: overdue or week · 归 ui
 
+#### `audit-conclusion` · Verified
+Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded · 问：审计怎么样了；验没验；上了 PROD 的验过没有 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line, state=action | waiting | accepted | all (default), order=due (default) | line · 归 audit
+
+#### `audit-verdicts` · Judged, 7 days
+What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met · 问：审计判了什么；达到几件 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
+
+#### `audit-unasked` · Never asked
+Items on PROD that nobody asked the audit to check and no reading measures · 问：没人请验的；没核的 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
+
+#### `audit-desk` · Waiting on audit
+Tasks sent to the audit seat that are not delivered yet, and how long · 问：有没有单压在审计 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
+
+#### `audit-refused` · Rules refused, 7 days
+How often the hooks and the walls refused a change in the window, and which wall the most · 问：规则拦了几次 · `#brief?preset=verify&line=<line>` · 参数 days=7 · 归 audit
+
 ## `plan` · Plan
 
 How far a line's plan is, and what moves it · 整页 `#brief?preset=plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
@@ -135,6 +150,12 @@ Cards and questions of this line open on the platform now · 问：有没有等�
 
 #### `plan-items` · Items
 Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood · 问：每件事在哪；哪些没人动；事项 · `#brief?b=plan-items&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-push-today` · Push today
+What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask · 问：今天该推什么；该催谁；卡住的 · `#brief?b=plan-push-today&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-verifying` · Owed
+What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page · 问：验证中；上线了效果呢；什么时候看效果；欠着什么 · `#brief?b=line-plan&line=<line>&part=verifying` · 参数 line=required · 归 ui
 
 #### `plan-depends` · Depends on
 What the plan waits on (another item, another line) and what other lines hand to it · 问：依赖；等谁；卡在别人那 · `#brief?b=line-plan&line=<line>&part=depends` · 参数 line=required · 归 ui
@@ -199,26 +220,3 @@ Every agent session at work, its line, its letters and what it is on · 问：�
 #### `scene-lanes` · Delivery lanes
 Each delivery lane from main to PROD and where a change waits · 问：流水线；发布走到哪 · `#work?section=delivery` · 归 ui
 - 易混 `ci-flow`：问 CI 页的合并流给 ci-flow
-
-## 不属于任何成品的块
-
-#### `plan-push-today` · Push today
-What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask · 问：今天该推什么；该催谁；卡住的 · `#brief?b=plan-push-today&line=<line>` · 参数 line=required · 归 ui
-
-#### `plan-verifying` · Owed
-What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page · 问：验证中；上线了效果呢；什么时候看效果；欠着什么 · `#brief?b=line-plan&line=<line>&part=verifying` · 参数 line=required · 归 ui
-
-#### `audit-conclusion` · Verified
-Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded · 问：审计怎么样了；验没验；上了 PROD 的验过没有 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line, state=action | waiting | accepted | all (default), order=due (default) | line · 归 audit
-
-#### `audit-verdicts` · Judged, 7 days
-What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met · 问：审计判了什么；达到几件 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
-
-#### `audit-unasked` · Never asked
-Items on PROD that nobody asked the audit to check and no reading measures · 问：没人请验的；没核的 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
-
-#### `audit-desk` · Waiting on audit
-Tasks sent to the audit seat that are not delivered yet, and how long · 问：有没有单压在审计 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
-
-#### `audit-refused` · Rules refused, 7 days
-How often the hooks and the walls refused a change in the window, and which wall the most · 问：规则拦了几次 · `#brief?preset=verify&line=<line>` · 参数 days=7 · 归 audit
