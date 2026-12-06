@@ -5,23 +5,26 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v1 12-06
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v2 12-06
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v1 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v2 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
+v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次写入里 5 次纠错，卡的几处补进第 0、1、4 条和第 18、19 条。
 分工：本页讲「怎么推」；字段怎么写（id、parent、work、wait、request）、进度页怎么打开在 `progress-blocks`；
 跨线的催、汇总、提醒 ownership 在 `coordinator-role`。
 
 ## 一、定一轮
 
-1. 一个目标同一时间只有一个当前轮（`kind: round`、`parent` 写那个目标）。收轮标准 3–5 条（`kind: standard`），每条写预计达到的日子。
+0. 选事项前读正文，不照标题选。`get_ledger line=<线> open_only=true` 只给标题和状态：标题看着没做完的，可能早做完了；挂着的标准可能量的是已经下掉的东西。候选每条用 `get_ledger_entry` 读最新一版的 `text`、`work`、`standards`，再定进不进。`get_ledger parent=<目标>` 在大目标上会超出上限，先别用它挑事项。
+   新的 S、R 编号：在 `get_ledger line=<线>` 里找同一字母的最大号加一。拿不准就照写，号被占时回执会拒绝，并告诉你下一个空号。
+1. 一个目标同一时间只有一个当前轮（`kind: round`、`parent` 写那个目标）。收轮标准一般 3–5 条（`kind: standard`），每条写预计达到的日子。真有用的不到 3 条就少写，不凑数。
 2. 进轮的事项都要挂本轮的一条收轮标准（`standards`）；挂不上的不进这一轮，留作候选。
 3. 每条事项先分两类：上线就能判的（能力），上线后要观察一段才能判的（效果）。效果类在标准的 `measure` 里写观察多久。
-4. 收轮看交付：挂收轮标准的事项都上了 PROD 就收。效果类挂在目标上按到期日判，不拖住下一轮；下一轮里真依赖上一轮「管用」的那一条才等。
+4. 收轮只看交付：挂收轮标准的事项都交付了就收。走发版的，交付是上了 PROD；不走发版的（节点配置、治理文字、一次性操作），照事项自己的 `measure` 判，由审计线评。观察类的目标挂在目标上，按到期日判，不挡收轮；下一轮里真依赖上一轮「管用」的那一条才等。
 5. 别的线做的事项用 `includes` 收进本轮，或在自己的事项上写 `delivered_by`；不在自己台账里抄一份。
 
 ## 二、派活
@@ -48,6 +51,11 @@ description: >-
 16. 给他看页面，不手抄数；页面答不了的「为什么」写成页面说明（`put_brief_note`）。
 17. 给他的稿和图先自己过一遍再发。
 
+## 六、巡查
+
+18. 主人不轮询自己派出的活：等的东西有门铃、`wait` 到期提醒、交付信叫醒。
+19. 要定时看一圈（读口、页面、别的线的状态），交给低一档模型的会话去巡；它只在要判断的时候给主人发信，平常不发。
+
 ## 哪几条由系统在那一刻提醒（不靠记得读本页）
 
 | 条 | 谁做 | 现状 |
@@ -56,4 +64,5 @@ description: >-
 | 6 派出没人读就叫醒 | 8-2-comm-desk（自动叫醒） | 在做 |
 | 2、3 进轮没挂本轮标准、效果类没写观察期 | `put_ledger_entry` 回执的 hints（台账读写那块的主人） | 已提 |
 | 建好目标或轮那一刻回一张「接下来做什么」 | 同上，回执带本 Skill 的指针和本轮缺什么 | 已在跑（bifrost-platform@8caa9b5a） |
-| 14 等待成圈 | 台账读口 `structure`（字段上线后读它） | 已提 |
+| 14 等待成圈 | 台账读口 `structure`（`wait.on` 填了才算得出） | 已在跑（总览的 `seat_wait_pairs`、`wait_cycles`） |
+| 0 选事项要读正文 | 一个只带标题、状态、正文前几行的瘦读法（台账读口的主人） | 已提 |
