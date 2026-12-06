@@ -8,11 +8,16 @@ import json
 import os
 import pathlib
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+
+# 2026-12-05: the tests move HOME, which moved Python's user site too; on a Mac whose PyYAML is a --user install
+# every card test failed (the hook swallowed the ImportError and printed nothing). The hooks run keep the real one.
+USER_BASE = site.getuserbase()
 
 HERE = pathlib.Path(__file__).resolve().parent
 SID = 'local_test-seat'
@@ -49,6 +54,7 @@ class SeatCard(unittest.TestCase):
 
     def run_hook(self, payload, sid=SID):
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
+        env.setdefault('PYTHONUSERBASE', USER_BASE)
         env['HOME'] = str(self.tmp)
         env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
         env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
@@ -243,6 +249,7 @@ class SessionTitle(SeatCard):
     def run_raw(self, payload):
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_HOST_SESSION_ID'}
         env['CLAUDE_CODE_HOST_SESSION_ID'] = SID
+        env.setdefault('PYTHONUSERBASE', USER_BASE)
         env['HOME'] = str(self.tmp)
         env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
         env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
@@ -271,6 +278,7 @@ class CodexSeat(SeatCard):
     def run_codex(self, payload, thread):
         env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CODE_HOST_SESSION_ID', 'CODEX_THREAD_ID')}
         env['CODEX_THREAD_ID'] = thread
+        env.setdefault('PYTHONUSERBASE', USER_BASE)
         env['HOME'] = str(self.tmp)
         env['PLATFORM_REPORTER_TOKEN'] = 'fake-test-token'
         env['PLATFORM_VIEWER_TOKEN'] = 'fake-viewer-token'
@@ -417,7 +425,8 @@ class LedgerHint(unittest.TestCase):
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), HungPlatform)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        env = dict(os.environ, HOME=str(fixture.tmp), CLAUDE_CODE_HOST_SESSION_ID=SID,
+        env = dict(os.environ, HOME=str(fixture.tmp), PYTHONUSERBASE=os.environ.get('PYTHONUSERBASE', USER_BASE),
+                   CLAUDE_CODE_HOST_SESSION_ID=SID,
                    PLATFORM_REPORTER_TOKEN='fake-reporter', PLATFORM_VIEWER_TOKEN='fake-viewer',
                    PLATFORM_LINEAGE_URL=f'http://127.0.0.1:{server.server_port}')
         try:
