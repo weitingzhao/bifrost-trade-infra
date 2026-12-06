@@ -165,6 +165,53 @@ class Desk(unittest.TestCase):
                 self.assertEqual(wd.silent_exits([{**task, 'state': 'delivered'}], t, 'desk'), [])
                 self.assertEqual(len(wd.silent_exits([task], t, 'desk')), 1)
 
+    # 2026-12-05 TD-612 comparison: the station returned task m_01M94GCDC1 (stop at Docker, push instead);
+    # the desk acked the verdict as a note and the Codex never ran again for four hours.
+    def test_returned_task_resumes_its_codex_once(self):
+        mid = 'm_01M94GCDC1000000000000RETRN'
+        verdict = {'message_id': 'm_v1', 'from': 'thread:owner', 'task_id': mid, 'verdict': 'returned',
+                   'summary': 'no image build; commit and push'}
+        calls, spawned = [], []
+        def fake(c, s):
+            calls.extend(c)
+            return [{'tool': x['tool'], 'text': json.dumps({'tasks': [] } if x['tool'] == 'list_tasks'
+                    else {'messages': [verdict]} if x['tool'] == 'wait_for_messages' else {'message_id': 'm_x'})} for x in c]
+        with tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp', side_effect=fake), \
+             patch.object(wd, 'desk_session', return_value='desk'), patch.object(wd, 'alive', return_value=False), \
+             patch.object(wd.cq, 'running', return_value=0), \
+             patch.object(wd.subprocess, 'Popen', side_effect=lambda *a, **k: spawned.append((a, k)) or Mock(pid=4242)):
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            (d / 'dispatch.started').write_text('50928\n')
+            (d / 'dispatch.executor').write_text('thread:01a24907-1eb9-7833-a944-89978557fa2b\n')
+            wd.main(['--go', '--work', t])
+            self.assertEqual(len(spawned), 1)
+            args, kw = spawned[0]
+            self.assertEqual(args[0][:5], ['codex', '-p', 'bifrost-seat', 'exec', 'resume'])
+            self.assertIn('01a24907-1eb9-7833-a944-89978557fa2b', args[0])
+            self.assertIn('no image build', args[0][-1])
+            self.assertEqual(kw['cwd'], d)
+            self.assertTrue((d / 'dispatch.resumed-m_v1').exists())
+            acked = [c['args']['message_ids'] for c in calls if c['tool'] == 'ack_messages']
+            self.assertIn(['m_v1'], acked)
+            wd.main(['--go', '--work', t])  # same letter again: no second resume
+            self.assertEqual(len(spawned), 1)
+
+    # Control for the row above: a returned task the desk never ran, or whose run is still alive, starts nothing.
+    def test_returned_without_run_or_while_running_starts_nothing(self):
+        mid = 'm_01M94GCDC1000000000000RETR2'
+        verdict = {'message_id': 'm_v2', 'task_id': mid, 'verdict': 'returned', 'summary': 'x'}
+        with tempfile.TemporaryDirectory() as t, patch.object(wd.subprocess, 'Popen') as popen:
+            self.assertFalse(wd.resume_returned(verdict, t, True))
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            (d / 'dispatch.started').write_text('1\n')
+            (d / 'dispatch.executor').write_text('thread:abc\n')
+            with patch.object(wd, 'alive', return_value=True):
+                self.assertFalse(wd.resume_returned(verdict, t, True))
+            self.assertFalse(wd.resume_returned({**verdict, 'verdict': 'accepted'}, t, True))
+            popen.assert_not_called()
+
     # 2026-12-04 first local order: the runner's row is under temporary:, and the desk read only seats:.
     def test_local_session_comes_from_the_real_roster(self):
         self.assertTrue(wd.local_session(wd.INFRA / 'agent-config/charters/seats.yaml').startswith('local_'))

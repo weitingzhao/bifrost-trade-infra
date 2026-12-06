@@ -25,6 +25,8 @@ The desk uses its own session; the workshop's mailbox is never read or acknowled
 A Codex that exits without handing back (it could not start a session, or died) is reported on the next
 tick: the desk sends the sender a deliver saying it was not executed, with the end of dispatch.log, so the
 task reads delivered instead of staying claimed. dispatch.reported marks it sent once.
+A task its sender returns (verdict returned) goes back to the same Codex thread in the same run dir:
+codex exec resume <executor> with the return letter, once per return letter (dispatch.resumed-<message id>).
 
 Once a running Codex has printed its session id in dispatch.log, the desk sends one status letter on the
 task naming it (executor: thread:<id>, the 8-2 envelope), so the platform knows who works the task while
@@ -363,6 +365,43 @@ def silent_exits(tasks, work, session):
     return calls
 
 
+def resume_args(executor, text):
+    """The command that hands a return letter to the Codex thread that did the run, in its own run dir."""
+    return ['codex', '-p', 'bifrost-seat', 'exec', 'resume', '--skip-git-repo-check',
+            '-c', 'sandbox_workspace_write.network_access=true', executor.removeprefix('thread:'), text]
+
+
+def resume_returned(m, work, go):
+    """A returned verdict on a task this desk ran: resume its Codex thread with the letter. True when handled."""
+    mid = m.get('task_id')
+    if m.get('verdict') != 'returned' or not mid:
+        return False
+    d = run_dir(work, mid)
+    executor = d / 'dispatch.executor'
+    if not executor.exists():
+        return False
+    mark = d / f"dispatch.resumed-{m['message_id']}"
+    if mark.exists():
+        return True
+    started = d / 'dispatch.started'
+    try:
+        if started.exists() and alive(int(started.read_text().split()[0])):
+            return False  # still running: leave the letter unread and look again next tick
+    except (ValueError, IndexError):
+        pass
+    reason = '\n'.join(x for x in (m.get('summary'), m.get('text') or m.get('body')) if x)
+    text = ('Your sender returned this task (' + mid + '). Their letter:\n' + reason +
+            '\nFinish it in this directory and hand back again as BRIEF.md says (deliver with the same task_id).')
+    print(f'{mid}: returned; resuming {executor.read_text().strip()} in {d.name}')
+    if go:
+        with open(d / 'dispatch.log', 'a') as log:
+            process = subprocess.Popen(resume_args(executor.read_text().strip(), text), cwd=d,
+                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        started.write_text(str(process.pid) + '\n')
+        mark.write_text(str(process.pid) + '\n')
+    return True
+
+
 def desk_session(work):
     """The desk's own thread id, made once and kept in <work>/work-desk/session."""
     p = pathlib.Path(work) / 'work-desk' / 'session'
@@ -403,6 +442,9 @@ def main(argv=None):
     for m in msgs:
         if relay_delivery(m, tasks, a.work, session, a.go):
             acks.append(m['message_id'])
+        elif m.get('verdict') == 'returned' and m.get('task_id'):
+            if resume_returned(m, a.work, a.go):
+                acks.append(m['message_id'])
         elif m.get('type') == 'task':
             continue  # list_tasks, not an unread letter, decides whether a task is runnable
         elif parse_order(m)[1] != 'not a work order':
