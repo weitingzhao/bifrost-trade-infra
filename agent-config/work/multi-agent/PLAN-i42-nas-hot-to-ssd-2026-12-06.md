@@ -27,6 +27,10 @@ TD-444 第 5 步 11-03 备好的组，执行到哪了：
 
 ## 3. 每个卷的步骤（一卷一张卡，先 Alertmanager → Loki → Prometheus）
 
+> **12-06 改路线：只用命名空间里的对象，不建 PV。** 执行口的准入（`k8s/owner-exec/admission.yaml`）在集群级只放 PriorityClass 和 Node，下面这套静态 PV 的清单批了也跑不起来。改成：新卷用 nfs-fast 的动态 PVC（存储类本身是 Retain），拷贝 Job 直接挂两个 PVC。
+> - **Loki 先做**（不归 operator 管，换卷只改 StatefulSet 一处）：`k8s/monitoring/loki-data-fast-pvc.yaml` 和 `scripts/k3s/values-loki.yaml` 已改成 `loki-data-fast`；一次性搬迁是 `k8s/monitoring/loki-move-to-fast.sh`，整份放进执行卡：建 PVC → 缩到 0 → 以 10001 拷贝并比对 sha256 和目录树 → 改 StatefulSet 的 data 卷 → 起回。换卷之前任何一步失败都自动起回旧卷。回退：把 data 卷改回 `loki-data-nfs`（旧 PVC、旧 PV 都没动）。Loki 已从 gen.py 拿掉。
+> - **Alertmanager、Prometheus 随后**：PVC 名由 operator 定，先拷到一个暂存的动态 PVC，再删旧 PVC（旧 PV 是 Retain，数据不动）、按原名在 nfs-fast 上重建、拷回，最后改 CR 的存储类。清单还没写，下面第 1、4 步的静态 PV 写法作废。
+
 先小后大：Alertmanager 最小、停了影响最短，用它把整套手续走一遍。
 
 清单都由 `k8s/storage/nfs-fast/gen.py` 生成（monitoring 组：MON2 Alertmanager、LOKI、MON1 Prometheus），`render.py --groups monitoring` 填站点值（`NAS_IP`、`OLD_PV_MON1/MON2/LOKI`）。每卷的拷贝清单是 `monitoring/copy-<key>.yaml`：三对一次性 PV/PVC 都在 `default`，不碰正式的 PVC；`td444-copy-<key>-prepare`（root）在 `/volume2/k3s-fast` 下建目录并交给卷的 uid，root 被 NFS 压成 nobody 时它直接失败、不留东西；`td444-copy-<key>` 以卷的 uid 拷贝并比对。拷贝本身就证明了这个 uid 能写新目录，`probe-<key>.yaml` 不必再跑（MON1 的探针会按 subPath 建出空的 `prometheus-db`，让拷贝的「目标为空」检查失败）。

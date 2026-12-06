@@ -1,0 +1,19 @@
+# Loki's data on the NAS SSD volume (nfs-fast, dynamic, reclaim Retain), mounted at /var/loki by the
+# loki StatefulSet (scripts/k3s/values-loki.yaml: singleBinary.extraVolumes). It replaces loki-data-nfs
+# (nfs-hot, the HDD pool) under I42: the one-time move is k8s/monitoring/loki-move-to-fast.sh.
+# loki-data-nfs and its PV stay (reclaim Retain) as the rollback source until the move is verified.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: loki-data-fast
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: loki
+    app.kubernetes.io/component: single-binary
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-fast
+  resources:
+    requests:
+      storage: 20Gi

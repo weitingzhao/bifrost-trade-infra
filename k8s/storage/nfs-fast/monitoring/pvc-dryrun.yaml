@@ -41,21 +41,3 @@ spec:
   resources:
     requests:
       storage: 1Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: td444-dryrun-loki-data-nfs
-  namespace: monitoring
-  labels:
-    app.kubernetes.io/component: single-binary
-    app.kubernetes.io/name: loki
-spec:
-  accessModes:
-  - ReadWriteOnce
-  volumeMode: Filesystem
-  storageClassName: nfs-fast
-  volumeName: fast-monitoring-loki-data
-  resources:
-    requests:
-      storage: 20Gi

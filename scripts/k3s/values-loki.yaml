@@ -71,14 +71,16 @@ singleBinary:
   # ubt-k3s-05, and when 05 was shut down for a disk swap (2026-11-20) loki-0 sat Pending about
   # 14 hours and no logs were collected. The chart's volumeClaimTemplate would claim that same
   # PVC again, so persistence is off and the data volume is a PVC the repo owns
-  # (k8s/monitoring/loki-data-nfs-pvc.yaml), mounted where the chart mounts storage.
+  # (k8s/monitoring/loki-data-fast-pvc.yaml), mounted where the chart mounts storage.
   # storage-loki-0 and its PV are left as they are: the logs before 2026-11-20 are on 05's disk.
+  # I42: the claim moved from loki-data-nfs (nfs-hot, HDD) to loki-data-fast (nfs-fast, SSD);
+  # k8s/monitoring/loki-move-to-fast.sh copies the data and switches the live StatefulSet.
   persistence:
     enabled: false
   extraVolumes:
     - name: data
       persistentVolumeClaim:
-        claimName: loki-data-nfs
+        claimName: loki-data-fast
   extraVolumeMounts:
     - name: data
       mountPath: /var/loki

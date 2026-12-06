@@ -80,12 +80,7 @@ VOLUMES = [
          mode="ReadWriteOnce", size="1Gi", old_class="nfs-hot", pv="fast-monitoring-alertmanager-db",
          path=f"{FAST}/monitoring-alertmanager-db",
          probes=[(1000, 2000, 2000, "", "alertmanager-db")], copy=(1000, 2000)),
-    # Loki joined the NAS on 11-20 (k8s/monitoring/loki-data-nfs-pvc.yaml), after this table was written.
-    dict(key="LOKI", group="monitoring", ns="monitoring", name="loki-data-nfs",
-         labels={"app.kubernetes.io/component": "single-binary", "app.kubernetes.io/name": "loki"},
-         mode="ReadWriteOnce", size="20Gi", old_class="nfs-hot", pv="fast-monitoring-loki-data",
-         path=f"{FAST}/monitoring-loki-data",
-         probes=[(10001, 10001, 10001, "", None)], copy=(10001, 10001)),
+    # Loki is not here: its move needs no static PV (k8s/monitoring/loki-move-to-fast.sh, I42).
     dict(key="REG", group="reg", ns="cicd", name="registry-data",
          labels={"app": "registry", "bifrost.io/component": "registry"},
          mode="ReadWriteOnce", size="200Gi", old_class="nfs-cold", pv="fast-cicd-registry-data",

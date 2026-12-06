@@ -64,4 +64,4 @@ spec:
             severity: warning
           annotations:
             summary: "Loki has no ready replica"
-            description: "StatefulSet monitoring/loki has had no ready pod for 10 minutes: cluster logs are not being kept and cannot be recovered later. Check where loki-0 is scheduled and its volume (loki-data-nfs): kubectl -n monitoring describe pod loki-0."
+            description: "StatefulSet monitoring/loki has had no ready pod for 10 minutes: cluster logs are not being kept and cannot be recovered later. Check where loki-0 is scheduled and its volume (loki-data-fast): kubectl -n monitoring describe pod loki-0."
