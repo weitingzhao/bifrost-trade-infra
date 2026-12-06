@@ -300,23 +300,29 @@ spec:
                   except OSError:
                       return 'resolv.conf unreadable'
 
-              def opened(req, **kw):
+              def opened(req, patience=0, **kw):
                   """urlopen, tried again when the request never left: a name that did not resolve or a
                   refused connection (2026-11-19: land-pcs8m and land-grklw died on one DNS failure, and
                   the queue behind the first waited for its hour). A timeout is not retried: a merge may
-                  have happened."""
-                  for attempt in range(4):
+                  have happened. Four tries; with patience (seconds), tries go on, 30 s apart at most,
+                  until that long has passed (2026-12-06: the API server was down 34 minutes and
+                  land-6nlfl, land-mvptm gave up after one; their commits landed when pushed again)."""
+                  start, attempt = time.monotonic(), 0
+                  while True:
                       try:
                           return urllib.request.urlopen(req, **kw)
                       except urllib.error.HTTPError:
                           raise
                       except urllib.error.URLError as err:
-                          if attempt == 3 or not isinstance(err.reason, (socket.gaierror, ConnectionRefusedError)):
+                          waited = time.monotonic() - start
+                          if not isinstance(err.reason, (socket.gaierror, ConnectionRefusedError)) or \
+                                  (attempt >= 3 and waited >= patience):
                               raise
-                          print('%s: %s; trying again' % (req.full_url.split('?')[0], err.reason))
+                          print('%s: %s; trying again (%d s so far)' % (req.full_url.split('?')[0], err.reason, waited))
                           print('dns: %s pod=%s errno=%s %s' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                                 socket.gethostname(), getattr(err.reason, 'errno', None), resolver()))
-                          time.sleep(5 * (attempt + 1))
+                          time.sleep(min(5 * (attempt + 1), 30))
+                          attempt += 1
 
               def call(token, method, url, body=None):
                   data = None if body is None else json.dumps(body).encode()
@@ -380,7 +386,8 @@ spec:
                   ctx = ssl.create_default_context(cafile=SA + 'ca.crt')
                   req = urllib.request.Request(RUNS + '?labelSelector=tekton.dev%2Fpipeline%3D' + pipeline,
                                                headers={'Authorization': 'Bearer ' + token})
-                  with opened(req, context=ctx, timeout=30) as response:
+                  # The API server, not CI: wait up to 15 minutes for it to come back.
+                  with opened(req, patience=900, context=ctx, timeout=30) as response:
                       listing = json.load(response)
                   if listing.get('metadata', {}).get('continue'):
                       raise SystemExit('refused: the run list is paged; this check reads one page only')
