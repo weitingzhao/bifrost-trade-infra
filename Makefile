@@ -668,16 +668,6 @@ gpu-workloads-down:
 	@chmod +x scripts/k3s/gpu-workload.sh
 	KUBECONFIG=$(KUBECONFIG) ./scripts/k3s/gpu-workload.sh all-down
 
-# Step 3 — WOL wake + idle poweroff (runs on bootstrap by default)
-gpu-power-manager:
-	@chmod +x scripts/k3s/gpu-node-power-manager.sh
-	GPU_POWER_ENV=$(CURDIR)/config/gpu-node-power.env KUBECONFIG=$(KUBECONFIG) ./scripts/k3s/gpu-node-power-manager.sh
-
-gpu-install-power-manager:
-	@chmod +x scripts/k3s/install-gpu-power-manager.sh scripts/k3s/install-gpu-power-manager-remote.sh
-	@test -f config/gpu-node-power.env || cp config/gpu-node-power.env.example config/gpu-node-power.env
-	GPU_POWER_ENV=$(CURDIR)/config/gpu-node-power.env ./scripts/k3s/install-gpu-power-manager.sh
-
 # ── Cleanup ───────────────────────────────────────────────────────────────────
 
 # WARNING: prune removes Docker builder cache — avoid during active 2C signoff rebuild loops.

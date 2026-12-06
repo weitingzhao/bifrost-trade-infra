@@ -139,7 +139,7 @@
 
 目标：会动手的维护只由 PROD 的 platform-workers 做，本机与 STG 只观测。已做：本机停手（TD-130 第一步）、STG 不修 IB 也不写发布记录（TD-223）、页面不再触发维护、状态持久化（TD-196）。接着：PROD 自己探测、带时间戳的检查信号，只给 PROD 挂技能并先只报告，再逐项放开；备份只归 CNPG 与 backup-retry；不再清掉失败现场。
 
-项：TD-130, TD-283, TD-284, TD-286, TD-287, TD-288, TD-289, TD-296, TD-297, TD-299 · 已还：TD-276, TD-256, TD-257, TD-270, TD-271, TD-273, TD-275, TD-277, TD-278, TD-279, TD-280, TD-281, TD-282, TD-196, TD-223, TD-204, TD-253, TD-254, TD-255 · 11-05 清理移出：TD-272, TD-285（见 `CUT-r5-ledger-cleanup-2026-11-05.md`）
+项：TD-130, TD-283, TD-284, TD-286, TD-288, TD-289, TD-296, TD-297, TD-299 · 已还：TD-287, TD-276, TD-256, TD-257, TD-270, TD-271, TD-273, TD-275, TD-277, TD-278, TD-279, TD-280, TD-281, TD-282, TD-196, TD-223, TD-204, TD-253, TD-254, TD-255 · 11-05 清理移出：TD-272, TD-285（见 `CUT-r5-ledger-cleanup-2026-11-05.md`）
 
 ## 数据边界（接受并留座）
 
@@ -284,7 +284,6 @@
 | [TD-283](#td-283) | P3 | ops-platform | release.sh dev still restarts DEV with kubectl rollout restart, which the read-only Agent identity cannot do | 不用批 |
 | [TD-284](#td-284) | P3 | ops-platform | Plugin and pine image builds cannot be started through start_pipeline_run: no image tag, no workspaces, pine missing from the window map | 不用批 |
 | [TD-286](#td-286) | P2 | ops-platform | Approval notifications carry no short id or parameters and their delivery is not recorded; session, Console and phone are not one approval experience | 安全/凭据（要你批） |
-| [TD-287](#td-287) | P3 | ops-platform | The gpu-server power manager on ubt-k3s-01 has failed every poweroff since the node key changed and logs success; platform wake/poweroff have no SSH identity | 安全/凭据（要你批） |
 | [TD-288](#td-288) | P2 | infra | ubt-k3s-01, the sole control plane, went down without a shutdown on 10-10 and no boot since June recorded a clean shutdown; nothing alerts on an unplanned reboot | 不用批 |
 | [TD-289](#td-289) | P2 | infra | Prometheus, Alertmanager and Grafana keep their data in emptyDir: a node drain erases 10 days of metrics, the silences and Grafana's database | 安全/凭据（要你批） |
 | [TD-290](#td-290) | P3 | ops-platform | The retired remediation runner's ConfigMap cicd/bifrost-remediation-runner-stg-dockerfile is still in the cluster, and the supply check and the deliver phase list still name it | PROD 变更（要你批） |
@@ -1750,19 +1749,6 @@
 - **Ratchet**: notify test asserts number and params in the message; approvals store a delivery record.
 - 验收: the next C-tier request shows `#n`, action and environment on the phone and its delivery status in Console.
 - 审批 要批（设计）· 代价 M · 风险 low · repos: bifrost-platform
-
-### TD-287
-
-**P3 · ops-platform · The gpu-server power manager on ubt-k3s-01 has failed every poweroff since the node key changed and logs success; the platform's wake and poweroff actions have no SSH identity**
-
-- **状态**：未开始。2026-10-28 补记：平台 `wake_compute_node` 实测 502「exec: ssh: executable file not found」，当天改用 MacBook 直接发 WOL 唤醒；gpu-server 现在接受 node key（Owner 本机加的，TD-450），关机用 node key 手动 `sudo systemctl poweroff`。统筹建议的 GPU 第一个用途是每晚「告警与日志巡检摘要」（唤醒 → 本地模型读当天告警与错误日志出一页摘要 → 关机），第二个是包工队记忆的本地向量检索；前提是本条（按需开关机）加 NVIDIA device plugin、钉版本的 Ollama。排在 4.1 落地 S3 之后，方案待 Owner 过目。之前：未开始（归多 Agent 协作项目第 0 步「审批后由系统执行」：带外操作面上的执行者）。方案见 `work/multi-agent/S0-0-approved-execution-PLAN-2026-10-10.md`，实现在 S0-0c（W-50），等 W-42 合 main（决定 2026-10-10：执行卡 1–7 按推荐）
-- **领域**：`compute`
-- **Claim**: `bifrost-gpu-power-manager.service` (enabled, active on ubt-k3s-01) drains gpu-server after 30 idle minutes, then runs `ssh vision@192.168.10.60 'sudo -n systemctl poweroff'`. Since the node key change (W-33 step 3) .60 answers `Permission denied (publickey)`; the script discards the error (`2>/dev/null … || true`) and logs `Poweroff command sent` every ~33 minutes. gpu-server has been up since 2026-10-09 03:26Z with no workload (cordoned since 08-02, only DaemonSet pods, `ai` namespace empty). The service also runs on the sole control plane with that node's admin kubeconfig. The platform actions `wake_compute_node` (B) and `poweroff_compute_node` (D) SSH from platform-api, whose PROD pod has no SSH identity, so neither can work.
-- **Evidence**: `bifrost-trade-infra/scripts/k3s/gpu-node-power-manager.sh` `power_off_node`; node journal 2026-10-10 04:40:16Z `vision@192.168.10.60: Permission denied (publickey)` then `Poweroff command sent`; `bifrost-platform/api/internal/cluster/node_power.go:254`
-- **Fix**: one owner for gpu-server power, on the out-of-band operator plane (.50): WOL needs no credential; poweroff uses a dedicated key that .60 restricts to a forced `sudo -n systemctl poweroff` (from .50 only, no pty, no forwarding). Report the real exit status. Retire the unit on ubt-k3s-01 and route the two platform actions to that executor.
-- **Ratchet**: test that `power_off_node` fails (and does not log success) when ssh fails; `check_platform_maintenance.py` lists the power manager under exactly one runtime.
-- 验收: gpu-server idle for 30 minutes powers off; a Pending compute pod wakes it; the log shows the ssh exit status.
-- 审批 要批（钥匙与放置）· 代价 S · 风险 low · repos: bifrost-trade-infra, bifrost-platform
 
 ### TD-288
 

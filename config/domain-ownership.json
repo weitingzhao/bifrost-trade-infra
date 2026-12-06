@@ -387,13 +387,6 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): this table"
     },
-    "config/gpu-node-power.env.example": {
-      "domains": [
-        "compute"
-      ],
-      "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): GPU node power settings"
-    },
     "config/sessions.yaml.example": {
       "domains": [
         "compute"

@@ -12,7 +12,6 @@ k8s/overlays/platform-stg/secrets/
 k8s/overlays/platform-prod/secrets/
 k8s/data/secrets/bifrost-postgres-app.yaml
 config/config.yaml
-config/gpu-node-power.env
 
 # Docker
 *.pid
