@@ -71,7 +71,7 @@ VOLUMES = [
                  "prometheus": "kube-prometheus-stack-prometheus"},
          mode="ReadWriteOnce", size="30Gi", old_class="nfs-hot", pv="fast-monitoring-prometheus-db",
          path=f"{FAST}/monitoring-prometheus-db",
-         probes=[(1000, 2000, 2000, "", "prometheus-db")]),
+         probes=[(1000, 2000, 2000, "", "prometheus-db")], copy=(1000, 2000)),
     dict(key="MON2", group="monitoring", ns="monitoring",
          name="alertmanager-kube-prometheus-stack-alertmanager-db-alertmanager-kube-prometheus-stack-alertmanager-0",
          labels={"alertmanager": "kube-prometheus-stack-alertmanager",
@@ -79,7 +79,13 @@ VOLUMES = [
                  "app.kubernetes.io/managed-by": "prometheus-operator", "app.kubernetes.io/name": "alertmanager"},
          mode="ReadWriteOnce", size="1Gi", old_class="nfs-hot", pv="fast-monitoring-alertmanager-db",
          path=f"{FAST}/monitoring-alertmanager-db",
-         probes=[(1000, 2000, 2000, "", "alertmanager-db")]),
+         probes=[(1000, 2000, 2000, "", "alertmanager-db")], copy=(1000, 2000)),
+    # Loki joined the NAS on 11-20 (k8s/monitoring/loki-data-nfs-pvc.yaml), after this table was written.
+    dict(key="LOKI", group="monitoring", ns="monitoring", name="loki-data-nfs",
+         labels={"app.kubernetes.io/component": "single-binary", "app.kubernetes.io/name": "loki"},
+         mode="ReadWriteOnce", size="20Gi", old_class="nfs-hot", pv="fast-monitoring-loki-data",
+         path=f"{FAST}/monitoring-loki-data",
+         probes=[(10001, 10001, 10001, "", None)], copy=(10001, 10001)),
     dict(key="REG", group="reg", ns="cicd", name="registry-data",
          labels={"app": "registry", "bifrost.io/component": "registry"},
          mode="ReadWriteOnce", size="200Gi", old_class="nfs-cold", pv="fast-cicd-registry-data",
@@ -232,6 +238,105 @@ def probe_docs(v: dict) -> list[dict]:
     return docs
 
 
+HOT = "/volume1/k3s-hot"
+
+# The copy (I42, PLAN-i42-nas-hot-to-ssd-2026-12-06.md §3): with the writer stopped, a Job in the
+# cluster copies the old directory onto the new one over NFS, as the volume's own uid, and compares
+# a sha256 list of both; no root on the NAS. The prepare Job makes the new directory as root.
+PREPARE = r"""set -eu
+d="/mnt/fast/$COPY_DIR"
+test ! -e "$d" || { echo "td444-copy: $d exists; prepare runs once"; exit 1; }
+mkdir "$d"
+chown "$COPY_UID:$COPY_GID" "$d"
+chmod 0770 "$d"
+ls -lnd "$d"
+echo "td444-copy prepare ok $COPY_DIR"
+"""
+
+COPY = r"""set -eu
+cd /mnt/src
+test -z "$(ls -A /mnt/dst)" || { echo "td444-copy: the target is not empty"; exit 1; }
+cp -a . /mnt/dst/
+sums() { (cd "$1" && find . -type f -exec sha256sum {} + | sort -k2); }
+sums /mnt/src > /tmp/src.sums
+sums /mnt/dst > /tmp/dst.sums
+cmp /tmp/src.sums /tmp/dst.sums
+(cd /mnt/src && find . | sort) > /tmp/src.tree
+(cd /mnt/dst && find . | sort) > /tmp/dst.tree
+cmp /tmp/src.tree /tmp/dst.tree
+echo "files=$(wc -l < /tmp/src.sums) entries=$(wc -l < /tmp/src.tree) bytes=$(du -sk /mnt/dst | cut -f1)KiB"
+id
+echo "td444-copy ok $COPY_KEY"
+"""
+
+
+def copy_docs(v: dict) -> list[dict]:
+    """Prepare and copy Jobs for one volume, with their own throwaway PVs in default (§3 steps 1, 3)."""
+    k = v["key"].lower()
+    uid, gid = v["copy"]
+    lab = {"bifrost.io/td444-copy": "true", "bifrost.io/td444-group": v["group"]}
+    old_dir = f"{HOT}/{v['ns']}-{v['name']}-@OLD_PV_{v['key']}@"
+    new_dir = v["path"].rsplit("/", 1)[1]
+    root, src, dst = f"td444-fastroot-{k}", f"td444-src-{k}", f"td444-dst-{k}"
+    docs = []
+    for name, path, mode in ((root, FAST, "ReadWriteMany"), (src, old_dir, "ReadOnlyMany"),
+                             (dst, v["path"], "ReadWriteMany")):
+        p = pv(v, name, path, "default", name, "td444-copy", lab)
+        p["spec"]["accessModes"] = [mode]
+        docs.append(p)
+        c = pvc(v, name, "td444-copy", name, ns="default", labels=lab)
+        c["spec"]["accessModes"] = [mode]
+        docs.append(c)
+
+    def job(name, sc, script, env, mounts, volumes):
+        return {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": name, "namespace": "default", "labels": lab},
+            "spec": {
+                "backoffLimit": 0,
+                "activeDeadlineSeconds": 3600,
+                "ttlSecondsAfterFinished": 86400,
+                "template": {
+                    "metadata": {"labels": {"bifrost.io/td444-copy": "true"}},
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "automountServiceAccountToken": False,
+                        "securityContext": sc,
+                        "containers": [{
+                            "name": "copy",
+                            "image": PROBE_IMAGE,
+                            "command": ["/bin/sh", "-c", script],
+                            "env": [{"name": n, "value": val} for n, val in env],
+                            "securityContext": {"allowPrivilegeEscalation": False,
+                                                "capabilities": {"drop": ["ALL"], "add": ["CHOWN"]} if sc["runAsUser"] == 0
+                                                else {"drop": ["ALL"]}},
+                            "resources": {"requests": {"cpu": "100m", "memory": "64Mi"},
+                                          "limits": {"cpu": "1", "memory": "256Mi"}},
+                            "volumeMounts": mounts,
+                        }],
+                        "volumes": volumes,
+                    },
+                },
+            },
+        }
+
+    docs.append(job(f"td444-copy-{k}-prepare",
+                    {"runAsUser": 0, "runAsGroup": 0, "seccompProfile": {"type": "RuntimeDefault"}},
+                    PREPARE, [("COPY_DIR", new_dir), ("COPY_UID", str(uid)), ("COPY_GID", str(gid))],
+                    [{"name": "fast", "mountPath": "/mnt/fast"}],
+                    [{"name": "fast", "persistentVolumeClaim": {"claimName": root}}]))
+    docs.append(job(f"td444-copy-{k}",
+                    {"runAsUser": uid, "runAsGroup": gid, "runAsNonRoot": True,
+                     "seccompProfile": {"type": "RuntimeDefault"}},
+                    COPY, [("COPY_KEY", k)],
+                    [{"name": "src", "mountPath": "/mnt/src", "readOnly": True},
+                     {"name": "dst", "mountPath": "/mnt/dst"}],
+                    [{"name": "src", "persistentVolumeClaim": {"claimName": src, "readOnly": True}},
+                     {"name": "dst", "persistentVolumeClaim": {"claimName": dst}}]))
+    return docs
+
+
 def dump(docs: list[dict], section: str) -> str:
     body = "---\n".join(yaml.safe_dump(d, sort_keys=False, default_flow_style=False, width=1000) for d in docs)
     return HEADER.format(sec=section) + body
@@ -255,6 +360,8 @@ def render_all() -> dict[Path, str]:
                 [pvc(v, v["name"], v["old_class"], f"@OLD_PV_{v['key']}@") for v in old], "3.7 A / 3.6")
         for v in vols:  # one file per volume keeps every file under the 500-line ratchet
             files[d / f"probe-{v['key'].lower()}.yaml"] = dump(probe_docs(v), "3.5")
+            if v.get("copy"):
+                files[d / f"copy-{v['key'].lower()}.yaml"] = dump(copy_docs(v), "3 (I42 plan §3)")
         for v in vols:
             rec = v.get("recovery")
             if rec:

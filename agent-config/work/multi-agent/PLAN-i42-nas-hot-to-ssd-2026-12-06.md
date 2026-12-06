@@ -29,6 +29,8 @@ TD-444 第 5 步 11-03 备好的组，执行到哪了：
 
 先小后大：Alertmanager 最小、停了影响最短，用它把整套手续走一遍。
 
+清单都由 `k8s/storage/nfs-fast/gen.py` 生成（monitoring 组：MON2 Alertmanager、LOKI、MON1 Prometheus），`render.py --groups monitoring` 填站点值（`NAS_IP`、`OLD_PV_MON1/MON2/LOKI`）。每卷的拷贝清单是 `monitoring/copy-<key>.yaml`：三对一次性 PV/PVC 都在 `default`，不碰正式的 PVC；`td444-copy-<key>-prepare`（root）在 `/volume2/k3s-fast` 下建目录并交给卷的 uid，root 被 NFS 压成 nobody 时它直接失败、不留东西；`td444-copy-<key>` 以卷的 uid 拷贝并比对。拷贝本身就证明了这个 uid 能写新目录，`probe-<key>.yaml` 不必再跑（MON1 的探针会按 subPath 建出空的 `prometheus-db`，让拷贝的「目标为空」检查失败）。
+
 1. **准备（只增，B 级或 apply_manifest）**：应用 gen.py 已生成的 `fast-*` 静态 PV（Loki 先补进 gen.py 的 VOLUMES，key `LOKI`）；再加一个只读的「源」静态 PV/PVC，指向旧目录 `/volume1/k3s-hot/<旧目录>`，ReadOnlyMany。
 2. **停写**：Alertmanager / Prometheus 改 CR 的 `replicas: 0`，Loki 把 StatefulSet 缩到 0（都走 git + Argo 同步）。停写期间：Prometheus 停抓数（看板和告警断档），Alertmanager 断时告警不发，Loki 不收日志（Alloy 会缓冲一段）。
 3. **拷贝 Job**：挂源（只读）和新卷，`cp -a` 后跑核对：文件数、总字节、逐文件 sha256 清单一致；Prometheus 另核 `chunks_head`、各 block 的 `meta.json` 都在。结果写进 Job 日志。

@@ -94,6 +94,29 @@ class Manifests(unittest.TestCase):
                                  "@PROBE_NODE_A@" if role == "w" else "@PROBE_NODE_B@")
                 self.assertEqual(j["metadata"]["namespace"], "default")
 
+    # 12-06, I42: the hot volumes move by a Job in the cluster instead of root on the NAS; the
+    # source must be the claim's own provisioner directory, mounted read-only, the copy must run as
+    # the volume's uid, and nothing may touch the live claims (all of it lives in default).
+    def test_copy_reads_the_old_directory_and_writes_only_the_new_one(self):
+        for v in gen.VOLUMES:
+            if not v.get("copy"):
+                continue
+            k = v["key"].lower()
+            ds = docs(HERE / v["group"] / f"copy-{k}.yaml")
+            pvs = {d["metadata"]["name"]: d for d in ds if d["kind"] == "PersistentVolume"}
+            self.assertEqual(pvs[f"td444-src-{k}"]["spec"]["nfs"]["path"],
+                             f"/volume1/k3s-hot/{v['ns']}-{v['name']}-@OLD_PV_{v['key']}@")
+            self.assertEqual(pvs[f"td444-src-{k}"]["spec"]["accessModes"], ["ReadOnlyMany"])
+            self.assertEqual(pvs[f"td444-dst-{k}"]["spec"]["nfs"]["path"], v["path"])
+            for d in ds:
+                self.assertIn(d["metadata"].get("namespace", "default"), ("default",), d["metadata"]["name"])
+            copy = next(d for d in ds if d["kind"] == "Job" and d["metadata"]["name"] == f"td444-copy-{k}")
+            spec = copy["spec"]["template"]["spec"]
+            self.assertEqual((spec["securityContext"]["runAsUser"], spec["securityContext"]["runAsGroup"]), v["copy"])
+            src = next(m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "src")
+            self.assertTrue(src["readOnly"])
+            self.assertTrue(next(x for x in spec["volumes"] if x["name"] == "src")["persistentVolumeClaim"]["readOnly"])
+
     def test_no_private_values_in_repository_files(self):
         for p in HERE.rglob("*"):
             if p.is_file() and p.suffix in (".yaml", ".py", ".md", ".example"):
