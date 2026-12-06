@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @b708eaf4ee5e 2026-12-05T23:33:32Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @caae8e247601 2026-12-06T02:27:18Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -80,6 +80,21 @@ Whether each line is awake and working, and on what · 问：各线在干吗；�
 
 #### `brief-use` · How much the brief is used, by block and face
 Which blocks agents and the Console read, and how often · 问：brief 用了多少；哪些块有人看 · `#brief?b=brief-use` · 参数 days=7 · 归 ui
+
+#### `station-conclusion` · Station
+Does anyone wait on the station, and has what it hands out arrived and worked · 问：工坊顺不顺；有没有要我管的 · `#brief?b=station-conclusion&line=11-station` · 参数 days=7 · 归 station
+
+#### `station-desk` · Desk
+Tasks and letters waiting on the station, and how long · 问：有没有单压在工坊；工坊压了多久 · `#brief?b=station-desk&line=11-station` · 参数 days=7 · 归 station
+
+#### `station-doorbell` · Doorbell
+Do letters reach the sessions: who has mail and no sign of life · 问：信送得到吗；哪些会话门铃没挂 · `#brief?b=station-doorbell&line=11-station` · 参数 days=7 · 归 station
+
+#### `station-hints` · Hints and refusals
+How often the hooks hinted and refused, by rule and by hint · 问：钩子提示了多少次；拦了多少次 · `#brief?b=station-hints&line=11-station` · 参数 days=7 · 归 station
+
+#### `station-law-text` · Law text
+Does the rule text agree with the registered law · 问：规矩文字和法对得上吗 · `#brief?b=station-law-text&line=11-station` · 参数 days=7 · 归 station
 
 ## `plan` · Plan
 
