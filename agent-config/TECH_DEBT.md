@@ -3401,15 +3401,15 @@
 
 ### TD-620
 
-**P2 · cicd · platform 钉住的 infra 停在 b2bf087e（落后 500 多个提交）；挪不动，因为 platform 的「硬编码事实」已经超过 infra 现在的基线**
+**P3 · cicd · platform 钉住的 infra（`bifrost.units.yaml`，advance: manual）落后多少没有读数，落后了没人看见**
 
-- **状态**：未开始（2026-12-06 记）。
+- **状态**：一半已修（2026-12-06）。钉子从 `b2bf087e`（落后 500 多个提交）挪到 infra `976ad353`，`pythonCIRepos` 加上三个插件，两件事在同一次合入里落地（platform `addcdf8d`）；之前先把 platform 的硬编码事实从 141 降到基线 131（同一次合入的前一个提交）。剩下防线没做。
 - **领域**：`delivery`
-- **证据**：platform `bifrost.units.yaml:26` 把 infra 钉在 `b2bf087e`（advance: manual），platform CI 的 code-health 和跨仓库对照测试都读这个钉，不读 infra main。12-06 infra `3c773412`、`92bccbc8` 把三个插件仓库加进 python-ci 触发器（I37）以后，platform `api/internal/delivery/ci_run.go:15` 的 `pythonCIRepos` 要跟着加，`TestPythonCIRepoFilterEquivalence` 才对得上；而 platform 提交 `9e8e37a4` 把钉挪到 infra `66f3e43f` 时，code-health 判红：hard-coded facts 151 > 基线 131（ci-platform-hqqwj）。这个基线是 infra `b64d1da8`（12-02）从 165 降到 131 的，platform 后来又涨回 151；旧钉读的还是 165，所以一直没人看见。
-- **影响**：platform 的 `pythonCIRepos` 只能停在 4 个仓库：`start_pipeline_run` 不能给插件提交手动起 bifrost-ci-python（webhook 起的照常）。谁下次挪钉，同时撞上这两件事；钉越久不挪，platform CI 测的 infra 离真实的越远。
-- **修法**：先把 platform 的硬编码事实降回 131 以下（`agent-config/scripts/code-health/scan.sh` 指标 5 列出的那些行，搬进读口或 token），再在同一个 platform 提交里改 `pythonCIRepos`（加三个插件）并把钉挪到 infra main 头。
-- **防线**：钉的年龄要有读数（钉落后 infra main 多少个提交、多少天），超过一个窗口就提醒挪；没有之前，这条靠本条目。
-- **验收**：platform 一个提交同时把钉挪到含 `92bccbc8` 的 infra 提交、`pythonCIRepos` 含三个插件，ci-platform 全绿。
+- **证据**：钉子停在 `b2bf087e` 期间，platform CI 的 code-health 一直读旧基线 165，看不见 infra 12-02 已经把基线降到 131；跨仓库对照测试也对着三周前的 infra 跑。12-06 挪钉时两件事一起撞上，前两次合入被拒（`134def31`、`9e8e37a4`）。
+- **影响**：钉子是手动挪的，还会再落后；落后越久，platform CI 测的 infra 离真实的越远，下次挪钉一次撞上的事越多。
+- **修法**：给钉子的年龄一个读数：落后 infra main 多少个提交、多少天，放到 CI 页；超过一周提醒挪。
+- **防线**：就是上面这个读数；做完之前靠本条目。
+- **验收**：CI 页能看到 platform 的 infra 钉落后多少。
 
 ### TD-565
 
