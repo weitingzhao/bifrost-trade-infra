@@ -3,6 +3,17 @@
 # platform-bin/ with a Go cache kept between deliveries, so kaniko no longer
 # compiles from nothing. Same binaries and same runtime layer as
 # Dockerfile.platform-api-stg, which stays for builds without that step.
+# The MCP tools' text for platform-api (TD-612): api/internal/mcp/tools.json holds each tool's structure only;
+# descriptions, parameters and consequence notes are dumped here from the same clone's MCP registrations and
+# never committed. platform-api reads the file PLATFORM_MCP_TOOL_TEXT names (api/internal/mcp/tooltext.go).
+# A dump that fails or writes nothing fails the build.
+FROM node:22-alpine AS tooltext
+WORKDIR /src/mcp/platform
+COPY bifrost-platform/mcp/platform/package.json bifrost-platform/mcp/platform/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY bifrost-platform/mcp/platform/ ./
+RUN MCP_DUMP_TOOL_TEXT=/mcp-tool-text.json MCP_BRIDGE_FOCUS= npx tsx src/index.ts && test -s /mcp-tool-text.json
+
 FROM alpine:3.20 AS tools
 # kubectl for the commands owner-exec runs: the cluster's minor version, pinned by checksum.
 RUN wget -q -O /kubectl https://dl.k8s.io/release/v1.35.5/bin/linux/amd64/kubectl \
@@ -37,6 +48,8 @@ COPY --from=tools /charts /opt/charts
 # (bifrost-platform api/internal/config/bundled.go).
 COPY bifrost-platform/config/topology.yaml bifrost-platform/config/agent-tasks.yaml bifrost-platform/config/sessions-catalog.yaml bifrost-platform/config/ops-context.yaml bifrost-platform/config/release-rules.yaml bifrost-platform/config/running-images.yaml /app/bundled-config/
 ENV PLATFORM_BUNDLED_CONFIG_DIR=/app/bundled-config
+COPY --from=tooltext /mcp-tool-text.json /app/mcp-tool-text.json
+ENV PLATFORM_MCP_TOOL_TEXT=/app/mcp-tool-text.json
 ENV PLATFORM_CONFIG=/app/config/environments.yaml
 WORKDIR /app
 
