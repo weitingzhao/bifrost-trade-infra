@@ -3399,7 +3399,7 @@
 - **防线**：`agent-guard/test.js` 加用例：bdev 的一次性会话放行，手工长跑照旧拦。
 - **验收**：一个会话用它起一套实例、用内置浏览器在 localhost 批一张测试卡，结束后端口和状态目录都没有残留。
 
-### TD-619
+### TD-620
 
 **P2 · cicd · platform 钉住的 infra 停在 b2bf087e（落后 500 多个提交）；挪不动，因为 platform 的「硬编码事实」已经超过 infra 现在的基线**
 
@@ -3410,18 +3410,6 @@
 - **修法**：先把 platform 的硬编码事实降回 131 以下（`agent-config/scripts/code-health/scan.sh` 指标 5 列出的那些行，搬进读口或 token），再在同一个 platform 提交里改 `pythonCIRepos`（加三个插件）并把钉挪到 infra main 头。
 - **防线**：钉的年龄要有读数（钉落后 infra main 多少个提交、多少天），超过一个窗口就提醒挪；没有之前，这条靠本条目。
 - **验收**：platform 一个提交同时把钉挪到含 `92bccbc8` 的 infra 提交、`pythonCIRepos` 含三个插件，ci-platform 全绿。
-
-### TD-559
-
-**P2 · cicd · platform 仓库里有一份 infra CI 流水线定义的副本，改 infra 的 CI 流水线要两个仓库同时动**
-
-- **状态**：未开始（2026-11-13 记，land-all 线两次撞上、两次绕开）。
-- **领域**：`delivery`
-- **证据**：platform `api/internal/delivery/infra_run_test.go:168`（`TestInfraPipelineDeclarationsStayCurrent`）拿 `api/internal/delivery/testdata/infra_pipelines.yaml` 和 infra 现在的 `k8s/cicd/tekton/pipeline-ci-infra.yaml` 逐字比；`run_contract_test.go:189`（`TestCIRunTriggerEquivalence`）要求 `trigger-trade-ci.yaml` 里给 `bifrost-ci-infra` 的运行参数和平台自己起运行时一模一样。platform 的 CI 取 infra 的 main 一起跑。11-13 给触发器模板加一个参数、改流水线里一个任务的接线，这两条分别红。
-- **影响**：infra 这边先进 main，platform 的 CI 就红，要等 platform 再落一次更新副本；而 platform 那次改动在 infra 进 main 之前又绿不了。两个仓库互相卡，中间 platform 的落地全停。11-13 的绕法是两处都不碰，把逻辑放进 `task-ci-infra-clone.yaml`（任务文件平台没有副本）。
-- **修法**：平台不存副本，测试时直接读并排检出的 infra 文件来生成期望值；或者把「平台起的运行等于触发器起的运行」改成只比平台自己会传的那几个参数。
-- **防线**：修完后那条逐字比的测试就是要删的东西；留下的契约测试只比平台传的参数。
-- **验收**：只改 infra 的 `pipeline-ci-infra.yaml`（加一个带默认值的参数），platform 的 CI 不红。
 
 ### TD-565
 
@@ -3498,7 +3486,7 @@
 - **状态**：未开始（2026-11-13 记）。
 - **证据**：`k8s/cicd/tekton/trigger-trade-ci.yaml` 的 `platform-ci-ready`：它存在只为了让 `ready/` 的运行不带 `base`（跑整套）。infra 11-13 的做法是 CI 自己认出「这个提交是某条 `ready/` 分支的头」（`task-ci-infra-clone.yaml`），不需要单独的触发器。
 - **影响**：每接一个有自己 CI 流水线的仓库，都可能再加一个这样的触发器。
-- **修法**：platform 的 CI 照 infra 的办法自己认 `ready/`，删掉 `platform-ci-ready`，`platform-ci` 不再排除 `ready/`。要等：动的是 `pipeline-ci-platform.yaml`，和 CI 根治那条线（ci-w1）排先后；平台里有它的运行参数契约测试（TD-559），先修那条更顺。
+- **修法**：platform 的 CI 照 infra 的办法自己认 `ready/`，删掉 `platform-ci-ready`，`platform-ci` 不再排除 `ready/`。要等：动的是 `pipeline-ci-platform.yaml`，和 CI 根治那条线（ci-w1）排先后；平台的运行参数契约测试只比平台自己传的参数（TD-559，2026-12-06 关），改 `pipeline-ci-platform.yaml` 不再要两个仓库同时动。
 - **防线**：`scripts/landing/test_land.py` 加一条：触发器里没有名字带 `ready` 的 CI 触发器。
 - **验收**：platform 推一次 `ready/`，只起一个 CI 运行和一个落地运行，CI 是整套。
 
