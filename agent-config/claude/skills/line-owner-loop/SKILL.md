@@ -5,12 +5,12 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v2 12-06
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v3 12-06
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v2 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v3 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
 v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次写入里 5 次纠错，卡的几处补进第 0、1、4 条和第 18、19 条。
@@ -19,7 +19,7 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 
 ## 一、定一轮
 
-0. 选事项前读正文，不照标题选。`get_ledger line=<线> open_only=true` 只给标题和状态：标题看着没做完的，可能早做完了；挂着的标准可能量的是已经下掉的东西。候选每条用 `get_ledger_entry` 读最新一版的 `text`、`work`、`standards`，再定进不进。`get_ledger parent=<目标>` 在大目标上会超出上限，先别用它挑事项。
+0. 选事项前读正文，不照标题选：标题看着没做完的，可能早做完了；挂着的标准可能量的是已经下掉的东西。用 `get_ledger line=<线> parent=<目标> brief=true`（也可以加 `open_only=true`）：每条事项带状态、`work`、`standards` 和正文前 200 字，标准带 `measure` 和读数状态。定进不进时，拿不准的那几条再用 `get_ledger_entry` 读全文。不带 `brief` 的整页，大目标会超出上限。
    新的 S、R 编号：在 `get_ledger line=<线>` 里找同一字母的最大号加一。拿不准就照写，号被占时回执会拒绝，并告诉你下一个空号。
 1. 一个目标同一时间只有一个当前轮（`kind: round`、`parent` 写那个目标）。收轮标准一般 3–5 条（`kind: standard`），每条写预计达到的日子。真有用的不到 3 条就少写，不凑数。
 2. 进轮的事项都要挂本轮的一条收轮标准（`standards`）；挂不上的不进这一轮，留作候选。
@@ -65,4 +65,4 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 | 2、3 进轮没挂本轮标准、效果类没写观察期 | `put_ledger_entry` 回执的 hints（台账读写那块的主人） | 已提 |
 | 建好目标或轮那一刻回一张「接下来做什么」 | 同上，回执带本 Skill 的指针和本轮缺什么 | 已在跑（bifrost-platform@8caa9b5a） |
 | 14 等待成圈 | 台账读口 `structure`（`wait.on` 填了才算得出） | 已在跑（总览的 `seat_wait_pairs`、`wait_cycles`） |
-| 0 选事项要读正文 | 一个只带标题、状态、正文前几行的瘦读法（台账读口的主人） | 已提 |
+| 0 选事项要读正文 | `get_ledger brief=true`（5-approvals） | 已在跑（bifrost-platform@7fa786a6；6-compute/G2 整页 6.4 万字符，brief 1.0 万） |
