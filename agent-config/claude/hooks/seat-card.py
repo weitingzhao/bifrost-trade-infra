@@ -27,6 +27,7 @@ import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -230,19 +231,29 @@ def reporter_token():
         return ''
 
 
+def hooks_host():
+    """This machine's short name, as the platform takes a host: letters, digits and _.- only."""
+    return re.sub(r'[^A-Za-z0-9_.-]', '-', socket.gethostname().split('.')[0])[:48] or 'unknown'
+
+
 def record_hint(hint, session_id, timeout=1.5):
     """Record one hint a probe gave (POST /api/v1/bus/guard-hints, event guard.hint.recorded), so its count is
     read from the platform rather than from transcripts on one machine (LAW-8; 10-cockpit/G2 standard six).
     Only the kind and the session go: never the command or the ledger text. Needs the reporter token; every
-    failure is silent, and the caller bounds the time."""
+    failure is silent, and the caller bounds the time.
+
+    The writer is this host's hooks (X-Bifrost-Session hooks-<host>), not the session: a session's thread
+    belongs to the token it first wrote with (its MCP's), so the reporter token writing as it was refused
+    with 400 and nothing was ever recorded (12-05, 0 hints on PROD). The session stays in the body."""
     tok = reporter_token()
     if not tok or not session_id:
         return
-    body = json.dumps({'hint': hint, 'session': session_id,
+    host = hooks_host()
+    body = json.dumps({'hint': hint, 'session': session_id, 'host': host,
                        'hinted_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}).encode()
     req = urllib.request.Request(f'{PLATFORM_URL}/api/v1/bus/guard-hints', data=body, method='POST',
                                  headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json',
-                                          'X-Bifrost-Session': session_id})
+                                          'X-Bifrost-Session': f'hooks-{host}'})
     try:
         urllib.request.urlopen(req, timeout=timeout).close()
     except Exception:

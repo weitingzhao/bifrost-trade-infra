@@ -46,6 +46,7 @@ class LedgerStopHint(unittest.TestCase):
         self.doc = {'items': [], 'done': {'count': 0, 'recent': []}}
         self.requests = []
         self.posts = []
+        self.post_writers = []
         self.delay = 0
         self.trickle = False
         fixture = self
@@ -67,6 +68,7 @@ class LedgerStopHint(unittest.TestCase):
                     pass
 
             def do_POST(self):
+                fixture.post_writers.append(self.headers.get('X-Bifrost-Session'))
                 fixture.posts.append((self.path, self.headers.get('Authorization'),
                                       json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
                 self.send_response(202)
@@ -173,6 +175,13 @@ class LedgerStopHint(unittest.TestCase):
         self.assertEqual(sorted((p, a, b['hint'], b['session']) for p, a, b in self.posts),
                          [('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-unchanged', SID),
                           ('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-wait-overdue', SID)])
+        # 2026-12-05, PROD read 0 hints all day: the reporter token wrote as the session's thread, which belongs to
+        # the session's MCP token, and every post was refused with 400. The writer is the host's hooks, never the session.
+        self.assertEqual(len(self.post_writers), 2)
+        for w in self.post_writers:
+            self.assertTrue(w.startswith('hooks-'), w)
+            self.assertNotEqual(w, SID)
+        self.assertTrue(all(b.get('host') for _, _, b in self.posts))
 
     # 2026-12-05, sample 10-cockpit/I91 (wait past its time): the ledger reads an overdue wait as warn, and the
     # hook that only took boundary never gave this hint (0 times across local transcripts). A pending item is the control.
