@@ -1,0 +1,56 @@
+# I42：剩下的热写从 NAS 机械盘搬到 SSD（TD-444 第 5 步收尾，R5:5.13）
+
+Foundation（0-foundation-decouple/I42），2026-12-06。读数都是当天 11:53 CT 的临时读数，口径未固定。
+
+## 1. 现状（实测）
+
+TD-444 第 5 步 11-03 备好的组，执行到哪了：
+
+| 组（gen.py / runbook §4） | 内容 | 现状 |
+|---|---|---|
+| 1 | nfs-fast 存储类、provisioner | 做完：ci-build-cache、deliver-build-cache 在 nfs-fast |
+| 2a / 2b | 逻辑备份、Gitea、集群状态、Finance 备份热副本 | 做完：静态 PV `fast-*` 在 `/volume2/k3s-fast` |
+| 3 | Prometheus、Alertmanager | **没做**：仍是 nfs-hot（`/volume1/k3s-hot`） |
+| 4 | registry | **没做**：nfs-cold，315 GB |
+| 5.2 | 行情归档每晚副本 | 没应用（TD-591） |
+| 6 | MinIO | 做完：NAS 上的 MinIO 数据目录是 `/volume2/minio-backup/data`（`k8s/data/minio/nas/compose.yaml:41`） |
+| — | Loki | 不在 gen.py 里（11-20 才上 NAS），nfs-hot，5.6 GB |
+
+机械盘过去 24 小时：sda / sdb / sdc 盘忙超 30% 的 5 分钟窗口 4 / 6 / 6 个（验收线 ≤ 5）；md1 写 87 GB/天，SSD 镜像（md2）102 GB/天。
+机械盘上的卷（`bifrost_nas_dir_bytes`）：旧 MinIO 目录 413 GB（冻结，MinIO 已不写它）、registry 315 GB、Prometheus 19.4 GB、Loki 5.6 GB、Alertmanager 很小。
+所以「MinIO 怎么搬不断 WAL 归档」已经不是问题；剩下的常写是 Prometheus、Loki、Alertmanager 三个卷，registry 主要是读。
+
+## 2. 为什么不照原手册在 NAS 上跑 td444-move.sh
+
+原手册要人以 root 进 NAS 跑拷贝（runbook §3.2）。集群外主机没有执行口（`OWNER_EXEC.md` 节点卡第 4 条），这一步只能 Owner 回电脑做，TD-591 也因此停着。
+这三个卷总共约 25 GB，属主就是 Pod 自己的 uid，**在集群里用一次性 Job 经 NFS 同时挂新旧两个目录拷贝**就够：不需要 NAS 的 root，Owner 在手机上批卡即可。拷贝以属主 uid 跑（Prometheus / Alertmanager 1000:2000，Loki 10001:10001），不依赖 root_squash 的设置。
+
+## 3. 每个卷的步骤（一卷一张卡，先 Alertmanager → Loki → Prometheus）
+
+先小后大：Alertmanager 最小、停了影响最短，用它把整套手续走一遍。
+
+1. **准备（只增，B 级或 apply_manifest）**：应用 gen.py 已生成的 `fast-*` 静态 PV（Loki 先补进 gen.py 的 VOLUMES，key `LOKI`）；再加一个只读的「源」静态 PV/PVC，指向旧目录 `/volume1/k3s-hot/<旧目录>`，ReadOnlyMany。
+2. **停写**：Alertmanager / Prometheus 改 CR 的 `replicas: 0`，Loki 把 StatefulSet 缩到 0（都走 git + Argo 同步）。停写期间：Prometheus 停抓数（看板和告警断档），Alertmanager 断时告警不发，Loki 不收日志（Alloy 会缓冲一段）。
+3. **拷贝 Job**：挂源（只读）和新卷，`cp -a` 后跑核对：文件数、总字节、逐文件 sha256 清单一致；Prometheus 另核 `chunks_head`、各 block 的 `meta.json` 都在。结果写进 Job 日志。
+4. **换绑**：删掉旧 PVC 对象（旧 PV 是 Retain，数据留在 `/volume1`，只是 PV 变 Released），应用 gen.py 的 `pvc.yaml`（同名，`volumeName: fast-…`），起回副本。
+5. **核对**：Pod Ready；Prometheus 的 `prometheus_tsdb_lowest_timestamp` 不晚于搬前（历史还在），`up` 恢复；Alertmanager 静默和通知记录在；Loki 能查到搬前的日志。nvme 写入上升、md1 写入下降。
+6. **CR 存储类改成 nfs-fast**（同一卷核对完再改，免得 operator 重建 StatefulSet 时又按 nfs-hot 去建新卷）。
+
+停写时长估计：Prometheus 19 GB 在 NAS 内经 NFS 读写一次，按千兆网约 5–10 分钟；Loki 2–3 分钟；Alertmanager 1 分钟以内。
+时间窗：避开 21:00–23:45 CT 的备份；不在发布窗口开着时做。
+
+## 4. 回退（每卷都有，撤完不丢数据）
+
+- **拷贝或核对没过**：什么都没换绑，删掉新卷里的拷贝、起回副本即可（旧 PVC 没动）。
+- **换绑后有问题**：旧 PV 还在、数据没动。缩到 0 → 删新 PVC → 清掉旧 PV 的 `claimRef`（变 Available）→ 应用 gen.py 的 `rollback-pvc.yaml`（同名 PVC 绑回旧 PV）→ 起回副本。搬后新写入的那段（几分钟到几小时）会丢，这是回退的代价，写在卡上。
+- 旧目录保留到恢复演练过、加 7 天，之后删除另出卡（有数据的删改，CORE-1 三）。
+
+## 5. 卡和顺序
+
+- 存储改动按 LAW-15 一先要 Owner 批；每卷一张执行卡（apply_manifest / owner_run_command），卡面写上面第 3、4 节对应这一卷的那几步。
+- registry（315 GB、主要是读）和旧 MinIO 目录的清理不在本轮：前者等这三卷搬完再量一周盘忙，看还需不需要；后者等恢复演练。
+- 恢复演练（从 SSD 和 RAID5 各恢复一次数据库备份）走 `docs/runbooks/pitr-drill.md`，另记一条。
+
+## 6. 验收
+
+三卷搬完 24 小时后：sda/sdb/sdc 盘忙窗口每块 ≤ 5/天，md1 写入降到个位数 GB/天，`NodeDiskIOSaturation` 不再 pending；Prometheus 历史连续（只缺停写那几分钟）。
