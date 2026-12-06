@@ -327,7 +327,6 @@
 | [TD-578](#td-578) | P2 | owner-exec | 还有几件事 Owner 只能在电脑上办：Mac 执行口读不到钥匙串、解冻的签名、一次性库步骤、装进集群的自举清单、auto mode 规则的 CLI 补核 | 不用批 |
 | [TD-579](#td-579) | P1 | governance | Owner 定的法还有 8 条没落进规则文件（`OWNER_LAW.md` 标「未落」的行） | 其中 5 条要你重签发布规则 |
 | [TD-580](#td-580) | P2 | owner-exec | 执行卡的建卡检查不防「GET 也能读 Secret 内容、也能打 /proxy」 | 安全/凭据（要你批） |
-| [TD-581](#td-581) | P3 | cicd | 测试 TestThreadInboxBacklogMustNotStarveSweep 在集群 CI 里会红：13 秒期限只比 10 秒投递预算多 3 秒 | 不用批 |
 | [TD-582](#td-582) | P2 | platform | store 里 30 个计划测试用 store 内部夹具断言跨领域接线；planstore 为 store 的测试多导出 42 个名字 | 不用批 |
 | [TD-584](#td-584) | P3 | platform | 两轮计划决定同时跑时，同一张卡的确认记录可能写两条 | 不用批 |
 | [TD-585](#td-585) | P3 | owner-exec | 节点执行工具 `node-run.sh` 的 selftest 没进 CI | 不用批 |
@@ -660,19 +659,6 @@
 - **同一类（2026-11-18，platform `da952628`）**：store 还留着只给测试用的转发 `VerifyStream`、`ChainBreak`、`WithEventClock`、`AckMessage`、`SetControl`。它们的生产调用方已经没有，留着是因为这批测试还在用；直接删会让 eventlog、coord 的同名导出变成只给别的包测试用。随这批测试重写一起删。
 - **防线**：在 CI 线的两条检查里，只减不增（2026-11-17 进 platform main）：30 个文件在 `codeguard` tests_reach（`8215afd8`）的「共享包里的测试文件」名单里；导出名在 `test_only_exports`（`2ebbf5ea`）的「只有别的包的测试在用的包级导出名」名单里——planstore 共 42 个，比当初数的 21 个多 21 个（store 别的测试在用的 planstore 名字，同一标准下也是欠账）。重写测试、收回导出时删掉名单里对应的行，检查会提示。
 - **验收**：tests_reach 名单里没有这 30 个文件；test_only_exports 名单里没有 planstore 的行；全套测试通过。
-
-### TD-581
-
-**P3 · platform api/internal/questions/thread_inbox_budget_test.go · 计时测试的余量只有 3 秒，集群 CI 忙时会红**
-
-- **状态**：未开始（2026-11-17）。归属：`api/internal/questions` 归 owner 领域（审批线）；登记的是 CI 线。
-- **领域**：`approvals`
-- **出处**：2026-11-17 17:31Z ci-platform-vs9f9（解耦线 5779fb6f，没碰这个包）test-api 红在这一条，变基后重判就绿；解耦线本机全套四次都过。
-- **证据**：测试要求 13 秒内问题被扫成过期（`thread_inbox_budget_test.go:55` 前后的 `until := time.Now().Add(13 * time.Second)`）；而扫描循环每一轮先跑收件箱投递，投递一轮的预算是 10 秒（`api/internal/threadinbox/scan.go:36` `context.WithTimeout(ctx, 10*time.Second)`），测试里 160 条各要 100 毫秒，必定把 10 秒用满，到期的问题要等下一轮才扫到。所以通过需要的时间约等于 10 秒加两轮读写；余量 3 秒，集群里 CPU 争用或磁盘慢一点就超。
-- **影响**：别人的合入或全量 CI 偶尔红在一个他没碰的包上，要重跑；总线还会给提交者发一封「变红」信。
-- **修法**：让预算可以注入（`threadinbox.Scan` 加一个 Budget 字段，默认 10 秒），测试里设成 300 毫秒、期限放到 3 秒，测的还是「积压不会饿死扫描」，和机器快慢无关。不要只把 13 秒调大：余量照样随负载缩。
-- **防线**：同一个测试改完后在 `-count=20 -cpu=1` 下跑一遍全绿；阳性对照：把扫描循环改成先投递完全部积压再扫，测试应红。
-- **验收**：`go test -count=20 -cpu=1 ./internal/questions/ -run TestThreadInboxBacklogMustNotStarveSweep` 全绿，且总时长在 1 分钟内。
 
 ### TD-580
 
