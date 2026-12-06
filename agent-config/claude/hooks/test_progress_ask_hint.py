@@ -60,6 +60,20 @@ class ProgressAskHint(unittest.TestCase):
         self.assertIn('#brief?b=line-plan&line=11-station', ctx)
         self.assertEqual(rec, ['progress-asked'])
 
+    # 2026-12-05: a bare 「怎么样了？」 asked of the station line got no hint (the pattern wanted
+    # 现在/目前/最近 before it), so the station-hints block counted 0 for a real progress question.
+    def test_bare_how_is_it_going_gets_the_line(self):
+        for q in ('怎么样了？', '怎么样了', '怎么样？'):
+            out, rec = self.run_hook(q, [])
+            self.assertIn('#brief?b=line-plan', json.loads(out)['hookSpecificOutput']['additionalContext'], q)
+            self.assertEqual(rec, ['progress-asked'], q)
+
+    # control for test_bare_how_is_it_going_gets_the_line: 怎么样 about a design inside a longer question is not progress.
+    def test_control_how_about_a_design_gets_nothing(self):
+        out, rec = self.run_hook('这个设计怎么样，要不要拆成两个文件？', [])
+        self.assertEqual(out, '')
+        self.assertEqual(rec, [])
+
     def test_control_a_question_about_a_change_gets_nothing(self):
         out, rec = self.run_hook('这样改 preflight 的规则行不行？', [])
         self.assertEqual(out, '')
