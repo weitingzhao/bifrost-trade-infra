@@ -547,7 +547,7 @@ spec:
           - name: source
         results:
           - name: outcome
-            description: passed, failed, or not-run (the install failed)
+            description: passed, failed, timeout (stopped after 300 s), or not-run (the install failed)
         volumes:
           - name: build-cache
             persistentVolumeClaim:
@@ -569,9 +569,18 @@ spec:
               npm ci --prefer-offline --no-audit --no-fund >/tmp/install.log 2>&1 \
                 || npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund >/tmp/install.log 2>&1 \
                 || { tail -20 /tmp/install.log; echo "==> MCP tests not run: the install failed"; exit 1; }
-              if npm test; then
+              # A hang must not hold the run: onError covers a step that exits, not one that
+              # never does (2026-12-06, ci-platform-4m57d: a get_brief test stopped output after
+              # 184 s and held a landing over 30 min). The suite takes about 5 s on a laptop.
+              timeout -k 10 300 npm test
+              status=$?
+              if [ "$status" -eq 0 ]; then
                 printf passed > "$(results.outcome.path)"
                 echo "==> MCP tests passed"
+              elif [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+                printf timeout > "$(results.outcome.path)"
+                echo "==> MCP tests stopped after 300 s (a probe: the run is not failed for it)"
+                exit 1
               else
                 printf failed > "$(results.outcome.path)"
                 echo "==> MCP tests failed (a probe: the run is not failed for it)"
