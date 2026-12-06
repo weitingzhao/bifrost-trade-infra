@@ -2934,19 +2934,6 @@
 - **防线**：流水线测试：ci-frontend 调测试脚本；每条 CI 都有 junit 结果。
 - **验收**：一个故意失败的前端测试让 ci-frontend 变红；三条 CI 的运行结果里都能读到逐个测试的结果。
 
-### TD-500
-
-**P3 · MCP · `get_plan_view` 在响应顶层加了 `note` 键，Console 的封闭解析 `parsePlanSnapshot` 不收**
-
-- **状态**：未开始（2026-11-02 记）。
-- **证据**（platform main `bb6af68b`）：
-  - `mcp/platform/src/runtimeTools.ts:56-58` 的 `note()` 把 `note: RUNTIME_DATA_NOTE` 并进对象响应的顶层；`:546-547` 的 `getPlanView` 用它包住 `/plan-view` 的原样响应。
-  - `console/src/api/planSnapshotSchema.ts:12-14` 的 `object()` 遇到不认识的键就报错，`:73` 起的 `snapshot` 里没有 `note`，所以 `:101` 的 `parsePlanSnapshot` 对 MCP 的输出直接报 `Plan view: unsupported or incomplete response at snapshot`。`console/src/api/planSnapshot.ts:22-26` 只先拿掉 `explain`。
-- **影响**：把 MCP 的计划视图输出交给 Console 代码的工具（做夹具、核对、复核脚本）都得自己先删掉 `note`，忘了就整份解析失败。Console 直接从 API 读不受影响。
-- **修法**（改 MCP 工具的输出形状，随下一次 MCP 改动做）：A. `get_plan_view` 改成 `{ note, body }`，`body` 是 API 的原样响应（`runtimeTools.ts:57` 对非对象响应已经这么做）；B. Console 导出一个入口，只拿掉 MCP 的信封键 `note`，再交给 `parsePlanSnapshot`。推荐 A：响应本身不被改写。TD-445 第 6 项（plan-view 响应和 Console 封闭解析没有共用夹具）是同一类问题。
-- **防线**：MCP 测试：`getPlanView` 的输出按约定取出的 API 响应，与 stub 返回的一致；Console 测试拿这份输出过 `parsePlanSnapshot`。
-- **验收**：`npm --prefix mcp/platform test` 通过，含新用例；MCP 的 `get_plan_view` 输出按约定交给 `parsePlanSnapshot` 不报错。
-
 ### TD-501
 
 **P2 · 落地 · 步骤求值和落地流的写入不串行：读完折叠、提交 done 之前进来的撤销看不见**
