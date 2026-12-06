@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v17 12-05
+  试点：CI 线（3-4-verify-release-ci）。 版本 v18 12-05
 ---
 
 # 用块回答进展
 
-版本 v17 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v18 12-05。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -49,7 +49,7 @@ description: >-
 
 - 什么时候写台账（`put_ledger_entry`，只写自己线的）：接了新活、范围变了、等的人或期限变了、决定不做了。别的时候不写。
 - 事项 I 必填：`work`（Work 键，提交带同名 Work 尾注）；等人就写 `waiting_on` 和 `wait`（what、since、max_minutes、escalate_to）；用 `standards` 挂到它要推动的标准上。
-- 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。
+- 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。写 `work` 之前先 `get_ledger`（`line` 填自己的席位、`open_only` 填 true）看有没有事项已在用同名键：有就换一个，或者并进那条事项；写完看回执的 hints，提示共用键就是撞了。
 - 等 Owner 的卡或问题，写进 `request`（`approval:<n>` 或 `question:<n>`）：开着算等，批了、拒了、过期就自动不算等，进度页的 Needs you 和 needs-owner 按它对上。
 - 每条事项写明落地由什么量。读的时候系统给每条算出 `measured_by`，四个值：`reading`（引用了绑读数的标准 S）、`commits`（有 `work` 键或 `commits`，提交到 PROD 算数）、`self`（前两样都没有，只有 `measure` 字段写了自己怎么量）、`none`（什么都没写）。`measured_by` 不用写也写不了；要它读成 `self` 就写 `measure`，别只写在 `text` 里。做新能力的，「让它能被量」算进完成标准。
 - 一条完整的写法（`put_ledger_entry`）：`{"id":"<席位>/I<n>","kind":"item","title":"…","parent":"<席位>/G<n>","work":["LANE-…"],"standards":["<席位>/S<n>"],"text":"做到哪、还差什么"}`。id 和 parent 都带席位前缀，只写 `I46` 会被拒（422）；改一两个字段时加 `"merge":true`，只发要改的字段。
