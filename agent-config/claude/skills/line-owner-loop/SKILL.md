@@ -5,14 +5,15 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v3 12-06
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v4 12-06
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v3 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v4 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
+v4：12-06 10-cockpit 项目经理试点（ui-pm-r3，26 圈，m_01M968EY02AAAAYTE6M43H2RQQ）补第 20–22 条。
 v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次写入里 5 次纠错，卡的几处补进第 0、1、4 条和第 18、19 条。
 分工：本页讲「怎么推」；字段怎么写（id、parent、work、wait、request）、进度页怎么打开在 `progress-blocks`；
 跨线的催、汇总、提醒 ownership 在 `coordinator-role`。
@@ -55,6 +56,9 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 
 18. 主人不轮询自己派出的活：等的东西有门铃、`wait` 到期提醒、交付信叫醒。
 19. 要定时看一圈（读口、页面、别的线的状态），交给低一档模型的会话去巡；它只在要判断的时候给主人发信，平常不发。
+20. 巡查的会话是临时席位，没有自己的卡：能做什么写在派它的任务书里，墙跟着它所服务的线（`whoami` 的 `bounds`、`walls`）。它只读、只报：定轮、收轮、写台账、派单都留给主人。
+21. 巡查每一圈：先读自己的信箱，再读台账和单；和上一圈比没有变化就不发信；平台读口断了，改用会话信（`ccd_session_mgmt` 的 send_message）报一次就停，不连发。
+22. 报给主人的时间先换成芝加哥时间（读口全是 UTC），信里写明是哪一圈读的。
 
 ## 哪几条由系统在那一刻提醒（不靠记得读本页）
 
