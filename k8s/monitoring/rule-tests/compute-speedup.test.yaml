@@ -1,0 +1,51 @@
+# promtool tests for the compute readings' speed-up records (8-3-metrics, 2026-12-07).
+# Origin: telemetry overview's heaviest queries were the subqueries [7d:5m] of compute_requests_honest_share and
+# [7d:1m] of compute_pain_minutes (算力汇报线 m_01M99420KREJZMWT1JHENCTFAV). The records must read the same value as
+# the subquery they replace, so the readings keep their definition. Run: make check-alert-rules.
+rule_files:
+  - bifrost-compute-module-readout.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 35 = 20 + 5 firing minutes plus 5 + 5 of lookback: a test series has no staleness marker when it stops (a resolved
+  # alert has), so each run is seen 5 minutes longer. Both reads see it alike, which is what this test holds.
+  - name: the pain minutes read off the record equal the subquery over ALERTS, two instances counted twice
+    interval: 1m
+    input_series:
+      - series: 'ALERTS{alertname="ComputePainDbGuestLoad",alertstate="firing",instance="192.168.10.75:9100",severity="info"}'
+        values: '_x10 1x20 _x30'
+      - series: 'ALERTS{alertname="ComputePainDbGuestLoad",alertstate="firing",instance="192.168.10.70:9100",severity="info"}'
+        values: '_x30 1x5 _x25'
+      - series: 'ALERTS{alertname="ComputePainDbGuestLoad",alertstate="pending",instance="192.168.10.70:9100",severity="info"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: sum by (alertname) (count_over_time(bifrost_alerts:compute_pain_firing[1h]))
+        eval_time: 1h
+        exp_samples:
+          - labels: '{alertname="ComputePainDbGuestLoad"}'
+            value: 35
+      - expr: sum by (alertname) (count_over_time(ALERTS{alertname=~"ComputePain.*",alertstate="firing"}[1h:1m]))
+        eval_time: 1h
+        exp_samples:
+          - labels: '{alertname="ComputePainDbGuestLoad"}'
+            value: 35
+
+  - name: the 95th percentile of container CPU read off the record equals the subquery [1h:5m]
+    interval: 1m
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="bifrost-prod",pod="api-1",container="api"}'
+        values: '0+6x30 180+30x30'
+      - series: 'container_cpu_usage_seconds_total{namespace="cicd",pod="run-1",container="step"}'
+        values: '0+60x60'
+    promql_expr_test:
+      - expr: quantile_over_time(0.95, bifrost_container:cpu_usage_cores_5m[1h])
+        eval_time: 1h
+        exp_samples:
+          - labels: '{namespace="bifrost-prod",pod="api-1",container="api"}'
+            value: 0.5
+      - expr: quantile_over_time(0.95, sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!="",namespace!="cicd"}[5m]))[1h:5m])
+        eval_time: 1h
+        exp_samples:
+          - labels: '{namespace="bifrost-prod",pod="api-1",container="api"}'
+            value: 0.5

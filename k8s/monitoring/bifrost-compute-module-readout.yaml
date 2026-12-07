@@ -1,7 +1,8 @@
 # Compute line: per-module "ask / use / given / from where" readings (record rules only; no alerts, nobody is paged).
 # Module = namespace (an approximation, not a contract-level module). ask = requests of Running pods;
 # use = container usage; given = requests are the reservation; from where = requests split by node.
-# Series: 9 per-namespace rules x 18 namespaces + ~42 per-node pairs + 12 node series, 1 cluster and ~8 node CPU-busy series, plus 6 SSD rules x ~6 hosts and ~3 CI rules x ~40 classes: roughly 400 series (~2.7MB).
+# Series: 9 per-namespace rules x 18 namespaces + ~42 per-node pairs + 12 node series, 1 cluster and ~8 node CPU-busy series, plus 6 SSD rules x ~6 hosts and ~3 CI rules x ~40 classes: roughly 400 series (~2.7MB);
+# since 12-07 also one CPU series per non-cicd container (a few hundred) and one per firing ComputePain alert.
 # Disk "ask" has no source (pods do not declare it); see compute notes, not faked here.
 # Apply: plan_manifest + apply_manifest (monitoring is level C). Rollback: delete this PrometheusRule.
 # lands: LAW-12.2 kind: measure
@@ -56,6 +57,13 @@ spec:
           expr: sum(rate(node_cpu_seconds_total{mode!="idle",mode!="iowait",pod!=""}[5m])) / count(node_cpu_seconds_total{mode="idle",pod!=""})
         - record: bifrost_node:cpu_busy_ratio_5m
           expr: 1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle",pod!=""}[5m]))
+        # Area container: one series per (namespace, pod, container), cicd left out. Kept every 5 minutes so
+        # compute_requests_honest_share (platform computereadings) reads quantile_over_time(0.95, ...[7d]) on it
+        # instead of the subquery [7d:5m] of the same expression, the heaviest query of telemetry overview
+        # (算力汇报线 12-07, m_01M99420KREJZMWT1JHENCTFAV). Same samples, same value: the group's 5m interval is the
+        # subquery's step. Test: rule-tests/compute-speedup.test.yaml.
+        - record: bifrost_container:cpu_usage_cores_5m
+          expr: sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!="",namespace!="cicd"}[5m]))
     # SSD efficiency and wear (formal compute indicators, ISSUE-70), per node (instance label; 01=.73 02=.70 04=.75 05=.77 07=.80).
     # node_exporter has no per-IO histogram: the "p95" below is the 95th percentile of 5-minute AVERAGE latencies over 1h.
     # Remaining life needs SMART percentage_used and rated TBW; neither is exported for the k3s nodes, so it is NOT recorded here
@@ -179,6 +187,16 @@ spec:
           annotations:
             summary: "Bifrost alert rule file {{ $labels.rule_file }} is not loaded by Prometheus"
             description: "No rules of the PrometheusRule {{ $labels.rule_file }} are loaded. Most likely it lost its label release=kube-prometheus-stack, or it was deleted: kubectl -n monitoring get prometheusrule {{ $labels.rule_file }} --show-labels. Re-apply the file from k8s/monitoring with plan_manifest / apply_manifest."
+    # The firing ComputePain* alerts, copied once a minute with every label, so compute_pain_minutes reads
+    # sum by (alertname) (count_over_time(bifrost_alerts:compute_pain_firing[7d])) instead of the subquery
+    # [7d:1m] over ALERTS (算力汇报线 12-07, m_01M99420KREJZMWT1JHENCTFAV). count_over_time counts samples, so a
+    # sample is a firing minute only while this group's interval stays exactly 1m. No sum here: two firing
+    # instances of one alert are two minutes, as the subquery counts them. Test: rule-tests/compute-speedup.test.yaml.
+    - name: bifrost-compute-pain-minutes
+      interval: 1m
+      rules:
+        - record: bifrost_alerts:compute_pain_firing
+          expr: ALERTS{alertname=~"ComputePain.*",alertstate="firing"}
     # Pain lines of the database homes (OWNER_LAW 43, LANE-compute). The thresholds are the ones guardwatch measured by hand since 11-18
     # (disk flush >5ms, replication flush >50ms until 11-21 then >5s held, PROD CPU throttling >2%), now as rules so a breach is an alert.rule.fired event.
     # Node pressure alone is NOT a pain line: 04 showed cpu pressure 0.22 from a Grafana burst while every database line was green.
