@@ -110,3 +110,17 @@ test('mid-work with a background task, or a finished report, is quiet', () => { 
   assert.strictEqual(check('盘点做完了，背景文档在笔记里。'), null)
   assert.strictEqual(check('我队列里没有不依赖别人的事，在等它进 STG；门铃挂着，到了我在样例线上按三种宽度截图核。'), null)
 })
+// 2026-12-07 (11-station/I77): 644 of 647 replies LAW-5.2 sent back in 7 days of local transcripts; 354 of them
+// already said what wakes them, in words the list did not know, or ended on a question to the person.
+test('a wait that says what wakes it, in other words, is quiet', () => {
+  for (const t of [
+    '在等 CI 线合入。门铃在跑。',
+    '还在等审批线回信，回信到了就接着清。',
+    '等它跑完；都登记了到期提醒。',
+    "I'm waiting on the CI line. The doorbell is re-armed.",
+    '在等 Console 的走查结果。这版外观可以推 ui main 吗？',
+  ]) assert.strictEqual(check(t), null, t)
+})
+test('a bare wait still gets LAW-5.2', () => { // control for the test above
+  for (const t of ['等 CI 跑完再发。', '进了 main 后再说。', 'I am waiting on the CI line.']) assert.match(check(t), /LAW-5\.2/, t)
+})

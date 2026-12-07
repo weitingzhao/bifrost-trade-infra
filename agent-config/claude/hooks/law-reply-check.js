@@ -32,7 +32,17 @@ const WAITING = /(?<![平相对同均高初])等 ?(待|着|它|他|你|一|这|�
 // A reply that already names its next independent work, or what will wake it, owes nothing.
 // A wait with no deadline is what the Owner found stopped overnight (2026-12-05, ISSUE-2 reading): the prompt asks
 // for a ledger wait, which the Stop hint and the warn state then follow up.
-const WAIT_ANSWERED = /下一件|接着做|叫醒|不靠别人|不依赖(别人|他人)|同时(在)?做|先做|门铃(一直|常|还)?(挂|开)着|后台(等待|任务)?[^。\n]{0,8}(挂着|在跑|在等)|手上(没有|没)[^。\n]{0,6}活|没有能独立做/
+// 12-07 (10-cockpit task m_01M973VJTK, 11-station/I77): 647 LAW-5.2 prompts in 7 days of local transcripts, each a
+// further turn; 360 of those replies already said what wakes them in words this list did not know ("门铃在跑",
+// "到期提醒", "回信到了就接着", "the doorbell is re-armed", "a watcher reports") or ended on a question to the person.
+const WAIT_ANSWERED = new RegExp([
+  '下一件|接着做|叫醒|不靠别人|不依赖(别人|他人)|同时(在)?做|先做|门铃(一直|常|还)?(挂|开)着|后台(等待|任务)?[^。\\n]{0,8}(挂着|在跑|在等)|手上(没有|没)[^。\\n]{0,6}活|没有能独立做',
+  '门铃[^。\\n]{0,8}(挂|开|在跑|响)|(登记|记)[^。\\n]{0,12}(到期|wait|等待|提醒)|到期(会)?提醒|会(通知|提醒|告诉)我',
+  '(回信|来信|回复|批了|合入|跑完|落地|到了|来了)[^。\\n]{0,10}(会|就)[^。\\n]{0,8}(叫醒|通知|提醒|告诉|接着|继续)|后台[^。\\n]{0,12}(盯|守|检查|watcher)',
+  'doorbell|wakes? me|re-?arm|watcher|will (notify|tell|wake)|nothing (else )?(to do|i can do)|next independent',
+].join('|'), 'i')
+// A reply that ends on a question to the person stops for their answer, not for a wait (LAW-5.3 still checks the ask).
+const ENDS_ASKING = /[？?][^？?]{0,120}$/
 
 // The entries of this turn, newest first, back to the person's last message.
 // Asking the Owner whether to do something: ISSUE-5, said again 4 times on 12-02, each time in reply text, where
@@ -113,7 +123,7 @@ function prose(text) {
 function check(text, opts = {}) {
   const p = prose(text || '')
   const owed = []
-  if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !opts.backgroundStarted) {
+  if (WAITING.test(p) && !WAIT_ANSWERED.test(p) && !ENDS_ASKING.test(p.trim()) && !opts.backgroundStarted) {
     owed.push('LAW-5.2：要停下来等之前，列出队列里不依赖别人的下一件；有就接着做，没有就写明在等谁的什么、什么会叫醒你；要等过一小时的，把它登记成台账事项的 wait（since、max_minutes、escalate_to），过期会提醒你、也会告诉被追的人。')
   }
   if (MID_WORK.test(p.trim()) && !WAITING.test(p) && !WAIT_ANSWERED.test(p) && !/在等|后台/.test(p) && !opts.backgroundStarted) {
