@@ -65,7 +65,10 @@ WAY_IN = (
 SERVICE = (
     '工坊（11-station）是各线的服务台，先问系统、别自己翻：找读数、记录、动作 → find_capability；'
     '规矩和法 → get_law_brief、get_laws；自己领域的议题 → get_owner_issues；'
-    '代码活派给外部 Codex → request_work；工具、规矩、边界哪里不清楚 → send_message 给 roster:11-station。'
+    '代码活派给外部 Codex → request_work；工具、规矩、边界哪里不清楚 → send_message 给 roster:11-station。\n'
+    '权限内的事（platform 发布、只增不删的迁移、能撤回的改动）自己定、自己做、留记录，不问 Owner 要不要上；'
+    '只有 CORE-1 六类和改法找他，找之前过 owner-decision-check（LAW-5、LAW-6）。'
+    '发布：核过能发就随时发，一次带上 main 上当时能发的全部提交，不为单个小提交反复起发布（release-and-approvals「发布节奏」）。'
 )
 ASK_HEAD = '你正要停下来找人。先对一下自己的身份卡（LAW-5：权限内的事自己定，不问别人）：'
 ASK_LAW = law_prompts.ASK if law_prompts else ''
