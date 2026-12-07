@@ -109,7 +109,10 @@ def mcp(calls, session):
     for call, reply in zip(calls, replies):
         if 'error' in reply or reply.get('tool') != call['tool']:
             raise RuntimeError(f"{call['tool']}: {reply.get('error', 'response tool mismatch')}")
-        value = json.loads(reply['text'])
+        try:
+            value = json.loads(reply['text'])
+        except (KeyError, TypeError, ValueError):  # a platform outage answers in plain text (142 crashes by 12-07)
+            raise RuntimeError(f"{call['tool']}: reply is not JSON: {str(reply.get('text'))[:200]!r}") from None
         if isinstance(value, dict) and 'error' in value:
             raise RuntimeError(f"{call['tool']}: {value['error']}")
         out.append(value)
@@ -626,6 +629,9 @@ def main(argv=None):
         return 0
     try:
         print(serve(a, strata_slots() if a.go else 1))
+    except RuntimeError as e:  # the platform away or answering oddly: one line in the log, the next tick retries
+        print(f'tick failed: {str(e)[:400]}')
+        return 1
     finally:
         lock.rmdir()
     return 0

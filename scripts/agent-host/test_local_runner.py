@@ -35,6 +35,22 @@ def platform(tasks, calls):
 
 
 class Runner(unittest.TestCase):
+
+    def test_plain_text_reply_is_a_runtime_error(self):
+        # 出处：mini-01 local-runner.log 12-07，list_tasks 回非 JSON 时整段 Traceback 142 次
+        done = subprocess.CompletedProcess([], 0, stdout=json.dumps([{'tool': 'list_tasks', 'text': 'fetch failed'}]), stderr='')
+        with patch.object(lr.subprocess, 'run', return_value=done):
+            with self.assertRaisesRegex(RuntimeError, "list_tasks: reply is not JSON: 'fetch failed'"):
+                lr.mcp([{'tool': 'list_tasks', 'args': {}}], 'local_runner')
+
+    def test_tick_failure_is_one_line(self):
+        work = tempfile.mkdtemp()
+        with patch.object(lr, 'serve', side_effect=RuntimeError('list_tasks: reply is not JSON')), \
+             patch.object(lr, 'self_update'), patch.object(lr, 'strata_slots', return_value=1), \
+             patch('builtins.print') as out:
+            self.assertEqual(lr.main(['--session', 'local_runner', '--go', '--work', work]), 1)
+        out.assert_called_with('tick failed: list_tasks: reply is not JSON')
+        self.assertFalse((pathlib.Path(work) / 'local-runner.lock').exists())
     def test_prompt_and_work(self):
         text = lr.prompt(SPEC)
         self.assertIn('Fix add() in calc.py', text)
