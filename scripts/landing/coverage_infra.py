@@ -104,6 +104,26 @@ def release_files(infra):
     return sorted(found, key=lambda name: (-(infra / name).stat().st_size, name))
 
 
+def changed_files(infra, revision, base_sha):
+    """The paths a revision changes: against base_sha, or its first parent when
+    there is none (a new ready/ branch pushes with no before). None when neither
+    can be read, so the caller runs everything."""
+    against = base_sha or f"{revision}^"
+    done = subprocess.run(["git", "-C", str(infra), "diff", "--name-only", against, revision],
+                          check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return None if done.returncode else [line for line in done.stdout.splitlines() if line]
+
+
+def related_release_files(infra, changed):
+    """The release test files a change reaches: a changed test file, or one whose
+    text names a changed file's basename (test_platform_digest reads
+    task-kaniko-platform-api-stg.yaml by name). 2026-12-07 (I65): with no release
+    test on a landing, a709912a landed with test_platform_digest red."""
+    names = {Path(path).name for path in changed}
+    return [name for name in release_files(infra)
+            if name in changed or any(n in (infra / name).read_text(errors="replace") for n in names)]
+
+
 def release_one(infra, name, env):
     start = time.monotonic()
     done = subprocess.run(["python3", "-I", "-m", "pytest", "-c", "/dev/null", f"--rootdir={infra}", "--noconftest",
@@ -112,10 +132,10 @@ def release_one(infra, name, env):
     return name, done.returncode, time.monotonic() - start, done.stdout.splitlines()
 
 
-def release(infra, workers=None):
+def release(infra, workers=None, files=None):
     from concurrent.futures import ThreadPoolExecutor
     workers = workers or int(os.environ.get("CI_INFRA_RELEASE_WORKERS", "4"))
-    files = release_files(infra)
+    files = release_files(infra) if files is None else files
     env = dict(os.environ, PATH=f"{infra}/.git/venv/bin:" + os.environ.get("PATH", ""),
                PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
     start, failed = time.monotonic(), []
@@ -197,7 +217,18 @@ def stage(args, name, infra, platform):
     elif name == "kustomize":
         kustomize(infra)
     elif name == "release":
-        release(infra)
+        # A landing (the Task sets CI_INFRA_RELEASE_RELATED on ready/ refs) runs the
+        # files its change reaches; main runs them all.
+        changed = changed_files(infra, args.revision, args.base_sha) if os.environ.get("CI_INFRA_RELEASE_RELATED") else None
+        if changed is None:
+            release(infra)
+            return
+        files = related_release_files(infra, changed)
+        if not files:
+            print(f"release: no release test names one of the {len(changed)} changed files")
+            return
+        print(f"release: {len(files)} files the change reaches")
+        release(infra, files=files)
     elif name in RETIRED:
         print(f"{name}: retired")
     elif name == "parity-static":

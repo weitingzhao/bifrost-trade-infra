@@ -240,6 +240,8 @@ spec:
   # Not on a landing (2026-11-19): it gates nothing and nothing reads it, yet each landing
   # waited 200-550 s and about 1,200 CPU seconds for it once the Task on the cluster got
   # this step (03:47Z). The push to main after a landing runs it and shows its result.
+  # On a landing again (2026-12-07, I65): only the release files whose text names a changed
+  # file, after a709912a landed with test_platform_digest red and no landing run had read it.
   # timeout (2026-12-03): its own limit, under the Task's 15m with the steps before it
   # (about 5 min), so a slow run fails this step, not the run: ci-infra-g6nn6 and
   # ci-infra-bcvd6 went red only because the Task ran out while it was here (6.3 min on
@@ -273,7 +275,9 @@ spec:
     script: |
       #!/usr/bin/env bash
       set -euo pipefail
-      if [[ "$REF" == refs/heads/ready/* ]]; then echo "release: not on a landing ($REF); the push to main runs it"; exit 0; fi
+      # On a landing only the files its change reaches (I65, 2026-12-07): seconds, not the
+      # 200-550 s of the whole suite; main runs them all.
+      if [[ "$REF" == refs/heads/ready/* ]]; then export CI_INFRA_RELEASE_RELATED=1; fi
       ws="$(workspaces.source.path)"
       entry="$ws/base/bifrost-trade-infra/scripts/landing/ci-infra.sh"
       if [[ "$PURPOSE" == push && -z "$BASE" ]]; then entry="$ws/cand/bifrost-trade-infra/scripts/landing/ci-infra.sh"; fi

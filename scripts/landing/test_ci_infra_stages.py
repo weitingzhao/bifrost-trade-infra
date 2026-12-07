@@ -263,18 +263,50 @@ def test_no_base_push_explicit_skip(ci_workspace, capsys):
         C.check_workspace(args)
 
 
-def test_the_release_suite_does_not_run_on_a_landing():
-    # 2026-11-19: once the cluster's Task got the release step (03:47Z), every infra landing
-    # waited 200-550 s for a suite that gates nothing and that nothing reads. Positive
-    # control: the push to main still runs it.
-    import subprocess, yaml
+def test_a_landing_runs_only_the_release_files_its_change_reaches():
+    # 2026-11-19: the whole suite took 200-550 s a landing and was dropped from it.
+    # 2026-12-07 (I65): with none of it on a landing, a709912a landed with
+    # test_platform_digest red. A ready/ ref now sets CI_INFRA_RELEASE_RELATED;
+    # positive control: main leaves it unset and runs everything.
     task = yaml.safe_load((ROOT / "k8s/cicd/tekton/task-ci-infra-check.yaml").read_text())
     (step,) = [s for s in task["spec"]["steps"] if s["name"] == "release"]
     script = step["script"].replace("$(workspaces.source.path)", "/nonexistent")
-    # Every infra CI run has purpose push; the ref tells a ready/ branch from main (the first
-    # version keyed on purpose landing and never skipped).
-    for ref, skipped in (("refs/heads/ready/x", True), ("refs/heads/main", False), ("", False)):
-        done = subprocess.run(["bash", "-c", script], env={"PURPOSE": "push", "REF": ref, "BASE": "", "PATH": "/usr/bin:/bin"},
+    script = script.replace('bash "$entry"', 'echo "related=${CI_INFRA_RELEASE_RELATED:-}"')
+    for ref, related in (("refs/heads/ready/x", "1"), ("refs/heads/main", ""), ("", "")):
+        done = subprocess.run(["bash", "-c", script], env={"PURPOSE": "push", "REF": ref, "BASE": "", "PATH": "/usr/bin:/bin", "REVISION": "r",
+                                                           "PLATFORM_REVISION": "p", "GENERATION": "g"},
                               capture_output=True, text=True)
-        assert ("not on a landing" in done.stdout) == skipped, (ref, done.stdout, done.stderr)
-        assert (done.returncode == 0) == skipped, (ref, done.returncode)
+        assert done.returncode == 0, (ref, done.stderr)
+        assert done.stdout.startswith(f"related={related} --stage release"), (ref, done.stdout)
+
+
+def test_related_release_files_follow_the_changed_names(tmp_path, monkeypatch, capsys):
+    for tree in C.RELEASE_TREES:
+        (tmp_path / tree).mkdir(parents=True)
+    (tmp_path / "k8s").mkdir()
+    (tmp_path / "scripts/release/test_pins.py").write_text('TASK = "task-kaniko-platform-api-stg.yaml"\ndef test_a():\n    assert True\n')
+    (tmp_path / "scripts/release/test_other.py").write_text("def test_b():\n    assert True\n")
+    (tmp_path / "scripts/gitea/test_g.py").write_text("def test_c():\n    assert True\n")
+    (tmp_path / "k8s/task-kaniko-platform-api-stg.yaml").write_text("a: 1\n")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    first = commit(tmp_path)
+    (tmp_path / "k8s/task-kaniko-platform-api-stg.yaml").write_text("a: 2\n")
+    (tmp_path / "scripts/gitea/test_g.py").write_text("def test_c():\n    assert 1\n")
+    git(tmp_path, "add", "-A")
+    second = commit(tmp_path)
+    changed = C.changed_files(tmp_path, second, "")
+    assert sorted(changed) == ["k8s/task-kaniko-platform-api-stg.yaml", "scripts/gitea/test_g.py"]
+    assert C.changed_files(tmp_path, second, first) == changed
+    assert sorted(C.related_release_files(tmp_path, changed)) == ["scripts/gitea/test_g.py", "scripts/release/test_pins.py"]
+    assert C.related_release_files(tmp_path, ["README.md"]) == []
+    # A revision whose parent is not in the clone: None, and the caller runs everything.
+    assert C.changed_files(tmp_path, first, "") is None
+    args = SimpleNamespace(revision=second, base_sha="")
+    monkeypatch.setenv("CI_INFRA_RELEASE_RELATED", "1")
+    C.stage(args, "release", tmp_path, None)
+    out = capsys.readouterr().out
+    assert "release: 2 files the change reaches" in out and "files=2" in out
+    monkeypatch.delenv("CI_INFRA_RELEASE_RELATED")
+    C.stage(args, "release", tmp_path, None)
+    assert "files=3" in capsys.readouterr().out
