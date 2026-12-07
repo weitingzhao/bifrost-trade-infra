@@ -55,6 +55,8 @@ args=sys.argv[1:]
 if name == 'sqlite3':
     uri=args[0]; c=sqlite3.connect(uri, uri=uri.startswith('file:'))
     for arg in args[1:]:
+        if arg.startswith('.backup ') and os.environ.get('FAKE_SQLITE_BUSY'):
+            print('Error: database is locked', file=sys.stderr); sys.exit(1)
         if arg.startswith('.backup '):
             dest=arg[8:]; Path(dest).unlink(missing_ok=True)
             out=sqlite3.connect(dest); c.backup(out); out.close()
@@ -732,3 +734,15 @@ def test_verifier_rejects_duplicate_manifest_rows(fixture):
                        env=f["env"], capture_output=True, text=True)
     assert r.returncode != 0 and "duplicate repository paths in manifest-set" in r.stderr
     assert not (f["work"] / "VERIFIED").exists()
+
+
+# 2026-12-07 gitea-backup-29943550: the live-database copy failed and the pod
+# log was empty, because sqlite's output went only to the removed scratch dir.
+def test_sqlite_backup_failure_is_in_the_log(fixture):
+    f = fixture
+    f["env"]["FAKE_SQLITE_BUSY"] = "1"
+    r = run(f)
+    assert r.returncode != 0
+    assert "database is locked" in r.stderr
+    assert "sqlite3 .backup of the live database failed (attempt 1" in r.stderr
+    assert not (f["backup"] / ".lock").exists()

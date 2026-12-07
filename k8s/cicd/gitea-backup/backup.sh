@@ -30,6 +30,9 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
+# Any other command that stops the run under set -e names itself, so a failed
+# run never leaves an empty log (2026-12-07, gitea-backup-29943550).
+trap 'printf "FATAL: line %s exited %s: %s\n" "$LINENO" "$?" "$BASH_COMMAND" >&2' ERR
 trap 'exit 1' INT TERM
 is_mount() { awk -v p="$1" '$5 == p { f=1 } END { exit !f }' /proc/self/mountinfo; }
 [[ -d "$DATA_DIR" && -d "$BACKUP_DIR" && -d "$WORK_DIR" ]] || die 'required directory missing'
@@ -120,7 +123,12 @@ for attempt in 1 2 3; do
   stage="$scratch/stage"
   rm -rf "$stage"
   mkdir "$stage"
-  sqlite3 "file:${db_src}?mode=ro" '.timeout 60000' ".backup $scratch/gitea.db" > "$scratch/sqlite.log" 2>&1
+  # 2026-12-07 (gitea-backup-29943550): this step failed with nothing in the log,
+  # because its output went only to scratch, which cleanup removes.
+  if ! sqlite3 "file:${db_src}?mode=ro" '.timeout 60000' ".backup $scratch/gitea.db" > "$scratch/sqlite.log" 2>&1; then
+    cat "$scratch/sqlite.log" >&2
+    die "sqlite3 .backup of the live database failed (attempt $attempt; sqlite output above)"
+  fi
   hook "after-db-$attempt"
   [[ $(sqlite3 "$scratch/gitea.db" 'PRAGMA integrity_check;') == ok ]] || die 'PRAGMA integrity_check failed'
   # Gitea 1.21.11 models/repo/repo.go RepoPath uses owner.LowerName and
