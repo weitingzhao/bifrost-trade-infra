@@ -485,6 +485,8 @@ function toolOf(payload) {
  * (.../claude-code/<version>/...); CODEX_VERSION when a Codex sets it. A Claude session that has neither
  * (started before the model was kept, or a hook environment without the executable's path) reads the last
  * "model" and "version" its transcript recorded. Either may be absent: nothing is guessed.
+ * The effort (low, medium, high, xhigh, max) is the hook input's when it has one, else the last "effort" a
+ * Claude transcript recorded (each assistant record carries the turn's effort); any other value is left out.
  */
 function transcriptTail(file) {
   try {
@@ -509,8 +511,12 @@ function lastMatch(text, re) {
   return out
 }
 
+const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
+
 function harnessOf(vendor, payload, thread) {
   const clean = v => String(v || '').trim().replace(/[^A-Za-z0-9_.:/@+-]/g, '').slice(0, 96)
+  const rawEffort = typeof payload.effort === 'string' ? payload.effort : payload.effort && payload.effort.level
+  let effort = EFFORTS.has(String(rawEffort || '').trim()) ? String(rawEffort).trim() : ''
   let model = clean(typeof payload.model === 'string' ? payload.model : payload.model && payload.model.id)
   const file = home('.cache', 'bifrost', 'thread-model', `${vendor}-${String(thread).replace(/[^A-Za-z0-9_.-]/g, '_')}`)
   try {
@@ -527,8 +533,9 @@ function harnessOf(vendor, payload, thread) {
   if (vendor === 'claude') {
     const m = String(process.env.CLAUDE_CODE_EXECPATH || '').match(/claude-code\/(\d+\.\d+\.\d+[A-Za-z0-9.-]*)\//)
     version = m ? m[1] : clean(process.env.CLAUDE_CODE_VERSION)
-    if ((!model || !version) && typeof payload.transcript_path === 'string') {
+    if ((!model || !version || !effort) && typeof payload.transcript_path === 'string') {
       const tail = transcriptTail(payload.transcript_path)
+      if (!effort) effort = lastMatch(tail, /"effort":"(low|medium|high|xhigh|max)"/g)
       if (!version) version = clean(lastMatch(tail, /"version":"(\d+\.\d+\.\d+[A-Za-z0-9.-]*)"/g))
       if (!model) {
         model = clean(lastMatch(tail, /"model":"(claude-[A-Za-z0-9._-]+)"/g))
@@ -545,7 +552,7 @@ function harnessOf(vendor, payload, thread) {
   } else if (vendor === 'codex') {
     version = clean(process.env.CODEX_VERSION)
   }
-  return { model, version }
+  return { model, version, effort }
 }
 
 function beatFor(vendor, payload, collector) {
@@ -613,6 +620,7 @@ function beatFor(vendor, payload, collector) {
     const harness = harnessOf(vendor, payload, thread)
     if (harness.model) body.model = harness.model
     if (harness.version) body.harness_version = harness.version
+    if (harness.effort) body.effort = harness.effort
   }
   if (event === 'turn_end') {
     const usage = turnUsage(vendor, payload, thread)

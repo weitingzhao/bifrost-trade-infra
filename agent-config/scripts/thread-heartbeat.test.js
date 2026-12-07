@@ -1036,14 +1036,23 @@ function modelAndVersion() {
     const tid = '0b1c2d3e-0000-4000-8000-00000000abcd'
     const tp = path.join(dir, `${tid}.jsonl`)
     fs.writeFileSync(tp, JSON.stringify({ type: 'user', version: '2.1.300' }) + '\n' +
-      JSON.stringify({ type: 'assistant', version: '2.1.334', message: { model: 'claude-opus-5-5' } }) + '\n')
+      JSON.stringify({ type: 'assistant', version: '2.1.334', effort: 'high', message: { model: 'claude-opus-5-5' } }) + '\n' +
+      JSON.stringify({ type: 'assistant', version: '2.1.334', effort: 'medium', message: { model: 'claude-opus-5-5' } }) + '\n')
     const old = beatFor('claude', { session_id: tid, transcript_path: tp, hook_event_name: 'UserPromptSubmit', prompt: 'x' })
     assert.equal(old.model, 'claude-opus-5-5')
     assert.equal(old.harness_version, '2.1.334', 'the last version the transcript recorded')
+    // 2026-12-07, 8-4-cadence (m_01M97EQD2RJYKTB9PZG9H6KVYZ): the board header shows effort; the last one the
+    // transcript recorded is sent, the hook input's wins, and a value outside the five is left out.
+    assert.equal(old.effort, 'medium', 'the last effort the transcript recorded')
+    const given = beatFor('claude', { session_id: tid, transcript_path: tp, hook_event_name: 'UserPromptSubmit', prompt: 'x', effort: 'xhigh' })
+    assert.equal(given.effort, 'xhigh')
+    const odd = beatFor('claude', { session_id: tid, transcript_path: path.join(dir, 'missing.jsonl'), hook_event_name: 'UserPromptSubmit', prompt: 'x', effort: 'turbo' })
+    assert.equal(odd.effort, undefined)
     // control: no transcript and no cache gives neither
     const none = beatFor('claude', { session_id: '0b1c2d3e-0000-4000-8000-00000000abce', transcript_path: path.join(dir, 'missing.jsonl'), hook_event_name: 'UserPromptSubmit', prompt: 'x' })
     assert.equal(none.model, undefined)
     assert.equal(none.harness_version, undefined)
+    assert.equal(none.effort, undefined)
   } finally {
     if (saved === undefined) delete process.env.CLAUDE_CODE_EXECPATH
     else process.env.CLAUDE_CODE_EXECPATH = saved
