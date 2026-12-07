@@ -64,7 +64,7 @@ bring:
     refused_with: {file: none, says: harness 的 auto mode 分类器，不在仓库里}
     precheck: warned
 
-# wall: landing.ci-green law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: a commit landing on main with no green CI run judged against the main it lands on revoke: when the train's batch run is the only CI blocks_as: land_refused:ci-red, land_refused:ci-not-green basis: wall_blocks
+# wall: landing.ci-green law: LAW-17 二 owner: verification reviewed: 2026-12-07 guards: a commit landing on main with no green CI run judged against the main it lands on revoke: when the train's batch run is the only CI blocks_as: land_refused:ci-red, land_refused:ci-not-green, land_refused:ci-not-on-main, land_refused:main-kept-moving basis: wall_blocks
 refusals:   # 合入会说的每一句；id 进证据账 pipeline_seen.refusal_id（合入脚本 REFUSAL_IDS 同一张表，test_admission 对账）；kind：you=推的人改，system=系统的毛病（找 CI 线），wall=墙
   - {id: not-ready-branch, match: "refused: not a ready/ branch with a full commit id", kind: you, do: "推到 refs/heads/ready/<名字>，用完整的 40 位提交号"}
   - {id: repo-not-landing, match: "refused: this repository is not in LANDING_REPOS", kind: you, do: "只有 infra、platform、engine 走 ready/；别的仓库用 push-main.sh"}

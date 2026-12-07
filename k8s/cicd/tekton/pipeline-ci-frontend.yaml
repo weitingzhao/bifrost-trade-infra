@@ -135,6 +135,7 @@ spec:
       workspaces:
         - name: output
           workspace: source
+    # wall: tekton.ci-frontend.lint-build law: LAW-17 二 owner: verification reviewed: 2026-12-07 guards: a Trade frontend change that does not lint or build reaching main revoke: when frontend checks run as units blocks_as: ci_red:lint-build basis: wall_blocks
     - name: lint-build
       runAfter: [clone-frontend, clone-ui]
       workspaces:
