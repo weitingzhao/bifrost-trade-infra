@@ -19,7 +19,7 @@
 - **闸门脚本**【量】：`agent-config/scripts/agent-guard/`（`preflight.js`、`codex-pretooluse.js` 和它们的测试）的实现。拦截范围、允许清单往严或往松改都是改裁判规则，走卡（LAW-17.5）；被它拦下的会话不改它，报给工坊。六类的内容（凭证、D10、auto mode）由 Owner 定，工坊只管把它写成代码、修误伤。
 - **递卡**【量】：`agent-config/claude/hooks/seat-card.py`，在会话刚开、压缩之后、要问人之前把身份卡递到面前。
 - **Agent 住在哪**【量】：Agent 的岗位住两台 Mac mini（.52 mini-01、.50 mini-02，Owner 自己的用户和账号，决定 2026-11-23），照 Mac Pro 上 Claude 外壳今天的干活方式布置；Mac Pro 只留 Owner 开发。机器本身（开着、网络、4090 推理）归算力线，见 §3 的合约。
-- **写计划的 Skill 和钩子的文字**【量，12-07 起】：`claude/skills/line-owner-loop/`、`progress-blocks/` 和收工、问进展的提示钩子由工坊落笔维护；内容（打分卡、开轮排什么、项目经理怎么配、各线有没有用上）由 10-cockpit 的 ui-chief 提，工坊不定（company-coordinator/I47，Owner 12-06 约 21:40 CT 重申 LAW-2 七、主统筹更正（信 m_01M978EF8F））。
+- **写计划的 Skill 和钩子的文字**【量，12-07 起】：`claude/skills/line-owner-loop/`、`progress-blocks/` 和收工、问进展的提示钩子由工坊落笔维护；内容（打分卡、开轮排什么、项目经理怎么配、各线有没有用上）由新线 8-4-cadence（同一会话 ui-chief）提，工坊不定（company-coordinator/I47，Owner 12-06 晚两次更正：约 21:40 CT 先定计划归 10-cockpit 端到端，随后又改口要求拆出独立线，理由是去目标层后一条线只能有一个当前轮）。
 - **记忆的架子**【推】：共享记忆和共享笔记要让每台机器上的 Agent 都读得到；搬第一条线到 mini 时再定办法。
 
 **不归它**【量】：签名规则、auto mode 的 payload、令牌和 Secret；信和叫醒的通道（沟通线 8.2）；量得好不好（Audit）；法的原文、墙、该不该换人（Triage）；批卡、问题、执行口的代码（Approvals）和页面代码（Console）；机器、节点、4090（算力 6）；每条线派什么活、自己做还是请临时 Agent（那条线的主人）。
