@@ -33,6 +33,9 @@ class Card:
 def entry(kind, text):
     if kind == 'user':
         return {'type': 'user', 'message': {'content': text}}
+    if kind == 'tool':
+        name, inp = text
+        return {'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'name': name, 'input': inp}]}}
     return {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': text}]}}
 
 
@@ -90,6 +93,27 @@ class ProgressAskHint(unittest.TestCase):
 
     def test_previous_non_progress_turn_is_not_measured(self):
         _, rec = self.run_hook('好的', [('user', '把这个文件改一下'), ('assistant', '改好了')])
+        self.assertEqual(rec, [])
+
+    # 2026-12-07: the line was given 26 times in a week and the skill loaded 0 times; it now asks for the skill first.
+    def test_line_asks_to_load_the_skill_first(self):
+        out, _ = self.run_hook('计划呢', [])
+        ctx = json.loads(out)['hookSpecificOutput']['additionalContext']
+        self.assertTrue(ctx.startswith('这是在问进展。先用 Skill 工具加载 progress-blocks'), ctx)
+
+    def test_turn_that_loaded_the_skill_and_opened_the_page(self):
+        _, rec = self.run_hook('好的', [('user', '到哪了'), ('tool', ('Skill', {'skill': 'progress-blocks'})),
+                                        ('tool', ('mcp__Claude_Browser__navigate', {'url': 'https://ops.bifrost.lan/#brief?b=line-plan&line=x'})),
+                                        ('assistant', '右边打开了。')])
+        self.assertEqual(rec, ['progress-reply-brief', 'progress-reply-skill'])
+
+    # A host that has written the prompt being submitted before the hook runs must not make it the turn before.
+    def test_prompt_being_submitted_is_not_the_turn_before(self):
+        _, rec = self.run_hook('计划呢', [('user', '有什么进展没？'), ('assistant', '页面：https://ops.bifrost.lan/#brief?b=line-plan&line=x'), ('user', '计划呢')])
+        self.assertEqual(rec, ['progress-reply-brief', 'progress-asked'])
+
+    def test_reminder_in_the_prompt_is_not_the_question(self):
+        _, rec = self.run_hook('好的', [('user', '<system-reminder>现在怎么样了</system-reminder>把这个文件改一下'), ('assistant', '改好了')])
         self.assertEqual(rec, [])
 
 

@@ -12,7 +12,16 @@ instead (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). So:
   for this seat's own plan, and a hint 'progress-asked' is recorded;
 - the turn before, if its prompt matched, is measured: its reply named a #brief
   address ('progress-reply-brief') or did not ('progress-reply-no-brief').
-  The last such turn of a session is not measured.
+  The last such turn of a session is not measured. A prompt with no reply yet (the
+  one being submitted, when the host has already written it) is not a turn.
+  Opening the page counts as naming it (a browser tool's URL with #brief?), and a
+  turn that loaded the skill also records 'progress-reply-skill'.
+
+On 2026-12-07 the line had been given 26 times in a week and the skill was loaded
+0 times (skill_calls); over every session's transcripts of the 8 days before, 27 of
+346 progress questions got a page and 3 loaded the skill. The line was a paragraph
+of how-to that a reply could take or leave, so it now asks for one thing first: load
+the skill (8-6-station-brief, the plan page's Served-by row).
 
 Records go through seat-card.record_hint (POST /api/v1/bus/guard-hints). Any
 failure is silent; the whole hook keeps under a probe's five seconds.
@@ -30,6 +39,8 @@ PROGRESS = re.compile(
     r'卡在哪|卡住了吗|在做吗|有没有在做|(现在|目前|最近)怎么样了?|'
     r'^\s*怎么样了?\s*[？?！!。]?\s*$')
 BRIEF = re.compile(r'#brief\?')
+REMINDER = re.compile(r'<system-reminder>.*?</system-reminder>', re.S)
+SKILL = 'progress-blocks'
 
 
 def load_card():
@@ -44,16 +55,18 @@ def user_text(entry):
     if entry.get('type') != 'user' or entry.get('isMeta'):
         return None
     c = (entry.get('message') or {}).get('content')
-    if isinstance(c, str):
-        return c
     if isinstance(c, list) and not any(isinstance(x, dict) and x.get('type') == 'tool_result' for x in c):
-        return ' '.join(x.get('text', '') for x in c if isinstance(x, dict) and x.get('type') == 'text')
-    return None
+        c = ' '.join(x.get('text', '') for x in c if isinstance(x, dict) and x.get('type') == 'text')
+    # The host's <system-reminder> blocks ride in the person's entry; they are not what was asked.
+    return REMINDER.sub('', c).strip() if isinstance(c, str) else None
 
 
 def last_turn(path):
-    """(prompt, reply text) of the last finished turn in the transcript, or (None, '')."""
-    prompt, reply = None, []
+    """(prompt, reply, loaded the skill) of the last turn that has a reply, or (None, '', False).
+
+    The reply is the turn's text and the URLs its tools opened (a page opened in the browser is a page shown).
+    """
+    done, cur = (None, '', False), None
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             for line in f:
@@ -63,14 +76,28 @@ def last_turn(path):
                     continue
                 t = user_text(e)
                 if t is not None:
-                    prompt, reply = t, []
-                elif e.get('type') == 'assistant':
+                    if cur and cur[3]:
+                        done = (cur[0], '\n'.join(cur[1]), cur[2])
+                    cur = [t, [], False, False]
+                elif e.get('type') == 'assistant' and cur:
                     for x in (e.get('message') or {}).get('content') or []:
-                        if isinstance(x, dict) and x.get('type') == 'text':
-                            reply.append(x.get('text', ''))
+                        if not isinstance(x, dict):
+                            continue
+                        if x.get('type') == 'text':
+                            cur[1].append(x.get('text', ''))
+                            cur[3] = True
+                        elif x.get('type') == 'tool_use':
+                            cur[3] = True
+                            inp = x.get('input') or {}
+                            if x.get('name') == 'Skill' and SKILL in str(inp.get('skill', '')):
+                                cur[2] = True
+                            if isinstance(inp.get('url'), str):
+                                cur[1].append(inp['url'])
     except OSError:
-        return None, ''
-    return prompt, '\n'.join(reply)
+        return None, '', False
+    if cur and cur[3]:
+        done = (cur[0], '\n'.join(cur[1]), cur[2])
+    return done
 
 
 def asks_progress(text):
@@ -79,10 +106,8 @@ def asks_progress(text):
 
 def hint_line(seat_id):
     line = seat_id or '<自己的席位>'
-    return ('这是在问进展：照 progress-blocks 答。拼 https://ops.bifrost.lan/#brief?b=line-plan&line=' + line +
-            '（别的线、CI、等 Owner 的换对应的块），用浏览器打开并切到用户眼前，对话里一行指路。'
-            '计划进展再照抄 get_ledger 的整组数（交付几条/共几条、百分比、left_ids），整条线和整个目标都给，不按轮挑、'
-            '不说「清了」「快结束了」；自己的判断另起一段，开头写「我的判断：」。')
+    return ('这是在问进展。先用 Skill 工具加载 ' + SKILL + '，照它答：打开 https://ops.bifrost.lan/#brief?b=line-plan&line=' + line +
+            '（问别的线、CI、等 Owner 的，换它说的块），切到用户眼前，对话里一行指路，不写段落。')
 
 
 def main():
@@ -95,9 +120,11 @@ def main():
         card = load_card()
     except Exception:
         card = None
-    prev_prompt, prev_reply = last_turn(payload.get('transcript_path') or '')
+    prev_prompt, prev_reply, prev_skill = last_turn(payload.get('transcript_path') or '')
     if card and sid and asks_progress(prev_prompt):
         card.record_hint('progress-reply-brief' if BRIEF.search(prev_reply) else 'progress-reply-no-brief', sid)
+        if prev_skill:
+            card.record_hint('progress-reply-skill', sid)
     if not asks_progress(payload.get('prompt') or ''):
         return
     seat = None
