@@ -32,6 +32,8 @@ DIGEST_RESULT = {
 # of work. Each body gains the step stage-dockerfile, the copy that the pipeline task
 # stage-<kind>-dockerfile made in a pod of its own; the STG pipeline's builds wait for the
 # clones instead of for that task. The equality still holds every other line.
+# 2026-12-07: the api build keeps a layer cache as the console's does (its
+# tooltext npm ci took 16 of a 17.5-minute STG delivery).
 MAINLINE = {
     "api": """\
 apiVersion: tekton.dev/v1
@@ -121,6 +123,9 @@ spec:
     - --insecure
     - --skip-tls-verify
     - --insecure-registry=registry.cicd.svc.cluster.local:5000
+    - --cache=true
+    - --cache-repo=registry.cicd.svc.cluster.local:5000/cache/bifrost-platform-api
+    - --cache-ttl=168h
     computeResources:
       requests:
         cpu: '2'
