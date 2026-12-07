@@ -99,6 +99,14 @@ spec:
         - --insecure
         - --skip-tls-verify
         - --insecure-registry=registry.cicd.svc.cluster.local:5000
+        # Layer cache (2026-12-07), as the console build's: in run
+        # bifrost-deliver-platform-1796634967 the tooltext stage's `npm ci` of
+        # mcp/platform took 16 of the delivery's 17.5 minutes, from npmjs with no
+        # cache. Its layer changes only with mcp/platform's package-lock. The cache
+        # repository holds no image anything runs, so it can be emptied whole.
+        - --cache=true
+        - --cache-repo=registry.cicd.svc.cluster.local:5000/cache/bifrost-platform-api
+        - --cache-ttl=168h
       # 2026-11-14: of this step's 131 to 183 seconds, 124 were one go build
       # compiling from nothing on 2 cores (timestamps of run
       # bifrost-deliver-platform-1794703158), the longest stretch of a
