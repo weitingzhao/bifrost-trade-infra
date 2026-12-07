@@ -23,6 +23,7 @@
 | `8-1-duty.md` | 8.1 值班统筹 |
 | `8-2-comm-desk.md` | 8.2 沟通台面 |
 | `8-3-metrics.md` | 8.3 指标线 |
+| `8-5-ci-brief.md` | 8.5 CI 汇报（怎么汇报 CI：块、页面、Skill 说法） |
 | ~~`9-crew.md`~~ | 9 Crew：2026-11-24 并入 11 工坊（见 `11-station.md` 第 1 节「人」） |
 | `10-cockpit.md` | 10 Cockpit · Ops 游戏化 |
 | `11-station.md` | 11 Station（人和 Agent 干活的台面；原窗 2 · Agent 工坊） |
