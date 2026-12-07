@@ -349,8 +349,15 @@ def executable(rel: str):
     (write("console/src/pages/__tests__/A.test.tsx"), "src/pages/__tests__/A.test.tsx"),
     (write("api/internal/x/x.go"), "none"),
     (write("console/src/domains/RULES.md"), "none"),
+    # 2026-12-07 (8-4-cadence's Board release): a data JSON at console/'s top is imported by
+    # console/src like a module, so its importers' tests run, not every test. ui-blocks.json
+    # changed 27 times in the 7 days before, and each ran all 475 test files.
+    (both(write("console/ui-blocks.json"), write("console/src/pages/A.tsx")), "src/pages/A.tsx ui-blocks.json"),
+    (write("console/domain-ownership.json"), "domain-ownership.json"),
     # Everything runs: packages or configuration, the test setup, a snapshot, a deleted console file.
     (write("console/package.json"), "*"),
+    (write("console/package-lock.json"), "*"),
+    (write("console/tsconfig.node.json"), "*"),
     (write("console/vitest.config.ts"), "*"),
     (write("console/src/test/setup.ts"), "*"),
     (write("console/src/x/__tests__/__snapshots__/a.test.ts.snap"), "*"),

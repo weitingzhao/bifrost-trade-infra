@@ -17,8 +17,9 @@
 # short, a line this task does not read, a commit with no declaration, nothing left out.
 # console-files (2026-11-21, CI line under LAW-5): the files test-console's vitest starts
 # from (vitest related): every changed path test-console's tests could import, relative to
-# console/ (console/src/** as src/**, any other path as ../path; Go and Markdown files are
-# left out, as vite imports neither). "none" when there is none; "*" (every test) before
+# console/ (console/src/** as src/**, a data JSON at the top of console such as ui-blocks.json
+# as itself, any other path as ../path; Go and Markdown files are left out, as vite imports
+# neither). "none" when there is none; "*" (every test) before
 # anything else and on any doubt: a commit on main (the daily full CI), a deleted console
 # file, a console file outside console/src (packages, configuration), the test setup
 # (console/src/test/), a snapshot, more than 60 paths or 3000 characters, any failure.
@@ -198,7 +199,13 @@ spec:
             }
             if (substr(path, 1, 8) == "console/") {
               if (status == "D") { bad = path " was deleted"; exit }
-              if (substr(path, 1, 12) != "console/src/") { bad = path " is outside console/src"; exit }
+              # A data file at the top of console (ui-blocks.json, domain-ownership.json) is
+              # a module console/src imports, so the import graph finds its tests; the
+              # packages and TypeScript configuration are not, and run every test.
+              if (substr(path, 1, 12) != "console/src/" &&
+                  !(path ~ /^console\/[A-Za-z0-9._-]+\.json$/ && path !~ /^console\/(package(-lock)?|tsconfig[A-Za-z0-9._-]*)\.json$/)) {
+                bad = path " is outside console/src"; exit
+              }
               if (substr(path, 1, 17) == "console/src/test/") { bad = path " is the test setup"; exit }
               if (path ~ /\/__snapshots__\//) { bad = path " is a snapshot"; exit }
               if (path ~ /\.md$/) next
