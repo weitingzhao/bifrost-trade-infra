@@ -377,6 +377,39 @@ def test_ci_wait_gives_a_starting_run_time_and_then_answers():
     assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [], limit=-1, pause=0)
 
 
+def test_ci_wait_pushes_again_when_no_run_starts():
+    """2026-12-07, land-zrzzr: Gitea's rebase push of f741cd2d started no CI run, and the landing waited
+    its 45 minutes with nothing said while three more queued behind it. With a kick, a commit with no
+    run after the grace is pushed again once (its tidy-up runs when the wait ends); a second grace with
+    still no run is a refusal that says the trigger is not answering. Positive control: without a kick
+    the first assertion's wait would only end at the limit."""
+    wait = module()["ci_wait"]
+    ci = table()[INFRA]["ci"]
+    kicks, tidied, seen = [], [], []
+
+    def kick(sha):
+        kicks.append(sha)
+        return lambda: tidied.append(sha)
+
+    def runs(name):
+        seen.append(name)
+        return [] if not kicks else [infra_run()]
+
+    assert wait(SHA, ci, MAIN, runs=runs, grace=-1, pause=0, kick=kick) == "green"
+    assert kicks == [SHA] and tidied == [SHA]
+    kicks.clear()
+    tidied.clear()
+    got = wait(SHA, ci, MAIN, runs=lambda n: [], grace=-1, pause=0, kick=kick)
+    assert "even after it was pushed again" in got and kicks == [SHA] and tidied == [SHA]
+    kicks.clear()
+    # a run that has started (not finished) is not kicked
+    assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [infra_run(state="Unknown")], grace=-1,
+                                    limit=0, pause=0, kick=kick)
+    assert kicks == []
+    # a failed push gives no tidy-up and still refuses after the second grace
+    assert "even after" in wait(SHA, ci, MAIN, runs=lambda n: [], grace=-1, pause=0, kick=lambda sha: None)
+
+
 def test_ci_wait_answers_at_once_when_the_commits_run_failed():
     """2026-12-04, land-gghf9: a failed run writes no results, so it reads as stale, and the queue
     waited the three-minute grace for a run of the same commit that was never coming. Positive

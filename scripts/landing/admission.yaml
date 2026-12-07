@@ -74,6 +74,7 @@ refusals:   # 合入会说的每一句；id 进证据账 pipeline_seen.refusal_i
   - {id: ci-red, match: "refused: CI of", kind: you, do: "CI 红了，拒绝里写着是哪次 run；看它的日志，修好再推"}
   - {id: ci-not-on-main, match: "refused: CI did not judge", kind: you, do: "main 在 CI 跑的时候动了；再推一次 ready/"}
   - {id: ci-timeout, match: "refused: CI for", kind: system, do: "CI 超时没结束，找 CI 线"}
+  - {id: ci-not-started, match: "refused: no %s run of %s started", kind: system, do: "CI 触发器没起 run，合入已经重推过一次也没起；找 CI 线"}
   - {id: main-kept-moving, match: "refused: main kept moving", kind: you, do: "main 太忙，过几分钟再推"}
   - {id: queue-too-long, match: "refused: older landings took", kind: system, do: "排队太久；再推一次，并告诉 CI 线"}
   - {id: rebase-conflict, match: "refused: the branch is behind main and Gitea could not rebase it", kind: you, do: "真冲突：在最新 main 上重做，推新的 ready/ 分支"}

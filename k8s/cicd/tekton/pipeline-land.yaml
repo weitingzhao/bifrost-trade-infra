@@ -257,6 +257,7 @@ spec:
                   ('refused: CI of', 'ci-red'),
                   ('refused: CI did not judge', 'ci-not-on-main'),
                   ('refused: CI for', 'ci-timeout'),
+                  ('refused: no %s run of %s started', 'ci-not-started'),
                   ('refused: main kept moving', 'main-kept-moving'),
                   ('refused: older landings took', 'queue-too-long'),
                   ('refused: the branch is behind main and Gitea could not rebase it', 'rebase-conflict'),
@@ -413,25 +414,81 @@ spec:
                   except Exception:  # the refusal stands without the name
                       return ''
 
-              def ci_wait(commit, ci, base, runs=cluster_runs, limit=45 * 60, grace=3 * 60, pause=15):
-                  """'green', 'stale', or a refusal."""
+              def counted_runs(runs, commit, ci):
+                  """The runs verdict() reads for this commit: the row's CI pipeline, this revision, the row's params."""
+                  found = []
+                  for run in runs:
+                      spec = run.get('spec', {})
+                      params = values(spec.get('params'))
+                      if spec.get('pipelineRef', {}).get('name') != ci.get('pipeline') or params.get('revision') != commit:
+                          continue
+                      if any(params.get(k, '') != v for k, v in (ci.get('params') or {}).items()):
+                          continue
+                      found.append(run)
+                  return found
+
+              def ci_wait(commit, ci, base, runs=cluster_runs, limit=45 * 60, grace=3 * 60, pause=15, kick=None):
+                  """'green', 'stale', or a refusal. `kick(commit)`, when given, is called once if no run of the
+                  commit has started after the grace: it pushes the commit again so its CI starts, and gives a
+                  callable that tidies that push away (or None). No run after a second grace is a refusal that
+                  says so (2026-12-07, land-zrzzr: the rebased commit's push started no CI, and the landing and
+                  the three queued behind it waited about 40 minutes with nothing said)."""
                   deadline, patience = time.time() + limit, time.time() + grace
-                  while True:
-                      got = verdict(runs(ci['pipeline']), commit, ci, base)
-                      if got == 'green':
-                          print('a %s run of %s that counts succeeded' % (ci['pipeline'], commit))
-                          return got
-                      if got == 'stale' and (time.time() > patience or failed_run(commit, ci, runs)):
-                          # A failed run of this very commit is final: no new run of the same commit
-                          # is coming, so the grace for one to start is not waited. The loop's verdicts
-                          # are the same, sooner (2026-12-04: land-gghf9 waited two graces, about six
-                          # minutes, after ci-platform-bswjt had failed).
-                          return got
-                      if got == 'red' and time.time() > patience:
-                          return 'refused: no CI run of %s that counts succeeded' % commit
-                      if time.time() > deadline:
-                          return 'refused: CI for %s did not finish in %d minutes' % (commit, limit // 60)
-                      time.sleep(pause)
+                  kicked, tidy = False, None
+                  try:
+                      while True:
+                          listed = runs(ci['pipeline'])
+                          got = verdict(listed, commit, ci, base)
+                          if (kick and got == 'wait' and time.time() > patience
+                                  and not counted_runs(listed, commit, ci)):
+                              if kicked:
+                                  return ('refused: no %s run of %s started, even after it was pushed again; '
+                                          'the CI trigger is not answering' % (ci['pipeline'], commit))
+                              kicked, tidy = True, kick(commit)
+                              print('no %s run of %s started in %d s: pushed it again to start one'
+                                    % (ci['pipeline'], commit, grace), flush=True)
+                              patience = time.time() + grace
+                              continue
+                          if got == 'green':
+                              print('a %s run of %s that counts succeeded' % (ci['pipeline'], commit))
+                              return got
+                          if got == 'stale' and (time.time() > patience or failed_run(commit, ci, runs)):
+                              # A failed run of this very commit is final: no new run of the same commit
+                              # is coming, so the grace for one to start is not waited. The loop's verdicts
+                              # are the same, sooner (2026-12-04: land-gghf9 waited two graces, about six
+                              # minutes, after ci-platform-bswjt had failed).
+                              return got
+                          if got == 'red' and time.time() > patience:
+                              return 'refused: no CI run of %s that counts succeeded' % commit
+                          if time.time() > deadline:
+                              return 'refused: CI for %s did not finish in %d minutes' % (commit, limit // 60)
+                          time.sleep(pause)
+                  finally:
+                      if tidy:
+                          tidy()
+
+              def rerun(user, token, remote, run, commit, host=GITEA):
+                  """The ref refs/heads/ready/rerun/<run> after `commit` was pushed there by the merging account,
+                  or '' when the push failed. Such a push starts the repository's CI gate and no landing
+                  (trigger `land` skips the merging account), as a batch push to ready/train/ does."""
+                  ref = 'refs/heads/ready/rerun/' + run
+                  env, auth = git_env(user, token, host)
+                  try:
+                      with tempfile.TemporaryDirectory() as tmp:
+                          git = git_in(tmp, env, auth)
+                          git('init', '-q')
+                          git('fetch', '-q', '--depth=1', remote, commit)
+                          git('push', '-q', '--force', remote, commit + ':' + ref)
+                  except (RuntimeError, subprocess.TimeoutExpired) as e:
+                      print('the push to start CI again failed: %s' % e, flush=True)
+                      return ''
+                  return ref
+
+              def kicked(ref, token, api):
+                  """A callable deleting `ref` from Gitea once the wait is over, or None for no ref."""
+                  if not ref:
+                      return None
+                  return lambda: call(token, 'DELETE', api + '/branches/' + urllib.parse.quote(ref[len('refs/heads/'):], safe=''))
 
               def pull_request(token, api, branch, commit, repo):
                   """(pull, '') or (None, refusal)."""
@@ -1504,6 +1561,9 @@ spec:
                                        policy, commit, base, paths, ids, most)) if (row(table, repo) or {}).get('batch') else None,
                                    unbatch=lambda ref: call(secret, 'DELETE', api + '/branches/' + urllib.parse.quote(
                                        ref[len('refs/heads/'):], safe='')),
+                                   wait=(lambda commit, ci, base: ci_wait(commit, ci, base, kick=lambda sha: kicked(
+                                       rerun(user, secret, remote, os.environ['RUN'], sha), secret, api)))
+                                   if (row(table, repo) or {}).get('batch') else ci_wait,
                                    later=lambda: later_pushes(secret, api, os.environ['RUN'], repo))
                   if problem:
                       ids = pushed_change_ids(secret, os.environ['REPO'], os.environ['COMMIT'])
