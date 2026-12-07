@@ -21,13 +21,13 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 
 | 被问 | 地址 |
 |---|---|
-| 有什么特别的问题 | `#brief?b=ci-highlights,ci-failures` |
-| 给我看趋势 | `#brief?b=ci-runs,ci-duration,ci-failures&view=trend` |
+| 有什么特别的问题 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=glance,worse` |
+| 给我看 CI 的趋势 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=trend` |
 | 谁用得多、各占多少 | `#brief?b=services-users,services-tools&view=share` |
 | 昨天 CI 怎么样（每日简报） | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&days=1` |
-| 这周 CI 怎么样 | `#brief?b=ci-runs,ci-duration,ci-queue,ci-failures` |
-| platform 为什么老红 | `#brief?b=ci-failures,ci-runs&pipeline=platform` |
-| CI 变慢了吗 | `#brief?b=ci-duration,ci-queue` |
+| 这周 CI 怎么样 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures` |
+| platform 为什么老红 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&pipeline=platform&part=glance,failures` |
+| CI 变慢了吗 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=pipelines` |
 | Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |
 | 新工具到各线了没有 | `#brief?b=services-current` |
 | 进了 main 发没发、到没到 | `#brief?b=services-reach` |

@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v21 12-07
+  试点：CI 线（3-4-verify-release-ci）。 版本 v22 12-07
 ---
 
 # 用块回答进展
 
-版本 v21 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v22 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -28,13 +28,24 @@ description: >-
 
 `https://ops.bifrost.lan/#brief?b=<块,块>&days=<1–31，默认 7>&pipeline=<platform|infra|frontend|engine|python>&view=<table|trend|share>`
 
-每个数旁边是前一个同样长的窗口。CI 常用：
+每个数旁边是前一个同样长的窗口。
 
-- 昨天：`b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&days=1`
-- 这周：同上，不写 `days`
-- 有什么特别的问题：`b=ci-highlights,ci-failures`
-- 趋势：`b=ci-runs,ci-duration,ci-failures&view=trend`
-- 进了 main 到没到环境和各会话：`b=services-reach`
+CI 有两种问法，先分清（Owner 12-05：要看成功率，不是进度）：
+
+- 「CI 怎么样、昨天、这周、有什么问题」问的是 **CI 本身好不好**：给下面的 CI 页。手上正在干别的活，也先给页、答完再接着干；正文不讲本线做了什么。
+- 「CI 线做到哪、计划呢」才是问一条线的进展：`b=line-plan&line=3-4-verify-release-ci`。两件一起问就两个地址都给。
+
+CI 页（`P` = `b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures`，整页六节，一页答完）：
+
+- 昨天：`P&days=1`
+- 这周：`P`
+- 有什么特别的问题：`P&part=glance,worse`
+- 趋势、是不是这几天才坏的：`P&part=trend`
+- 变慢了没有、哪条流水线：`P&part=pipelines`
+- 失败在哪一步：`P&part=failures`
+- 合进去的发出去了吗：`P&part=flow`；每个仓库差几个提交：`b=services-reach`
+
+原因（为什么红、修了什么）交 `put_brief_note` 进页，不写在对话里；对话只留一行指路。CI 汇报这件事归 8-5-ci-brief（块、页面、这段说法），CI 本身和读数归 3-4-verify-release-ci。
 
 线和计划（`line=<席位 id>`，自己的席位见身份卡）：
 
