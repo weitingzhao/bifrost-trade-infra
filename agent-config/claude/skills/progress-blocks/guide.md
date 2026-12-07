@@ -21,11 +21,11 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 
 | 被问 | 地址 |
 |---|---|
-| 有什么特别的问题 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=glance,worse` |
+| CI 你怎么样了、有什么问题 | `#brief?preset=ci` |
 | 给我看 CI 的趋势 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=trend` |
 | 谁用得多、各占多少 | `#brief?b=services-users,services-tools&view=share` |
-| 昨天 CI 怎么样（每日简报） | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&days=1` |
-| 这周 CI 怎么样 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures` |
+| 昨天 CI 怎么样（每日简报） | `#brief?preset=ci&days=1` |
+| 这周 CI 怎么样、发了几次、卡在哪 | `#brief?preset=ci` |
 | platform 为什么老红 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&pipeline=platform&part=glance,failures` |
 | CI 变慢了吗 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=pipelines` |
 | Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |

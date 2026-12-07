@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v22 12-07
+  试点：CI 线（3-4-verify-release-ci）。 版本 v23 12-07
 ---
 
 # 用块回答进展
 
-版本 v22 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v23 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -30,22 +30,19 @@ description: >-
 
 每个数旁边是前一个同样长的窗口。
 
-CI 有两种问法，先分清（Owner 12-05：要看成功率，不是进度）：
+问 CI 一律给 **CI 报告**（Owner 12-06：问 CI「你怎么样了」，CI 像部门经理那样交报告，不让他自己去翻）：`preset=ci`，六张卡，一页答完。适用的问法有「CI 怎么样、CI 你怎么样了、昨天、这周、有什么问题、发了几次、卡在哪、合了什么」。手上正在干别的活，也先给报告，给完再接着干；正文不讲本线做了什么。
 
-- 「CI 怎么样、昨天、这周、有什么问题」问的是 **CI 本身好不好**：给下面的 CI 页。手上正在干别的活，也先给页、答完再接着干；正文不讲本线做了什么。
-- 「CI 线做到哪、计划呢」才是问一条线的进展：`b=line-plan&line=3-4-verify-release-ci`。两件一起问就两个地址都给。
+六张卡：结论（改动数、main→PROD 用时、没达标的项）· 节奏（每天上 STG、PROD 各几次）· 出的问题（变差的步骤，后面跟 CI 线自己的原因）· 卡着的 · 要 Owner 的 · 合并（最近 24 小时）。
 
-CI 页（`P` = `b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures`，整页六节，一页答完）：
+- 这周：`preset=ci`
+- 昨天：`preset=ci&days=1`
+- 只要其中一张卡：`b=<块>@s`，块 id 是 ci-conclusion、ci-rhythm、ci-issues、ci-stuck、ci-needs-owner、ci-merges
+- 要往细里看：报告卡右上角点进去；或者给整页 `P` = `b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures`，加 `&part=trend`（是不是这几天才坏的）、`&part=pipelines`（哪条流水线）、`&part=failures`（失败在哪一步）
+- 每个仓库差几个提交：`b=services-reach`
 
-- 昨天：`P&days=1`
-- 这周：`P`
-- 有什么特别的问题：`P&part=glance,worse`
-- 趋势、是不是这几天才坏的：`P&part=trend`
-- 变慢了没有、哪条流水线：`P&part=pipelines`
-- 失败在哪一步：`P&part=failures`
-- 合进去的发出去了吗：`P&part=flow`；每个仓库差几个提交：`b=services-reach`
+「CI 线的计划做到哪」是另一件事：`b=line-plan&line=3-4-verify-release-ci`。两件一起问就两个地址都给。
 
-原因（为什么红、修了什么）交 `put_brief_note` 进页，不写在对话里；对话只留一行指路。CI 汇报这件事归 8-5-ci-brief（块、页面、这段说法），CI 本身和读数归 3-4-verify-release-ci。
+原因（为什么红、在修什么）由 CI 线用 `put_brief_note line=3-4-verify-release-ci` 写进报告，不写在对话里；对话只留一行指路。CI 汇报这件事归 8-5-ci-brief（块、报告、这段说法）；CI 本身和读数归 3-4-verify-release-ci。
 
 线和计划（`line=<席位 id>`，自己的席位见身份卡）：
 
