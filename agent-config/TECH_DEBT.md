@@ -21,6 +21,7 @@
 - **TD-355** — 签规则的钥匙不用 Owner 确认就能签（没口令、常驻 ssh-agent）。2026-10-15 19:05 Owner 把它移出 agent、19:10 加了口令（指纹不变，平台不用改）；`rule.sh sign` 现在拒绝没口令或常驻 agent 的钥匙。验收：PASS 2026-10-15 19:15。防线：RATCHETS「The Owner's signing key asks before it signs」。后续：发版策略的签名工具还没有同一道检查，长期换成每次要按一下的钥匙（会改信任指纹），都等补强阶段再定，没另开编号。
 - **TD-289** — Prometheus 与 Alertmanager 的数据从 emptyDir 改到 NAS 卷（StorageClass `nfs-hot`，helm revision 17，10-10 06:04Z 上线）；Grafana 仍是 emptyDir（有意）。验收：PASS 2026-10-11 `1d69669`，TSDB 在 NFS 上观察 31 小时：Pod 重启 0 次，30 小时日志 114 行无 WARN / ERROR，压缩 20 次失败 0，WAL 损坏 0，head / WAL 截断失败 0，`count(up offset 20h)` = 75，`check_monitoring_persistence.py --live` 退出 0。防线：RATCHETS「监控数据不放 emptyDir」。后续：无后续：Grafana 不持久化是有意的。
 - **TD-94** — Market gate 失败即阻断、正确 session 校验及 Flex 独立闸门已运行验收：PASS 2026-10-10，Research `d628fa6`（含 `2c34f4d` / `72e6473`），生产对应模块 hash 一致；最近三批 gate=session 均正确，相关测试 56 passed / 0 skipped。防线：gate / Flex tests + READ ONLY 运行审计（RATCHETS）。后续：TD-92 继续观察 ERROR 告警回执；历史缺口仍由 TD-172/142 方案处理，不随闸门签收宣称补齐。
+- **TD-620** — platform 钉住的 infra、ui 落后各自 main 多少，CI 页看得见：每个钉一行（落后几天、几个提交），超过 7 天变黄色提醒（platform `ad82c1d5a`，PROD `f29fce03e`）。验收：PASS 2026-12-07，PROD CI 页读出 infra 钉落后 2 小时、11 个提交，ui 钉在 main 头。防线：读数本身（`ciconfig/pin_age_test.go` 钉住在头、落后、超过 7 天、读不到各一例），只提醒不拦，没加 RATCHETS 行。后续：无后续：钉子仍手动挪，读数让落后看得见，要不要自动挪另议时再开编号。
 
 **未结 121 项**：P0 0 · P1 12 · P2 45 · P3 64；要你批的 45 项（审批一栏不是「不用批」或「无」的；2026-10-13 重数：按每一项的标题和它自己的优先级行数出来的，此前的 99 少数了）。
 
@@ -3403,7 +3404,8 @@
 
 **P3 · cicd · platform 钉住的 infra（`bifrost.units.yaml`，advance: manual）落后多少没有读数，落后了没人看见**
 
-- **状态**：一半已修（2026-12-06）。钉子从 `b2bf087e`（落后 500 多个提交）挪到 infra `976ad353`，`pythonCIRepos` 加上三个插件，两件事在同一次合入里落地（platform `addcdf8d`）；之前先把 platform 的硬编码事实从 141 降到基线 131（同一次合入的前一个提交）。剩下防线没做。
+- **状态**：待你签收（2026-12-07）。钉子从 `b2bf087e`（落后 500 多个提交）挪到 infra `976ad353`，`pythonCIRepos` 加上三个插件，两件事在同一次合入里落地（platform `addcdf8d`）；之前先把 platform 的硬编码事实从 141 降到基线 131（同一次合入的前一个提交）。读数已上 PROD：`GET /api/v1/units/config` 带 `pin_ages`（每个钉：钉住和 main 头的提交时间、相差几天、落后几个提交，超过 200 个按「至少」），CI 页 Pipeline 区每个钉一行，超过 7 天变黄色提醒挪钉（platform `ad82c1d5a`，随 `f29fce03e` 发 PROD，run `bifrost-deliver-platform-prod-1796606415`）。
+- **验收结果**：PASS 2026-12-07 platform `f29fce03e`：PROD CI 页（`#work?section=ci`）读出「bifrost-trade-infra 976ad353 · behind main by 2 hours · 11 commits (main at 7193e549)」「bifrost-ui 57b6d58b · at the head of main」。
 - **领域**：`delivery`
 - **证据**：钉子停在 `b2bf087e` 期间，platform CI 的 code-health 一直读旧基线 165，看不见 infra 12-02 已经把基线降到 131；跨仓库对照测试也对着三周前的 infra 跑。12-06 挪钉时两件事一起撞上，前两次合入被拒（`134def31`、`9e8e37a4`）。
 - **影响**：钉子是手动挪的，还会再落后；落后越久，platform CI 测的 infra 离真实的越远，下次挪钉一次撞上的事越多。
