@@ -151,6 +151,37 @@ class Desk(unittest.TestCase):
             (d / 'dispatch.log').write_text('Reading additional input from stdin...\n')
             self.assertEqual(wd.executor_notes([task], t, 'desk'), [])
 
+    # 2026-12-07 5-approvals/I32: Codex's first put_ledger_entry came before the next tick named it executor
+    # and was refused (403); the watcher names it as soon as the id is in the log.
+    def test_watcher_names_the_executor_once_the_id_appears(self):
+        mid = 'm_01M96Y02WV0000000000000000'
+        with tempfile.TemporaryDirectory() as t:
+            d = wd.run_dir(t, mid)
+            d.mkdir()
+            log = d / 'dispatch.log'
+            log.write_text('Reading additional input from stdin...\n')
+            sent, ticks = [], []
+
+            def sleep(_):
+                ticks.append(1)
+                if len(ticks) == 2:
+                    log.write_text(log.read_text() + 'session id: 01a24de0-4dde-7770-8df8-8edddecb02d2\n')
+            self.assertTrue(wd.watch_executor(d, mid, 'thread:sender', 'desk', timeout=10, poll=1,
+                                              send=lambda call, session: sent.append((call, session)), sleep=sleep))
+            (call, session), = sent
+            self.assertEqual((session, call['args']['to'], call['args']['task_id'], call['args']['executor']),
+                             ('desk', 'thread:sender', mid, 'thread:01a24de0-4dde-7770-8df8-8edddecb02d2'))
+            # The tick then has nothing left to send for it.
+            task = {'task_id': mid, 'from': 'thread:sender', 'to': 'thread:desk', 'state': 'claimed'}
+            self.assertEqual(wd.executor_notes([task], t, 'desk'), [])
+            # Control: no id within the timeout sends nothing and says so.
+            (d / 'dispatch.executor').unlink()
+            log.write_text('Reading additional input from stdin...\n')
+            sent.clear()
+            self.assertFalse(wd.watch_executor(d, mid, 'thread:sender', 'desk', timeout=3, poll=1,
+                                               send=lambda call, session: sent.append(call), sleep=lambda _: None))
+            self.assertEqual(sent, [])
+
     # Control for the same case: a run still alive, or a task already delivered, is left alone.
     def test_live_or_delivered_run_is_not_reported(self):
         mid = 'm_01M91YX1200000000005G4P9FNBZQ'
@@ -376,15 +407,19 @@ class Desk(unittest.TestCase):
             wd.main(['--go', '--work', t, '--max', '0'])
             self.assertFalse(any(c['tool'] == 'ack_messages' for c in calls))
             wd.main(['--go', '--work', t])
-            self.assertEqual(launch.call_count, 1)
+            # Task mail starts the run and its executor watcher (2026-12-07, 5-approvals/I32).
+            runs = [c for c in launch.call_args_list if str(c.args[0][1]).endswith('dispatch.sh')]
+            watchers = [c for c in launch.call_args_list if '--watch-executor' in c.args[0]]
+            self.assertEqual((len(runs), len(watchers), launch.call_count), (1, 1, 2))
+            self.assertEqual(watchers[0].args[0][watchers[0].args[0].index('--task') + 1], mid)
             brief = (wd.run_dir(t, mid) / 'BRIEF.md').read_text()
             self.assertIn('reply_to: thread:desk', brief)
             self.assertIn('task_id: ' + mid, brief)
             self.assertIn('model=piece-model', brief)
-            self.assertEqual(launch.call_args.kwargs['env']['BIFROST_CODEX_MODEL'], 'piece-model')
-            self.assertEqual(launch.call_args.kwargs['env']['BIFROST_CODEX_EFFORT'], 'medium')
+            self.assertEqual(runs[0].kwargs['env']['BIFROST_CODEX_MODEL'], 'piece-model')
+            self.assertEqual(runs[0].kwargs['env']['BIFROST_CODEX_EFFORT'], 'medium')
             wd.main(['--go', '--work', t])
-            self.assertEqual(launch.call_count, 1)
+            self.assertEqual(launch.call_count, 2)
             task['state'] = 'claimed'
             parts = {k: 'sample' for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')}
             messages.append({'message_id': 'm_result', 'from': 'thread:executor', 'type': 'deliver',

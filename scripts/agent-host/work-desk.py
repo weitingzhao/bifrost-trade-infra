@@ -30,7 +30,10 @@ codex exec resume <executor> with the return letter, once per return letter (dis
 
 Once a running Codex has printed its session id in dispatch.log, the desk sends one status letter on the
 task naming it (executor: thread:<id>, the 8-2 envelope), so the platform knows who works the task while
-it is open; dispatch.executor marks it sent.
+it is open; dispatch.executor marks it sent. A run started for task mail gets a watcher (--watch-executor)
+that sends it within seconds of the id, before Codex's first write: the platform lets the executor write the
+ordering line's ledger only once it is named (2026-12-07, 5-approvals/I32: two put_ledger_entry calls 403'd
+in the minute before the next tick named it). The tick still sends it if the watcher did not.
 
 A taken order gets a run dir ~/agent-work/codex-w-<id>/ with a BRIEF.md built from the order, started with
 dispatch.sh (registered on the platform under the order's Work id, else LANE-DESK); the sender gets a note.
@@ -53,6 +56,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -333,6 +337,24 @@ def executor_notes(tasks, work, session):
     return calls
 
 
+def watch_executor(d, task_id, to, session, timeout=300, poll=2.0, send=None, sleep=time.sleep):
+    """Name the executor on the task as soon as dispatch.log shows the Codex session id; True once sent."""
+    send = send or result
+    log, mark = d / 'dispatch.log', d / 'dispatch.executor'
+    for _ in range(max(1, int(timeout / poll))):
+        if mark.exists():
+            return True
+        m = SESSION_ID.search(log.read_text(errors='replace')) if log.exists() else None
+        if m:
+            send({'tool': 'send_message', 'args': {
+                'to': to, 'type': 'status', 'task_id': task_id, 'executor': f'thread:{m.group(1)}',
+                'summary': f'executor: Codex thread:{m.group(1)}'}}, session)
+            mark.write_text(f'thread:{m.group(1)}\n')
+            return True
+        sleep(poll)
+    return False
+
+
 def silent_exits(tasks, work, session):
     """Deliver calls for claimed tasks whose Codex run has exited without a result (task mail only)."""
     calls = []
@@ -426,8 +448,13 @@ def main(argv=None):
     ap.add_argument('--max', type=int, default=6)
     ap.add_argument('--per-seat-week', type=int, default=60)
     ap.add_argument('--work', default=str(pathlib.Path.home() / 'agent-work'))
+    ap.add_argument('--watch-executor', metavar='RUN_DIR', help=argparse.SUPPRESS)
+    ap.add_argument('--task', help=argparse.SUPPRESS)
+    ap.add_argument('--to', help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     session = desk_session(a.work)
+    if a.watch_executor:
+        return 0 if watch_executor(pathlib.Path(a.watch_executor), a.task, a.to, session) else 1
     task_list, inbox = results([
         {'tool': 'list_tasks', 'args': {'state': 'all'}},
         {'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}},
@@ -521,6 +548,11 @@ def main(argv=None):
                                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                                            env={**os.environ, 'BIFROST_CODEX_MODEL': model[0], 'BIFROST_CODEX_EFFORT': model[1]})
             (d / 'dispatch.started').write_text(str(process.pid) + '\n')
+            if m.get('task_id'):
+                with open(d / 'dispatch.watch.log', 'w') as wlog:
+                    subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), '--watch-executor', str(d),
+                                      '--task', m['task_id'], '--to', sender, '--work', a.work],
+                                     stdin=subprocess.DEVNULL, stdout=wlog, stderr=subprocess.STDOUT, start_new_session=True)
         follow.append({'tool': 'send_message', 'args': {'to': sender, 'type': 'note', 'reply_to': mid,
                        'summary': f'work order taken by Codex: run dir {d.name}, lands on ready/codex-w-{slug}, hands back to you'}})
     exits = executor_notes(tasks, a.work, session) + silent_exits(tasks, a.work, session)
