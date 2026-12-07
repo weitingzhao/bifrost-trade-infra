@@ -5,6 +5,7 @@ laws: [OWNER_LAW 29 改裁判规则交 Owner, 47 数只认系统产的, 49 先�
 owns:
   - City 引擎（bifrost-ui src/city：世界模型、自洽规则、词典、排版、渲染）和翻译层（platform console gen2/content）
   - 看图台、布局文档、世界观词典、City 的 RULES.md
+  - 「计划」这一类端到端（ui-chief）：打分卡、开轮排什么、各线有没有用上、台账页和交付页、项目经理怎么配（company-coordinator/I47，Owner 12-06 约 21:40 CT 重申 LAW-2 七、主统筹更正（信 m_01M978EF8F））
 promises:
   - 把别的线对外的读数原样画出来：地图的领域和灯、总线的投递（车）、监控的告警；读不到写 unknown，不编
 decide_alone:
@@ -19,7 +20,7 @@ not_mine:
   - {what: 指标、告警规则、读数口径, to: 指标线}
   - {what: 星云图（神经图）的维护, to: 沟通线 箭8}
   - {what: 判对错、打分, to: 量数的线（audit）}
-  - {what: 各线怎么做计划的做法（开轮、收轮、报进展、项目经理）, to: 工坊 11-station}
+  - {what: 写计划的 Skill 和钩子的落笔（内容本线提）, to: 工坊 11-station}
 walls:
   - City 只呈现不判断：系统不变量的违反画成工地，不藏也不自己定罪
   - 推 bifrost-ui main 前，改了现有页面已有样子或交互的，先给 Owner 看效果，他说推才推；纯新增、默认不开启、不影响现有页面任何视觉的改动（新 prop、新组件未接入、注释修复等）不受此约束，子线自行判断（决定 2026-12-05，ui-agents 提出的 LAW-9 收窄，域内自定，非法条）

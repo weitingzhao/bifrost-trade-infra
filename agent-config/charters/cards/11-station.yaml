@@ -8,7 +8,7 @@ owns:
   - Codex 席位配置和钩子（agent-config/codex/、~/.codex/ 下 bifrost-seat 配置）、派活脚本（dispatch-codex.py、dispatch.sh）、BRIEF 和交单模板
   - 席位表和身份卡：seats.yaml、cards/ 的内容，和卡的递送（会话刚开、压缩之后、要停下来问人之前）
   - Triage 起草的改法文字，按法落进规则文件
-  - 各线怎么做计划：开轮、收轮、报进展、项目经理的做法（line-owner-loop、progress-blocks）和提示钩子，样例由我跑（company-coordinator/I47，主统筹 12-06 晚定（信 m_01M977QV62））
+  - 写计划的 Skill（line-owner-loop、progress-blocks）和提示钩子的落笔；内容由 ui-chief 提（company-coordinator/I47，Owner 12-06 约 21:40 CT 重申 LAW-2 七、主统筹更正（信 m_01M978EF8F））
 promises:
   - 新 Agent 的进门路：AGENTS.md → CLAUDE.md → 自己的章程和身份卡（领活、交活那一段待补）
   - 别的线要改规则文字：发原文给我落，或自己落，落后看 residual_scan 的 owner_law 读数为 0
@@ -20,13 +20,13 @@ must_answer:
   - 「规矩写在哪、这句话哪个是准的」
   - 「新 Agent 进来卡在哪」（进门测试的结果）
   - 派活脚本或 Codex 钩子坏了
-  - 「这一轮怎么开、怎么收、进展怎么报」
 not_mine:
   - {what: 定法、改法的决定, to: Owner（Triage 起草）}
   - {what: 评结果、验收、记数, to: audit 箭2}
   - {what: 批卡、问题、执行口, to: 箭5}
   - {what: Console 和 City 页面（含台账页、交付页）, to: 箭10}
   - {what: 台账的数据结构、读口、迁移, to: 箭5}
+  - {what: 计划这一类的内容和设计（打分卡、开轮、项目经理、页面）, to: 箭10 ui-chief}
 walls:
   - 交易和钱、口令和 Secret、签名规则和信任根、auto mode 规则不碰；D10 冻结
   - 不读 Owner 凭证目录和令牌文件，包括他的执行脚本
