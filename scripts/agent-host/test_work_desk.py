@@ -182,6 +182,25 @@ class Desk(unittest.TestCase):
                                                send=lambda call, session: sent.append(call), sleep=lambda _: None))
             self.assertEqual(sent, [])
 
+    # 2026-12-07: under launchd codex is not on PATH; resume found no binary and every tick crashed.
+    def test_resume_finds_codex_off_path_and_a_failed_resume_does_not_stop_the_desk(self):
+        with tempfile.TemporaryDirectory() as t:
+            fake = pathlib.Path(t) / 'codex'
+            fake.write_text('#!/bin/sh\n')
+            fake.chmod(0o755)
+            with patch.object(wd.shutil, 'which', return_value=None), patch.dict(wd.os.environ, {'CODEX_BIN': str(fake)}):
+                self.assertEqual(wd.resume_args('thread:x', 'letter')[0], str(fake))
+        calls = []
+        with patch.object(wd, 'resume_returned', side_effect=FileNotFoundError(2, 'no codex')), \
+             patch.object(wd, 'results', side_effect=lambda c, s: calls.extend(c) or [
+                 {'tasks': []} if x['tool'] == 'list_tasks' else
+                 {'messages': [{'message_id': 'm_r', 'verdict': 'returned', 'task_id': 'm_t'}]}
+                 if x['tool'] == 'wait_for_messages' else {} for x in c]), \
+             patch.object(wd, 'desk_session', return_value='desk'), patch.object(wd.cq, 'running', return_value=0), \
+             tempfile.TemporaryDirectory() as t:
+            self.assertEqual(wd.main(['--go', '--work', t]), 0)
+        self.assertFalse(any(c['tool'] == 'ack_messages' for c in calls))
+
     # Control for the same case: a run still alive, or a task already delivered, is left alone.
     def test_live_or_delivered_run_is_not_reported(self):
         mid = 'm_01M91YX1200000000005G4P9FNBZQ'
@@ -218,7 +237,7 @@ class Desk(unittest.TestCase):
             wd.main(['--go', '--work', t])
             self.assertEqual(len(spawned), 1)
             args, kw = spawned[0]
-            self.assertEqual(args[0][:5], ['codex', '-p', 'bifrost-seat', 'exec', 'resume'])
+            self.assertEqual([pathlib.Path(args[0][0]).name] + args[0][1:5], ['codex', '-p', 'bifrost-seat', 'exec', 'resume'])
             self.assertIn('01a24907-1eb9-7833-a944-89978557fa2b', args[0])
             self.assertIn('no image build', args[0][-1])
             self.assertEqual(kw['cwd'], d)

@@ -54,6 +54,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -387,9 +388,23 @@ def silent_exits(tasks, work, session):
     return calls
 
 
+def codex_bin():
+    """The codex CLI as dispatch.sh finds it: on PATH, else CODEX_BIN, ChatGPT.app's bundled CLI or ~/.local/bin.
+    Under launchd the PATH has neither (2026-12-07: resuming a returned task raised FileNotFoundError every tick
+    and stopped the desk taking new orders)."""
+    found = shutil.which('codex')
+    if found:
+        return found
+    for c in (os.environ.get('CODEX_BIN'), '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex',
+              str(pathlib.Path.home() / '.local/bin/codex')):
+        if c and os.access(c, os.X_OK):
+            return c
+    return 'codex'
+
+
 def resume_args(executor, text):
     """The command that hands a return letter to the Codex thread that did the run, in its own run dir."""
-    return ['codex', '-p', 'bifrost-seat', 'exec', 'resume', '--skip-git-repo-check',
+    return [codex_bin(), '-p', 'bifrost-seat', 'exec', 'resume', '--skip-git-repo-check',
             '-c', 'sandbox_workspace_write.network_access=true', executor.removeprefix('thread:'), text]
 
 
@@ -470,8 +485,11 @@ def main(argv=None):
         if relay_delivery(m, tasks, a.work, session, a.go):
             acks.append(m['message_id'])
         elif m.get('verdict') == 'returned' and m.get('task_id'):
-            if resume_returned(m, a.work, a.go):
-                acks.append(m['message_id'])
+            try:
+                if resume_returned(m, a.work, a.go):
+                    acks.append(m['message_id'])
+            except OSError as e:  # one return that cannot start must not stop the desk taking new orders
+                print(f"{m['task_id']}: resume not started ({e}); the letter stays unread for the next tick")
         elif m.get('type') == 'task':
             continue  # list_tasks, not an unread letter, decides whether a task is runnable
         elif parse_order(m)[1] != 'not a work order':
