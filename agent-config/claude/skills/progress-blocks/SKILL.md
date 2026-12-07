@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v24 12-08
+  试点：CI 线（3-4-verify-release-ci）。 版本 v25 12-08
 ---
 
 # 用块回答进展
 
-版本 v24 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v25 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -63,10 +63,10 @@ description: >-
 - 「验收」「核一遍」「评一遍」这类本身不出提交的，不写成事项，写成 V。
 - 上了 PROD 的事项就交付完了、关死，不退回。之后要改要加、或代码到了还有后续，另开一条事项、用新的 Work 键；不再往已交付事项的 Work 键下提交。
 - 条目之间不挂靠（12-08 起，5-approvals/I41、I45）：事项、轮、标准都不写 `parent`，轮不写 `goals`、`standards`；目标 G 是独立条目（`title`、`text`、`noted_in`、`superseded_by`、`archived`/`dropped`、`refs`），不卷积，达成与否由审计判，写法见 `line-owner-loop` 第 0a、0b 条。每条未结事项只在三个位置之一：当前轮里（`round`）、Backlog（线读口的 `backlog`：不在轮里、没交付、没决定不做、没移交、没归档）、决定不做（`dropped` 或 D）。收轮时没交付的，带进下一轮或退回 Backlog（`round` 清空），正文写明是上一轮没做完的；不能挂在已结束的轮上不管。怎么定轮见 `line-owner-loop`。
-- 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。写 `work` 之前先 `get_ledger`（`line` 填自己的席位、`open_only` 填 true）看有没有事项已在用同名键：有就换一个，或者并进那条事项；写完看回执的 hints，提示共用键就是撞了。
+- 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。写 `work` 之前先 `get_ledger`（`line` 填自己的席位、`open_only` 填 true）看有没有事项已在用同名键：有就换一个，或者并进那条事项；写完看回执的 hints，提示共用键就是撞了。回执只查别的事项，不查已有的提交：新键还要在对应仓库查一遍（`git log origin/main --grep "Work: <键>"`），已有提交上了 PROD 的话，事项一写就读成已交付。
 - 等 Owner 的卡或问题，写进 `request`（`approval:<n>` 或 `question:<n>`）：开着算等，批了、拒了、过期就自动不算等，进度页的 Needs you 和 needs-owner 按它对上。
 - 每条事项写明落地由什么量。读的时候系统给每条算出 `measured_by`，四个值：`reading`（引用了绑读数的标准 S）、`commits`（有 `work` 键或 `commits`，提交到 PROD 算数）、`self`（前两样都没有，只有 `measure` 字段写了自己怎么量）、`none`（什么都没写）。`measured_by` 不用写也写不了；要它读成 `self` 就写 `measure`，别只写在 `text` 里。做新能力的，「让它能被量」算进完成标准。
-- 一条完整的写法（`put_ledger_entry`）：事项 `{"id":"<席位>/I<n>","kind":"item","title":"…","round":"<席位>/R<n>","work":["LANE-…"],"text":"做到哪、还差什么"}`（放进 Backlog 就不写 `round`）；轮 `{"id":"<席位>/R<n>","kind":"round","title":"…","started":"<RFC 3339>","expected_close":"<RFC 3339>"}`；打分卡的一行 `{"id":"<席位>/S<n>","kind":"standard","title":"…","measure":"怎么判","reading":{"source":"evaluation","name":"<get_evaluation_readings 的名字>","target":0,"better":"lower"}}`，暂时没读数的只写 `measure`，另开一条出读数的事项进 Backlog；目标 `{"id":"<席位>/G<n>","kind":"goal","title":"…","text":"…","noted_in":"<席位>/R<n>"}`。id 都带席位前缀，只写 `I46` 会被拒（422）；改一两个字段时加 `"merge":true`，只发要改的字段。
+- 一条完整的写法（`put_ledger_entry`）：事项 `{"id":"<席位>/I<n>","kind":"item","title":"…","round":"<席位>/R<n>","work":["LANE-…"],"text":"做到哪、还差什么"}`（放进 Backlog 就不写 `round`）；轮 `{"id":"<席位>/R<n>","kind":"round","title":"…","started":"<RFC 3339>","expected_close":"<RFC 3339>"}`；打分卡的一行 `{"id":"<席位>/S<n>","kind":"standard","title":"…","measure":"怎么判","reading":{"source":"evaluation","name":"<get_evaluation_readings 的名字>","target":0,"better":"lower"}}`，`reading.labels` 选读数里的一行，`line` 填领域 id（`whoami` 的 domain，如 `station`），不填席位 id；暂时没读数的只写 `measure`，另开一条出读数的事项进 Backlog；目标 `{"id":"<席位>/G<n>","kind":"goal","title":"…","text":"…","noted_in":"<席位>/R<n>"}`。id 都带席位前缀，只写 `I46` 会被拒（422）；改一两个字段时加 `"merge":true`，只发要改的字段。开轮先写 R，再给要拉进来的事项 merge 写 `round`（`round` 指向的轮必须已经存在）。临时席位刚进名册时，`whoami` 先认出你，台账写口要等平台下一次扫名册（最多约 10 分钟）：这时写入回 403，过 10 分钟再试，别绕。
 - 不用写：状态、百分比。系统按提交算；提交带 Work 尾注就是更新。
 - 「做到哪、还差什么」写在事项的 `text` 里，进度页 Where it stands 一列就读它；变了才改。
 - 决定不做写 D（text 写为什么，revisit 写何时再议）。技术债仍记在 `TECH_DEBT.md`（进度页的 Debt 段暂时写 not measured）。

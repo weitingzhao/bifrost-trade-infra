@@ -5,7 +5,7 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v8 12-08
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v9 12-08
 ---
 
 # 线的主人怎么推自己的项目
@@ -35,9 +35,9 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 
 0. 选事项前读正文，不照标题选：标题看着没做完的，可能早做完了。用 `get_ledger line=<线> brief=true`（也可以加 `open_only=true`）：每条事项带状态、`work`、`standards` 和正文前 200 字，标准带 `measure` 和读数状态。拿不准的那几条再用 `get_ledger_entry` 读全文。不带 `brief` 的整页可能超出上限。
    新的 G、S、I、R 编号：在 `get_ledger line=<线>` 里找同一字母的最大号加一。拿不准就照写，号被占时回执会拒绝，并告诉你下一个空号。
-1. 一条线同一时刻只有一个当前轮（`kind: round`，写 `started`、`expected_close`）。线读口的 `notices` 不空，说明当前轮不止一个，先收掉多的。
+1. 一条线同一时刻只有一个当前轮（`kind: round`，写 `started`、`expected_close`）。`expected_close` 按拉进来的量估，估错了用 merge 改。线读口的 `notices` 不空，说明当前轮不止一个，先收掉多的。
 1a. 每条未结事项只在三个位置之一：当前轮里（`round` 写本线的轮）；Backlog（不在轮里、没交付、没决定不做、没移交、没归档，线读口的 `backlog.ids`）；决定不做（`dropped`，或写成 D）。
-2. 开轮就是从 Backlog 拉一批：给要做的那几条写上 `round`。按时间拉（这一轮打算做完的量），不凑数。验证条目（V）不进轮。
+2. 开轮就是从 Backlog 拉一批：先写 R，再给要做的那几条 merge 写上 `round`。按时间拉（这一轮打算做完的量），不凑数。验证条目（V）不进轮。
 3. 每条事项想清两件：交付是什么（哪些提交），交付后怎么验。怎么验另写一条 V（`verifies` 指向事项，`how` 是 reading、audit 或 self，`after` 是交付后多久验），写法见 `progress-blocks`。事项想推哪个指标，可以写 `standards` 标上，只是标签，不算进轮的数、也不挡收轮。
 4. 收轮只看交付：轮里的事项都交付了就收（写 `ended`）。收轮时还没交付的，每一条二选一：带进下一轮（`round` 改成下一轮），或退回 Backlog（`round` 清空）；正文写明「上一轮没做完」。不靠把它拆成新事项、再把旧的记成交付，让旧轮读成全清。走发版的，交付是上了 PROD；不走发版的（节点配置、治理文字、一次性操作），照事项自己的 `measure` 判。
 5. 别的线做的事项用 `includes` 收进本轮，或在自己的事项上写 `delivered_by`；不在自己台账里抄一份。
