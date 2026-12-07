@@ -25,7 +25,7 @@
 | `8-3-metrics.md` | 8.3 指标线 |
 | `8-4-cadence.md` | 8.4 节奏（计划方法；10-cockpit 的 G2/R6 拆出） |
 | `8-5-ci-brief.md` | 8.5 CI 汇报（怎么汇报 CI：块、页面、Skill 说法） |
-| `8-6-agent-services.md` | 8.6 Agent 服务（汇报；工坊页，服务台本身仍归 11-station） |
+| `8-6-station-brief.md` | 8.6 工坊汇报（services-* 总清单归 ui-chief） |
 | ~~`9-crew.md`~~ | 9 Crew：2026-11-24 并入 11 工坊（见 `11-station.md` 第 1 节「人」） |
 | `10-cockpit.md` | 10 Cockpit · Ops 游戏化 |
 | `11-station.md` | 11 Station（人和 Agent 干活的台面；原窗 2 · Agent 工坊） |
