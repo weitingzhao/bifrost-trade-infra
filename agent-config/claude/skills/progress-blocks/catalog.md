@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @9e805b7111de 2026-12-07T03:57:05Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0f023024 2026-12-07T05:34:48Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -64,6 +64,12 @@ Whether the queue got longer · 问：排队变长了没有 · `#brief?b=ci-queu
 #### `ci-failures` · Where CI fails
 Which step fails most · 问：失败在哪一步最多 · `#brief?b=ci-failures` · 参数 days=7, pipeline=all · 画法 trend, share · 归 coordination
 
+#### `ci-rhythm` · Release rhythm
+How often each repository released to STG and PROD, and how long a commit on main takes to reach PROD, beside the window before · 问：这周发了几次 PROD；合进 main 到上 PROD 要多久；还有多少没上 PROD · `#brief?b=ci-rhythm` · 参数 days=7 · 归 coordination
+
+#### `ci-merges` · Merges in the last 24 hours
+What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old · 问：今天合了什么；还有哪些分支没合 · `#brief?b=ci-merges` · 归 coordination
+
 #### `lines-plan` · Every line: plan and progress
 Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少 · `#brief?b=lines-plan` · 归 ui
 - 易混 `plan-conclusion`：问一条线做了多少给那条线的 plan-conclusion
@@ -116,6 +122,18 @@ Tasks sent to the audit seat that are not delivered yet, and how long · 问：�
 
 #### `audit-refused` · Rules refused, 7 days
 How often the hooks and the walls refused a change in the window, and which wall the most · 问：规则拦了几次 · `#brief?preset=verify&line=<line>` · 参数 days=7 · 归 audit
+
+#### `ci-conclusion` · CI conclusion
+How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed · 问：CI 你怎么样了；这周上了多少；main 到 PROD 多久 · `#brief?preset=ci` · 归 coordination
+
+#### `ci-issues` · CI issues
+The steps whose failed runs rose most against the window before, each with what the CI line's brief note says of it · 问：出了什么问题；哪里变差了；在修什么 · `#brief?preset=ci` · 归 coordination
+
+#### `ci-stuck` · Stuck in delivery
+Places behind main that are stuck, longest first, and where; Trade's releases wait on the Owner and are said apart, not stuck · 问：卡在哪；哪里没上去 · `#brief?preset=ci` · 归 coordination
+
+#### `ci-needs-owner` · CI needs you
+What the CI line waits on the Owner for: its requests and questions · 问：要我做什么；CI 等我什么 · `#brief?preset=ci` · 归 coordination
 
 ## `plan` · Plan
 
