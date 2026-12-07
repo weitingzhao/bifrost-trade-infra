@@ -5,12 +5,12 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v5 12-06
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v6 12-06
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v5 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v6 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
 v5：12-06 台账分出验证条目 V（5-approvals 的结构，platform 079a4cf2），第 2–4 条跟着改，加第七节「已有台账怎么拆」；样本是 10-cockpit 的逐条拆分。
@@ -70,6 +70,7 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 25. 代码到了、还有后续的，后续另开一条交付事项，原条算交付。
 26. 标准 S 写明它验哪几条事项：每条挂 `standards` 的事项都有一条 V 引用这个标准，回执不再提示「没有 V」就算齐了。
 27. 从没写过怎么验的已交付事项，不为了凑数补 V；要不要补，和审计线一起过一遍再定。
+28. 验某条线事项的 V，写在被验的那条线的台账里：那条线最清楚交付了哪几条。审计线不另记一份镜像；它原先「量某线某几条标准」的事项写 `archived`，指向那条 V。V 的 `owner` 写实际去验的席位（默认 12-audit）。
 
 ## 哪几条由系统在那一刻提醒（不靠记得读本页）
 
