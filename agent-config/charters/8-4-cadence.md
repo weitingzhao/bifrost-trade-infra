@@ -1,12 +1,12 @@
-# 8.4 节奏 章程（主统筹代拟，2026-12-07；由本线主人 ui-chief 补全）
+# 8.4 计划（Planning）章程（主统筹代拟骨架，2026-12-07；本线主人补全）
 
-> 本章程是开线时的最小骨架（company-coordinator/I47），内容权威在本线自己手上，ui-chief 随时补写、改写，不用再问主统筹。
+> 本章程是开线时的最小骨架（company-coordinator/I47），内容权威在本线自己手上，本线主人随时补写、改写，不用再问主统筹。页面上显示的线名是 Planning（Owner 叫这类工作「计划」），id 是 8-4-cadence，不改。
 
 ## 0. 由来
 
 Owner 12-06 晚方向（owner_said，ui-chief 转 local_716b8924）：台账去掉目标 G 层，线＝一种常做的工作类型，只留一轮一轮迭代；「计划」这类工作（和 Owner 聊定计划 → 进系统 → 落地执行 → 用 MCP/Skill 出页面看进度）端到端只能有一个主人（LAW-2 七：同一件事只做一份）。随后 Owner 进一步定：去目标层后一条线同一时刻只有一个当前轮，10-cockpit 原来同时挂着 Ops 画面（G1/R5）和计划这类工作（G2/R6）两个当前轮，不能再并存，于是拆出本线。
 
-本线由 10-cockpit 的 ui-chief（同一会话 `thread:local_716b8924-70f4-4e1c-9f5c-c791cb993b18`）坐席，与 10-cockpit 的 Ops 画面职责分开记账、分开开轮。
+坐席：ui-chief 12-07 另开的子会话（`thread:local_f7f193ef-10d1-43f7-90a9-3916cb8dee4a`，见 seats.yaml），专门打磨计划这件事；上级是 ui-chief（`thread:local_716b8924-70f4-4e1c-9f5c-c791cb993b18`），它退到范围、做法、审计这一层。本线和 10-cockpit 的 Ops 画面分开记账、分开开轮。
 
 ## 1. 管哪块
 
@@ -26,10 +26,23 @@ Owner 12-06 晚方向（owner_said，ui-chief 转 local_716b8924）：台账去�
 - 走现有规则：改 Skill 文字本身要走 11-station 落笔；改台账数据结构/读写代码要走 5-approvals；进 main、发布按各仓库现有规则。
 - 不做：直接改台账代码或 Skill 文件本身（那是落笔方的事）；代 10-cockpit 定 Ops 画面。
 
-## 4. 目标和读数（待 ui-chief 补）
+## 4. 打分卡（指标，独立于各轮）
 
-- 占位：各线是否真的用上这套开轮/收轮方法（adoption）；打分卡读数的覆盖率。
+没有目标层（Owner 12-06 晚，owner_said，会话 local_716b8924）：本线的「做得好不好」是一张打分卡，每项一条标准 S，测量或审计事后打分。每项 Agent 都要能经 MCP 读到；只能自评的，「出读数」的事项进 Backlog（Owner 12-06 约 22:00 CT）。
+页面示意图和逐项来源：共享笔记 local_716b8924/arranging-work/（v3）、migration-payloads.json。12-08 去目标层上 PROD 后写进台账。
+
+| # | 指标 | 来源 | 目标 |
+|---|---|---|---|
+| S3 | 问进度的回答里没给页面的占比 | 读数 progress_reply_no_brief_ratio | ≤ 20% |
+| S1 | Owner 三秒内说得出一条线做了多少、卡在哪 | 审计（Owner 本人的话） | met |
+| S2 | 页面上的数和台账一致（同一块页面版和 as=text 版一致） | 审计；探针出了改读数（8-4-cadence/I4） | met / 0 |
+| S4 | UI 发上 PROD 后又为它补发的次数 | 读数 post_release_fixes domain=ui | 0 |
+| S5 | 等待过了时限 | 读数 guard_hints ledger-wait-overdue | 0 |
+| S6 | 没人负责的等待 | 读数 ledger_waits_unowned | 0 |
+| S7 | 互相等成圈 | 读数 ledger_wait_cycles | 0 |
+| S8 | 台账里有当前一批的线 | 暂自评；读数见 8-4-cadence/I2 | 全部线 |
+| S9 | 新会话只凭 Skill 写对事项 | 暂自评；读数见 8-4-cadence/I3 | 都对 |
 
 ## 5. 现状
 
-2026-12-07 开线当天：10-cockpit 的 G2/R6（计划交付那部分事项）正在挪过来，细节由 ui-chief 和 10-cockpit 之间交接；项目经理席位（ui-pm-r3、ui-pm-r6）名册上仍写 `works_for: 10-cockpit`，是否连 works_for 一起挪到本线，由 ui-chief 定。
+2026-12-07：台账 8-4-cadence 已有 I1–I5（都在 Backlog）。10-cockpit 的 G2 事项和 R6 在 12-08 12:00 CT 去目标层（5-approvals/I41）上 PROD 后挪过来（搬家做法记在 5-approvals/I43）。项目经理 ui-pm-r6 的 works_for 已挪到本线。线页（当前这一批、Backlog、打分卡）示意图 v3 在等 Owner 认可，认可前不进代码，也不推广到别的线（8-4-cadence/I5）。
