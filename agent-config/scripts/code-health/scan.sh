@@ -16,6 +16,8 @@
 #   scan.sh --json <path>         additionally write the machine-readable report
 #   scan.sh --root <path>         workspace root holding the repos (CI: the Tekton
 #                                 workspace, which has no walk-up markers)
+#   scan.sh --base <rev>          when a metric is over, also list the hits on lines
+#                                 added since <rev> (default: merge-base with origin/main)
 #   scan.sh --report              POST the report to platform-api so the Console
 #                                 can show it (needs PLATFORM_OPERATOR_TOKEN;
 #                                 PLATFORM_API_URL defaults to 127.0.0.1:8780)
@@ -30,6 +32,7 @@ usage: scan.sh [--repo <name[,name...]>] [--json <path>]
   --json <path>   write the machine-readable report to <path> ("-" for stdout)
   --report        POST the report to platform-api (PLATFORM_OPERATOR_TOKEN)
   --source <s>    label the reading "local" (default) or "ci"
+  --base <rev>    list an over metric's hits on lines added since <rev>
 USAGE
 }
 
@@ -38,6 +41,7 @@ REPO_FILTER=""
 ROOT_OVERRIDE=""
 DO_REPORT=0
 SOURCE="local"
+BASE_REV="${CODE_HEALTH_BASE:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) shift; [[ $# -gt 0 ]] || { usage; exit 2; }; REPO_FILTER="$1"; shift ;;
@@ -45,6 +49,7 @@ while [[ $# -gt 0 ]]; do
     --json) shift; [[ $# -gt 0 ]] || { usage; exit 2; }; JSON_OUT="$1"; shift ;;
     --report) DO_REPORT=1; shift ;;
     --source) shift; [[ $# -gt 0 ]] || { usage; exit 2; }; SOURCE="$1"; shift ;;
+    --base) shift; [[ $# -gt 0 ]] || { usage; exit 2; }; BASE_REV="$1"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "scan.sh: unknown argument '$1'" >&2; usage; exit 2 ;;
   esac
@@ -135,6 +140,35 @@ grep_files() {
   return 0
 }
 
+# new_hits <repo> <offenders>
+#
+# The offenders of an over metric that sit on lines added since the base, so the
+# committer sees which of the (often hundreds of) hits are theirs without diffing
+# by hand (8-4-cadence proposal 6, m_01M97WV3C6NBCBMWSWNQ4D6J6M). Only offenders
+# written as path:line: can be placed; the base defaults to the merge-base with
+# origin/main and the working tree counts, so a check before pushing sees
+# uncommitted edits. Prints nothing when there is no base to compare with.
+new_hits() {
+  local repo="$1" offenders="$2" base="$BASE_REV" added
+  added="$(mktemp "$scan_temp/added.XXXXXX")"
+  printf '%s\n' "$offenders" | head -1 | grep -qE '^[^:]+:[0-9]+:' || {
+    echo "new since base: not listed (this metric's hits carry no file:line)"; return 0; }
+  if [[ -z "$base" ]]; then
+    base="$(git -C "$ROOT/$repo" merge-base HEAD origin/main 2>/dev/null)" || return 0
+  fi
+  git -C "$ROOT/$repo" rev-parse -q --verify "$base^{commit}" > /dev/null 2>&1 || {
+    echo "new since base: not listed ($base is not in this clone)"; return 0; }
+  git -C "$ROOT/$repo" diff -U0 --no-color --no-ext-diff "$base" -- | awk '
+    /^\+\+\+ / { f = substr($0, 7); next }
+    /^@@ / { split($3, h, ","); n = (h[2] == "" ? 1 : h[2]); s = substr(h[1], 2)
+             for (i = 0; i < n; i++) print f ":" s + i }' > "$added" || true
+  echo "new since $(git -C "$ROOT/$repo" rev-parse --short "$base"):"
+  printf '%s\n' "$offenders" | awk '
+    FILENAME == ARGV[1] { on[$0] = 1; next }
+    { split($0, p, ":"); if ((p[1] ":" p[2]) in on) { print "  " $0; c++ } }
+    END { if (!c) print "  (none: every hit was there before)" }' "$added" -
+}
+
 json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 
 # add_metric <id> <label> <domain> <repo> <value> <baseline_var> <detail> [offenders]
@@ -153,6 +187,7 @@ add_metric() {
     if [[ -n "$offenders" ]]; then
       echo "--- $repo: $label ---" >&2
       printf '%s\n' "$offenders" >&2
+      new_hits "$repo" "$offenders" >&2
     fi
     echo "code-health: $label increased ($value > baseline $baseline) in $repo — $detail" >&2
   elif [[ "$value" -lt "$baseline" ]]; then
