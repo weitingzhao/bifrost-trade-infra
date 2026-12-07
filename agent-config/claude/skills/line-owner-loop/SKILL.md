@@ -13,7 +13,7 @@ description: >-
 版本 v7 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
-v7：12-07 按 Owner 12-06 定的四点（10-cockpit 单 m_01M973K45N，10-cockpit/I44）：事项只有三种位置（第 1a 条）、收轮没做完的去处（第 4 条）、已交付关死（第 25 条）、报进展只给系统的数（第 16 条）。
+v7：12-07 加第 7a 条成批发布（10-cockpit/I45）；按 Owner 12-06 定的四点（10-cockpit 单 m_01M973K45N，10-cockpit/I44）：事项只有三种位置（第 1a 条）、收轮没做完的去处（第 4 条）、已交付关死（第 25 条）、报进展只给系统的数（第 16 条）。
 v5：12-06 台账分出验证条目 V（5-approvals 的结构，platform 079a4cf2），第 2–4 条跟着改，加第七节「已有台账怎么拆」；样本是 10-cockpit 的逐条拆分。
 v4：12-06 10-cockpit 项目经理试点（ui-pm-r3，26 圈，m_01M968EY02AAAAYTE6M43H2RQQ）补第 20–22 条。
 v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次写入里 5 次纠错，卡的几处补进第 0、1、4 条和第 18、19 条。
@@ -35,6 +35,7 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 
 6. 活发成单（`send_message type=task`：验收、期限、要读的文件、`scope`）。给同一条线的活合成一张；追加写在同一张单上，不另开。
 7. 一条线做完一张、手上空了，下一件给它；本轮有没人动的事项先排它。
+7a. 几条线改同一个部署单元（例如 UI 各线都改 platform 的 Console）时，各自进 main、不各自上 PROD，攒成批，由一个会话按固定时点一起发；做法和时点见 `release-and-approvals`「成批发布」（10-cockpit/I45）。
 
 ## 三、核结果
 
