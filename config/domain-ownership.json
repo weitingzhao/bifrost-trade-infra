@@ -683,10 +683,10 @@
     },
     "k8s/monitoring": {
       "domains": [
-        "foundation"
+        "coordination"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): telemetry: rules, scrapes, alert routing (telemetry is foundation in the platform table)"
+      "basis": "2026-12-07 map line (foundation 0.2): the metrics seat 8-3-metrics (coordination) holds infra k8s/monitoring/ by its identity card (cards/8-3-metrics.yaml, as_of 2026-11-22): scrapes, rules, rule-tests, drills, promtail, Loki; the 2026-11-20 row gave it to foundation before the card"
     },
     "k8s/overlays/platform-prod": {
       "domains": [
