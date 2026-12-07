@@ -19,6 +19,7 @@
 - **闸门脚本**【量】：`agent-config/scripts/agent-guard/`（`preflight.js`、`codex-pretooluse.js` 和它们的测试）的实现。拦截范围、允许清单往严或往松改都是改裁判规则，走卡（LAW-17.5）；被它拦下的会话不改它，报给工坊。六类的内容（凭证、D10、auto mode）由 Owner 定，工坊只管把它写成代码、修误伤。
 - **递卡**【量】：`agent-config/claude/hooks/seat-card.py`，在会话刚开、压缩之后、要问人之前把身份卡递到面前。
 - **Agent 住在哪**【量】：Agent 的岗位住两台 Mac mini（.52 mini-01、.50 mini-02，Owner 自己的用户和账号，决定 2026-11-23），照 Mac Pro 上 Claude 外壳今天的干活方式布置；Mac Pro 只留 Owner 开发。机器本身（开着、网络、4090 推理）归算力线，见 §3 的合约。
+- **各线怎么做计划**【量，12-07 起】：一条线怎么开轮、收轮、报进展，项目经理怎么配，开工收工的提示钩子，换一条线照新结构跑的样例。文字在 `claude/skills/line-owner-loop/`、`progress-blocks/`，钩子在 `claude/hooks/`（ledger-stop-hint、progress-ask-hint、law-reply-check）。台账的数据结构、读口和迁移归审批线（platform ledger），台账页和交付页归 10-cockpit（company-coordinator/I47，主统筹 12-06 晚定（信 m_01M977QV62））。
 - **记忆的架子**【推】：共享记忆和共享笔记要让每台机器上的 Agent 都读得到；搬第一条线到 mini 时再定办法。
 
 **不归它**【量】：签名规则、auto mode 的 payload、令牌和 Secret；信和叫醒的通道（沟通线 8.2）；量得好不好（Audit）；法的原文、墙、该不该换人（Triage）；批卡、问题、执行口的代码（Approvals）和页面代码（Console）；机器、节点、4090（算力 6）；每条线派什么活、自己做还是请临时 Agent（那条线的主人）。
