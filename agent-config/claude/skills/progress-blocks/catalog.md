@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0f023024 2026-12-07T05:34:48Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f741cd2d7046 2026-12-07T07:37:04Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -238,3 +238,11 @@ Every agent session at work, its line, its letters and what it is on · 问：�
 #### `scene-lanes` · Delivery lanes
 Each delivery lane from main to PROD and where a change waits · 问：流水线；发布走到哪 · `#work?section=delivery` · 归 ui
 - 易混 `ci-flow`：问 CI 页的合并流给 ci-flow
+
+## 不属于任何成品的块
+
+#### `plan-goals` · Goals
+The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against · 问：目标是什么；有哪些目标 · `#brief?b=plan-goals@s&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-verify` · Verify
+The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it · 问：验证得怎么样；验了没有；上线后验证 · `#brief?b=plan-verify@s&line=<line>` · 参数 line=required · 归 ui
