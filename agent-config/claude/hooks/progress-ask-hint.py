@@ -80,7 +80,9 @@ def asks_progress(text):
 def hint_line(seat_id):
     line = seat_id or '<自己的席位>'
     return ('这是在问进展：照 progress-blocks 答。拼 https://ops.bifrost.lan/#brief?b=line-plan&line=' + line +
-            '（别的线、CI、等 Owner 的换对应的块），用浏览器打开并切到用户眼前，对话里一行指路；不在对话里抄页面上的数。')
+            '（别的线、CI、等 Owner 的换对应的块），用浏览器打开并切到用户眼前，对话里一行指路。'
+            '计划进展再照抄 get_ledger 的整组数（交付几条/共几条、百分比、left_ids），整条线和整个目标都给，不按轮挑、'
+            '不说「清了」「快结束了」；自己的判断另起一段，开头写「我的判断：」。')
 
 
 def main():

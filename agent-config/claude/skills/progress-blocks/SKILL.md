@@ -10,12 +10,12 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v20 12-06
+  试点：CI 线（3-4-verify-release-ci）。 版本 v21 12-07
 ---
 
 # 用块回答进展
 
-版本 v19 12-06。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v21 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -52,7 +52,9 @@ description: >-
 - 什么时候写台账（`put_ledger_entry`，只写自己线的）：接了新活、范围变了、等的人或期限变了、决定不做了。别的时候不写。
 - 事项 I 只写交付：做什么、由哪些提交量。必填 `work`（Work 键，提交带同名 Work 尾注）；等人就写 `waiting_on` 和 `wait`（what、since、max_minutes、escalate_to）；用 `standards` 挂到它要推动的标准上。提交全到 PROD 就是交付了，不看读数、不看审计、不看谁看过。
 - 验证另写一条 V（`kind: verification`，12-06 起）：`{"id":"<席位>/V<n>","kind":"verification","title":"…","verifies":["<席位>/I<n>"],"how":"reading","standards":["<席位>/S<n>"],"after":"2d"}`。`how` 三选一：`reading`（必须带 `standards`，看读数到没到目标）、`audit`（审计下结论）、`self`（本线自己验）；`after` 写交付后多久验（`<n>h` 或 `<n>d`）；`owner` 默认 12-audit，`self` 时是本线；没达标要补的另开事项，写进 `fixed_by`。V 不进轮次，也不算进事项总数。它自己的状态有：`waiting_delivery`、`not_due`、`verifying`、`passed`、`short`、`overdue`。事项挂了 `standards` 却没有 V 验它，写入回执会提示。
-- 「验收」「核一遍」「评一遍」这类本身不出提交的，不写成事项，写成 V。一条事项代码到了、还有后续要做的，后续另开一条事项，原来那条算交付。
+- 「验收」「核一遍」「评一遍」这类本身不出提交的，不写成事项，写成 V。
+- 上了 PROD 的事项就交付完了、关死，不退回。之后要改要加、或代码到了还有后续，另开一条事项、用新的 Work 键；不再往已交付事项的 Work 键下提交。
+- 目标下的每条事项只在三个位置之一：某一轮里（`round`）、Backlog（没放进轮的未结事项，`get_ledger` 读口叫 `candidates`）、决定不做（`dropped` 或 D）。收轮时没交付的，带进下一轮或退回 Backlog（`round` 清空），正文写明是上一轮没做完的；不能挂在已结束的轮上不管。怎么定轮见 `line-owner-loop`。
 - 每件事用自己的 Work 键，不用线名当键：几件共用线名的键，整条线的提交都会算到它们头上。写 `work` 之前先 `get_ledger`（`line` 填自己的席位、`open_only` 填 true）看有没有事项已在用同名键：有就换一个，或者并进那条事项；写完看回执的 hints，提示共用键就是撞了。
 - 等 Owner 的卡或问题，写进 `request`（`approval:<n>` 或 `question:<n>`）：开着算等，批了、拒了、过期就自动不算等，进度页的 Needs you 和 needs-owner 按它对上。
 - 每条事项写明落地由什么量。读的时候系统给每条算出 `measured_by`，四个值：`reading`（引用了绑读数的标准 S）、`commits`（有 `work` 键或 `commits`，提交到 PROD 算数）、`self`（前两样都没有，只有 `measure` 字段写了自己怎么量）、`none`（什么都没写）。`measured_by` 不用写也写不了；要它读成 `self` 就写 `measure`，别只写在 `text` 里。做新能力的，「让它能被量」算进完成标准。
@@ -62,7 +64,7 @@ description: >-
 - 决定不做写 D（text 写为什么，revisit 写何时再议）。技术债仍记在 `TECH_DEBT.md`（进度页的 Debt 段暂时写 not measured）。
 - 给别的线发信用 `send_message`，正文参数是 `body`；写成 `text` 发出去是空信。
 - 自己干活时要看自己线还没结的事项：`get_ledger`，`line` 填自己的席位、`open_only` 填 true，只回未结的，不读整本。给人看进度仍然拼地址。
-- 被问进度：`b=line-plan&line=<自己的席位>`，不抄页面上的数。页面没动的原因（卡在发版、等谁），每条事项那一行和顶上一行已经由系统写出；要补的话用 `put_brief_note`，带 `line=<自己的席位>`。它会自动出现在自己 line-plan 的顶上，下次谁打开都看得到；台账在它之后改过，页面会标旧。
+- 被问进度：`b=line-plan&line=<自己的席位>`，给页面地址，再照抄系统读口（`get_ledger`）的整组数：交付了几条、共几条、百分比、`left_ids`；整条线、整个目标的都给，不按轮挑着说，不说「清了」「快结束了」。自己的判断另起一段，开头写「我的判断：」。（Owner 12-06：系统的数比 Agent 的转述可靠。）页面没动的原因（卡在发版、等谁），每条事项那一行和顶上一行已经由系统写出；要补的话用 `put_brief_note`，带 `line=<自己的席位>`。它会自动出现在自己 line-plan 的顶上，下次谁打开都看得到；台账在它之后改过，页面会标旧。
 - 事项那一行的「卡在哪」：`on ready, not on main` / `on main, not on STG` / `on STG, not on PROD`。bifrost-trade-infra 里只改治理文件（agent-config、Skill、钩子、脚本、docs）的提交不走发版，写 `on main, not in the shared checkout · behind on <主机>`，等的是那台机器拉 main，不是发版。Handed out 列本线席位和它开的子会话收到、发出的 task 信。
 
 ## 打开

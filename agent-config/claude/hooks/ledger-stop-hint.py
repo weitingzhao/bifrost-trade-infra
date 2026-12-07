@@ -106,6 +106,18 @@ def hints(doc, seat, first, now):
     if overdue:
         names = ', '.join(overdue[:3]) + (' …' if len(overdue) > 3 else '')
         lines.append(f'台账提示 [{seat}]：{len(overdue)} 条等待已过期：{names}；看一眼要不要催、改期或撤掉。')
+    # Owner 2026-12-06 (10-cockpit/I44): an item not delivered when its round ended goes on to the next round or
+    # back to the Backlog; left on a round that is over, it is an orphan no page counts. Live rounds are the
+    # current and scheduled ones the page lists (past rounds are left out of it).
+    live = {r.get('id') for r in doc.get('rounds') or [] if r.get('state') in ('current', 'scheduled')}
+    stranded = [' '.join(str(i.get('id') or i.get('title') or '?').split())[:80]
+                for i in doc.get('items') or []
+                if i.get('kind') == 'item' and i.get('round') and i['round'] not in live and not i.get('dropped')
+                and not (i.get('delivery') or {}).get('delivered')]
+    if stranded:
+        names = ', '.join(stranded[:3]) + (' …' if len(stranded) > 3 else '')
+        lines.append(f'台账提示 [{seat}]：{len(stranded)} 条没交付的事项还挂在已结束的轮上：{names}；'
+                     '带进下一轮（round 改成下一轮）或退回 Backlog（round 清空），正文写明是上一轮没做完的（line-owner-loop 第 4 条）。')
     return lines
 
 
@@ -144,7 +156,8 @@ def probe(payload, deadline):
     if fresh:
         SAVE.append((state, sorted(given | set(fresh))))
         for line in fresh:
-            RECORD.append(lambda kind=('ledger-wait-overdue' if '等待已过期' in line else 'ledger-unchanged'):
+            RECORD.append(lambda kind=('ledger-wait-overdue' if '等待已过期' in line else
+                                       'ledger-round-stranded' if '已结束的轮' in line else 'ledger-unchanged'):
                           card.record_hint(kind, sid))
     return fresh
 

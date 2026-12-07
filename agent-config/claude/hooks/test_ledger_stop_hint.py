@@ -183,6 +183,20 @@ class LedgerStopHint(unittest.TestCase):
             self.assertNotEqual(w, SID)
         self.assertTrue(all(b.get('host') for _, _, b in self.posts))
 
+    # 2026-12-06 Owner (10-cockpit/I44): 8 undelivered items sat on a round that had ended, in no round and
+    # no Backlog. An undelivered item on a past round is hinted; delivered, dropped, live-round and no-round ones are controls.
+    def test_undelivered_item_on_an_ended_round_is_hinted(self):
+        self.doc['rounds'] = [{'id': 't1/R2', 'state': 'current'}]
+        base = dict(self.item(), status='pending')
+        self.doc['items'] = [dict(base, id='t1/I5', round='t1/R2'), dict(base, id='t1/I6'),
+                             dict(base, id='t1/I7', round='t1/R1', delivery={'delivered': True}),
+                             dict(base, id='t1/I8', round='t1/R1', dropped='not needed')]
+        self.assertEqual(self.run_hook(), '')
+        self.doc['items'].append(dict(base, id='t1/I9', round='t1/R1', delivery={'delivered': False}))
+        out = self.run_hook()
+        self.assertIn('1 条没交付的事项还挂在已结束的轮上：t1/I9', out)
+        self.assertIn(('/api/v1/bus/guard-hints', 'ledger-round-stranded'), [(p, b['hint']) for p, _, b in self.posts])
+
     # 2026-12-05, sample 10-cockpit/I91 (wait past its time): the ledger reads an overdue wait as warn, and the
     # hook that only took boundary never gave this hint (0 times across local transcripts). A pending item is the control.
     def test_overdue_wait_read_as_warn_is_hinted_and_pending_is_not(self):
