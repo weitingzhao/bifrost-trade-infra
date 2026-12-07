@@ -8,6 +8,7 @@
 - **infra**【量】：`k8s/cicd/tekton/`（82 个文件：各仓库的 CI、合入 `pipeline-land`、发测试环境和生产的流水线）、`scripts/landing/`（24）、`scripts/release/`（发布脚本和规则的签名脚本）、`agent-config/release-policy/`（规则的两份源文件；**签名是 Owner 的**）、`agent-config/landing/doc-consumers.yaml`（登记表）。
 - **表和集群对象**【量】：`agentrt.evidence`、`agentrt.unit_run`；`cicd` 里的 Tekton Pipeline、Task 和各次运行；`cicd/bifrost-release-policy`（只读它，写它的是 Owner 的签名）。
 - 声明文件 `bifrost.units.yaml` 的**格式和判法**归这条线，**每个包写什么**归那个包的主人（现在是解耦席位）。
+- **「怎么汇报 CI」已拆给新线 8-5-ci-brief**（`ci-*` 块、CI 整页的说法、被问到时怎么答；12-06 ui-chief 开线，LAW-2 七：汇报和执行各自一个主人）：CI 本身（跑什么、判什么、怎么放行）仍归本线；本线只把读数和事件给它，怎么讲、讲成什么样由它定。
 
 ## 2. 对外的口子
 - 进主干：把提交推到 `ready/<名字>`，集群里跑 CI，绿了自动合入（infra、platform）。
