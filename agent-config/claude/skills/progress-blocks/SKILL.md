@@ -43,7 +43,7 @@ description: >-
 - 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
 - 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
 
-别的块：读本目录的 `catalog.md`（从平台块登记生成，别手改）。`domain` 等参数、更多拼法、打开方式：读本目录的 `guide.md`。
+别的块：读本目录的 `catalog.md`（从平台块登记生成，别手改）。`put_ledger_entry`、`get_ledger` 每个字段和参数的全文：本目录的 `ledger-tools.md`（工具说明里只留常用的）。`domain` 等参数、更多拼法、打开方式：读本目录的 `guide.md`。
 
 ## 自己的计划：一整圈（定 → 进系统 → 执行中更新 → 被问）
 
