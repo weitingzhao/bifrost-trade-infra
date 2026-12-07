@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @393f075a76ed 2026-12-06T22:59:59Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @9e805b7111de 2026-12-07T03:57:05Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -50,19 +50,19 @@ How much each line calls MCP, reads and waits · 问：各线用了多少 MCP ·
 What agents looked for and did not find · 问：Agent 找不到什么；缺什么工具 · `#brief?b=services-gaps` · 参数 days=7 · 归 station
 
 #### `ci-highlights` · What stands out in CI
-Which rows of the four CI blocks got worst against the window before · 问：CI 有什么特别的问题 · `#brief?b=ci-highlights` · 参数 days=7, pipeline=all · 归 verification
+Which rows of the four CI blocks got worst against the window before · 问：CI 有什么特别的问题 · `#brief?b=ci-highlights` · 参数 days=7, pipeline=all · 归 coordination
 
 #### `ci-runs` · CI runs and success
-How many runs, and whether success changed · 问：CI 跑了几次；成功率变了没有 · `#brief?b=ci-runs` · 参数 days=7, pipeline=all · 画法 trend · 归 verification
+How many runs, and whether success changed · 问：CI 跑了几次；成功率变了没有 · `#brief?b=ci-runs` · 参数 days=7, pipeline=all · 画法 trend · 归 coordination
 
 #### `ci-duration` · CI run time (median)
-Whether runs got slower · 问：CI 变慢了没有 · `#brief?b=ci-duration` · 参数 days=7, pipeline=all · 画法 trend · 归 verification
+Whether runs got slower · 问：CI 变慢了没有 · `#brief?b=ci-duration` · 参数 days=7, pipeline=all · 画法 trend · 归 coordination
 
 #### `ci-queue` · CI queue before start (median)
-Whether the queue got longer · 问：排队变长了没有 · `#brief?b=ci-queue` · 参数 days=7, pipeline=all · 归 verification
+Whether the queue got longer · 问：排队变长了没有 · `#brief?b=ci-queue` · 参数 days=7, pipeline=all · 归 coordination
 
 #### `ci-failures` · Where CI fails
-Which step fails most · 问：失败在哪一步最多 · `#brief?b=ci-failures` · 参数 days=7, pipeline=all · 画法 trend, share · 归 verification
+Which step fails most · 问：失败在哪一步最多 · `#brief?b=ci-failures` · 参数 days=7, pipeline=all · 画法 trend, share · 归 coordination
 
 #### `lines-plan` · Every line: plan and progress
 Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少 · `#brief?b=lines-plan` · 归 ui
@@ -180,29 +180,29 @@ Each day's moves on the ledger · 问：计划改了什么 · `#brief?b=line-pla
 
 ## `ci` · CI
 
-How CI is doing this window against the one before · 整页 `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page` · 问：CI 怎么样；CI 这周怎么样；看一下 CI · 归 verification
+How CI is doing this window against the one before · 整页 `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page` · 问：CI 怎么样；CI 这周怎么样；看一下 CI · 归 coordination
 
 #### `ci-glance` · At a glance
-Is CI well now, and which measure is worst · 问：CI 好不好；CI 有没有问题 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance` · 参数 days=7, pipeline=all · 归 verification
+Is CI well now, and which measure is worst · 问：CI 好不好；CI 有没有问题 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance` · 参数 days=7, pipeline=all · 归 coordination
 
 #### `ci-worse` · Got worse
-What got worse against the window before, and by how much · 问：CI 哪里变差了；这周比上周差在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse` · 参数 days=7, pipeline=all · 归 verification
+What got worse against the window before, and by how much · 问：CI 哪里变差了；这周比上周差在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse` · 参数 days=7, pipeline=all · 归 coordination
 - 易混 `ci-trend`：问「是这几天才坏的还是一直这样」给 ci-trend
 
 #### `ci-pipelines` · Pipelines
-Which pipeline the trouble is in · 问：哪条流水线有问题；各流水线怎么样 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines` · 参数 days=7, pipeline=all · 归 verification
+Which pipeline the trouble is in · 问：哪条流水线有问题；各流水线怎么样 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines` · 参数 days=7, pipeline=all · 归 coordination
 
 #### `ci-trend` · By day
-Whether it went bad in the last days or has always been so · 问：过去几天的对比；CI 的趋势；这周对上周 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend` · 参数 days=7, pipeline=all · 归 verification
+Whether it went bad in the last days or has always been so · 问：过去几天的对比；CI 的趋势；这周对上周 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend` · 参数 days=7, pipeline=all · 归 coordination
 - 易混 `ci-worse`：问「差在哪」给 ci-worse
 
 #### `ci-flow` · Merge flow
-How far what landed on main got, and where it waits · 问：合进去的东西发出去了吗；堵在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow` · 参数 days=7, pipeline=all · 归 verification
+How far what landed on main got, and where it waits · 问：合进去的东西发出去了吗；堵在哪 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow` · 参数 days=7, pipeline=all · 归 coordination
 - 易混 `services-reach`：问每个仓库差几个提交给 services-reach
 - 易混 `plan-items`：问一条线的事项走到哪给 plan-items
 
 #### `ci-failed-steps` · Where it fails
-Which step and which test fail · 问：CI 失败在哪一步；哪些测试在挂 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures` · 参数 days=7, pipeline=all · 归 verification
+Which step and which test fail · 问：CI 失败在哪一步；哪些测试在挂 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures` · 参数 days=7, pipeline=all · 归 coordination
 
 ## `scene` · Scenes
 
