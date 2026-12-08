@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @669e04f9e142 2026-12-08T17:56:16Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f15847a40fdd 2026-12-08T23:06:57Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -192,6 +192,24 @@ Does anything of Foundation's domains hurt, do its walls hold, and how much is o
 #### `foundation-walls` · Walls
 Which uses between domains touch Foundation or its assembly, and does any import skip a contract or go up the tiers · 问：墙破没破；谁引用了谁；底座能不能引那个领域 · `#brief?b=foundation-walls&line=0-foundation-decouple` · 归 foundation
 
+#### `approvals-readings` · Approvals
+What approval cards were asked, by day and by who asked: how many, how many were approved and how fast, and what the approved ones came to · 问：最近提了多少张审批卡；谁在提审批卡；批了的卡有没有白批的；还有几张卡没批 · `#brief?b=approvals-readings` · 归 approvals
+
+#### `sdk-conclusion` · SDK
+Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system: how much of each layer is wired to the next, and the orphans · 问：SDK 覆盖全了吗；整个系统都看得到吗 · `#brief?b=sdk-conclusion` · 归 ui
+
+#### `sdk-layer-sources` · Sources
+Which event types a block sees, of all the event types the bus registers (Brief spec 5a, sources layer) · 问：事件都有块看吗；哪些事件没人看 · `#brief?b=sdk-layer-sources` · 归 ui
+
+#### `sdk-layer-reads` · Reads
+Which GET routes and reading names a block reads, and which GET routes an MCP tool calls, of all the contracts open (Brief spec 5a, reads layer) · 问：哪些读口没有块读；哪些路由没有 MCP 工具 · `#brief?b=sdk-layer-reads` · 归 ui
+
+#### `sdk-layer-blocks` · Blocks
+Which blocks a summary shows, which widgets are in a block registry (Console and Trade), and which blocks have every part (Brief spec 5a, blocks layer) · 问：哪些块没进 summary；哪些 widget 没登记 · `#brief?b=sdk-layer-blocks` · 归 ui
+
+#### `sdk-layer-assembly` · Assembly
+Which block and summary addresses in the skills name something registered (Brief spec 5a, assembly layer) · 问：skill 里的块地址都对吗 · `#brief?b=sdk-layer-assembly` · 归 ui
+
 ## `plan` · Plan
 
 How far a line's plan is, and what moves it · 整页 `#brief?preset=plan&line=<line>` · 问：计划怎么样；进展如何；做了多少 · 归 ui
@@ -237,6 +255,12 @@ What delivery left owed, in one count: standards with an observation date not me
 
 #### `plan-verify` · Verify
 The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it · 问：验证得怎么样；验了没有；上线后验证 · `#brief?b=plan-verify@s&line=<line>` · 参数 line=required · 归 ui
+
+#### `plan-backlog` · Backlog
+The line's Backlog: its open items in no round, not delivered and not dropped, as the ledger serves them; the ones waiting on someone first, then the ones ready to pull into a round · 问：Backlog 里有什么；还有哪些没排进轮 · `#brief?b=plan-backlog@s&line=<line>` · 参数 line=required · 归 coordination
+
+#### `plan-scorecard` · Scorecard
+The line's scorecard: one row per standard, apart from its rounds, its score against the target from a reading, the audit or the line's own word, and whether the ledger judges it met · 问：打分卡怎么样；指标达到没有 · `#brief?b=plan-scorecard@s&line=<line>` · 参数 line=required · 归 coordination
 
 #### `plan-depends` · Depends on
 What the plan waits on (another item, another line) and what other lines hand to it · 问：依赖；等谁；卡在别人那 · `#brief?b=line-plan&line=<line>&part=depends` · 参数 line=required · 归 ui
