@@ -107,7 +107,7 @@
 | 发 Trade PROD | Owner 批 | `bifrost-deliver-prod` 是（级别：find_capability），走 Console 审批单 | 三条前提同上 | `CAT`、`CM` §5「走平台审批单的 PROD 发版」 |
 | 发 Research | 谁发谁按 skill 走 | skill `research-release`；`bifrost-deliver-research` 是（级别：find_capability） | 窗口；先镜像后清单 | `CAT`、`infra:agent-config/claude/skills/research-release/SKILL.md` |
 | Argo 同步 / 回滚 | 3-4-verify-release-ci | `gitops_sync_app`、`gitops_rollback_app`（B；PROD 应用 C） | — | `CAT`、`MCP` |
-| 各环境跑的哪个版本、main 上有什么没上 PROD | 3-4-verify-release-ci / 8-2 | `get_delivery_revisions`、`get_release_context`、`get_delivery_run_logs` | — | `DOM` delivery tasks、`MCP` |
+| 各环境跑的哪个版本、main 上有什么没上 PROD | 3-4-verify-release-ci / 8-2 | `get_release_context`、`get_delivery_run_logs` | — | `DOM` delivery tasks、`MCP` |
 | 跑平台库（agentrt）的迁移 | 3-4-verify-release-ci（直跑）；落迁移文件归 foundation | `run_agentrt_migration`（C；只增不删、已在 STG 发过的由签名规则放行直跑） | 跑完核 `/health` 的 `agentrt_schema_applied` | `CAT`、`OE`、`MCP` |
 
 ### 1f. 计划、登记、血缘、地图
@@ -179,7 +179,7 @@
 
 ### delivery（3-4-verify-release-ci；窗口排队归 8-2）
 - 管：STG、PROD 发布，发布窗口，签名规则的判定，发布记录。`DOM` 起
-- 口子：`check_release_policy`、`start_pipeline_run`、`hold/release/get_release_window`、`get_delivery_revisions`、`get_release_context`、`get_delivery_run_logs`、`gitops_sync_app`、`gitops_rollback_app`、`run_agentrt_migration`、`delete_pipeline_run`、`get_stg_smoke`；脚本 `release.sh`、`push-main.sh`。
+- 口子：`check_release_policy`、`start_pipeline_run`、`hold/release/get_release_window`、`get_release_context`、`get_delivery_run_logs`、`gitops_sync_app`、`gitops_rollback_app`、`run_agentrt_migration`、`delete_pipeline_run`、`get_stg_smoke`；脚本 `release.sh`、`push-main.sh`。
 - 能为别人做的事：试判一个提交能不能上 PROD；发 STG、发 platform PROD（规则覆盖时）；告诉你各环境跑的哪个版本；跑只增不删的平台迁移。
 
 ### approvals（5-approvals）
