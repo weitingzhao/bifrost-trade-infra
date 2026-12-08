@@ -17,6 +17,7 @@ owns:
   - 持续扫描和「无法感知」池：扫到的不自动进图，逐条评审（认领｜删｜不知道）
   - 状态一栏拼装（活着、口子通、边界干净、图是新的），只由机器算；生命周期跟踪；mixed 欠账只量不判
   - 总目录各类和真实系统对账（status.checks）；每个包谁在用；指向不存在东西的行；每个领域的 MCP 工具和 skill 数（status.agent_services）；会话重叠（/catalog/overlap，只记不判）
+  - 系统结构体检：呈现系统实际的 API/MCP 结构、判结构问题、交归属线并跟到读数变（owner_said 4be473e9）
 promises:
   - 读口：/api/v1/catalog/{unperceived,owner,index,status,domain,users,overlap}；MCP get_unperceived、get_owner、get_catalog_index、get_domain_status、get_domain、get_package_users；事件 catalog.users.changed（一个包的使用方变了才写一条）
   - 每条可追到出处；状态无手填；读口不在请求时列集群（事故 #63）
@@ -34,6 +35,9 @@ not_mine:
   - {what: 节点和老家表, to: Base · Compute（6-compute）}
   - {what: 分数怎么算, to: Govern · Audit（12-audit）}
 walls:
+  - 系统实际实现的 API / MCP 结构：哪里算结构问题、归哪条线、要不要推，由本线判断并跟到读数变；某条线内部怎么改由该线主人定；跨领域拆合方案和任务书由参谋长写（起因和读数由本线给）；其余仍只提供、不决定（该不该批、交付好不好不判）
   - 不改「没有行的包默认归底座」：动底座领域墙判定，是改裁判规则（LAW-9）
   - 有数据的删改先量、留导出，走 Owner 的卡
   - 不替别的领域写合约；不装 Backstage；不新开 Ops 页面
+# 底座公共墙「只提供，不决定」在本卡收窄成上面第一条（owner_said 4be473e9，主统筹 12-08 裁决）：
+layer_walls: []

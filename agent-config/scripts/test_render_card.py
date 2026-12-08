@@ -111,6 +111,12 @@ class RenderCardTest(unittest.TestCase):
         self.assertEqual(L[L.index('墙：') + 1:L.index('墙：') + 4], ['  - own wall', '  - only provide', '  - 公共：w1；w2'])
         self.assertEqual(L[-1], '  - 公共：plan → Planning')
 
+    def test_layer_walls_replace_the_layer_common_walls(self):
+        common = {'all': {'walls': ['w1']}, 'base': {'walls': ['only provide']}}
+        card = {'layer': 'base', 'walls': ['own wall'], 'layer_walls': []}
+        L = self.mod.render_lines({'id': 's1', 'title': 'X', 'kind': 'owner'}, card, common)
+        self.assertEqual(L[L.index('墙：') + 1:L.index('墙：') + 3], ['  - own wall', '  - 公共：w1'])
+
     def test_unknown_seat_raises_keyerror(self):
         with self.assertRaises(KeyError):
             self.mod.card('nope')

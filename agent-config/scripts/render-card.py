@@ -78,7 +78,9 @@ def render_lines(row, card, common=None):
         if k == 'promises' and layer:
             L.append('  - 公共：' + '；'.join(str(x).replace('<本席位 id>', str(sid)) for x in _items((common.get('all') or {}).get('promises'))))
     axis_walls = _items((common.get('axis') or {}).get('walls')) if card.get('wheel') and card.get('layer') == 'axis' else []
-    L.append('墙：'); L += ['  - ' + str(x) for x in _items(card.get('walls')) + _items(lc.get('walls')) + axis_walls]
+    # layer_walls on a card replaces its layer's common walls (0-2-catalog narrows 「只提供，不决定」, owner_said 4be473e9).
+    layer_walls = _items(card['layer_walls']) if 'layer_walls' in card else _items(lc.get('walls'))
+    L.append('墙：'); L += ['  - ' + str(x) for x in _items(card.get('walls')) + layer_walls + axis_walls]
     if layer:
         L.append('  - 公共：' + '；'.join(str(x) for x in _items((common.get('all') or {}).get('walls'))))
     L.append('不是我的：')
