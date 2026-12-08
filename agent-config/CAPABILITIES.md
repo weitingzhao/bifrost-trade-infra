@@ -57,7 +57,7 @@
 |---|---|---|---|---|
 | 读集群（节点、负载） | 0-foundation-decouple（cluster 这栋楼） | MCP `get_cluster_summary`、`get_cluster_nodes`；或 `kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get …`（路径原样写全，别在脚本里拼，否则 preflight 当成 Owner 凭证拦下） | 只读身份 `bifrost-agent`；exec 只在 research、两个插件命名空间 | `MCP`、`infra:scripts/station/README.md`、`AF` §8c「集群与节点」 |
 | 读库 | 0-foundation-decouple【推：底座管库】 | `psql -h 192.168.10.73 -p 30432 -U agent_reader -d <库>`；或 MCP bifrost-postgres（viewer）的 `get_data_freshness`、`get_postgres_backup_status` 等 | 只用 `agent_reader` | `CM`、`AF` §8c「入口与 NodePort」数据层行 |
-| 查 Prometheus | 8-3-metrics（规则和抓取）；读口在 foundation | MCP bifrost-prometheus：`query_prometheus`、`list_alerts`、`list_targets`；或 `get_telemetry_overview` / `get_telemetry_alerts` / `get_telemetry_targets` | port-forward 只准 `prometheus-kube-prometheus-stack-prometheus-0` | `DOM` foundation commands、`MCP`、`AF` §8c |
+| 查 Prometheus | 8-3-metrics（规则和抓取）；读口在 foundation | MCP bifrost-prometheus 只剩 `query_prometheus`；告警和抓取目标用 `get_telemetry_alerts`、`get_telemetry_targets`（总览 `get_telemetry_overview`） | port-forward 只准 `prometheus-kube-prometheus-stack-prometheus-0` | `DOM` foundation commands、`MCP`、`AF` §8c |
 | 看系统存档的评估读数（CI 用时、发布成功率、Owner 动手次数等） | 8-3-metrics | `get_evaluation_readings` 或 `GET /api/v1/readings/evaluation?days=1..31&name=` | 只算已结束的芝加哥整天；每个数带 definition、samples、status。读口只给最近 N 天的合计，不给过去某一天单独的数；逐日的看共享笔记 `metrics/daily-readout/<日期>.json`（每天 06:05Z 存） | `CH/8-3-metrics.md`、`MCP` |
 | 问「这个数是多少、从哪来」「这条告警保护什么、响了几次」 | 8-3-metrics | 发指标线信箱 | — | `CARD/8-3-metrics.yaml` |
 | 看 preflight 真拦截了几次 | 8-3-metrics | `get_evaluation_readings` name=`guard_blocks` days=1；labels 里有 by_rule、hosts | session 为「-」的是自测，不算 | `plat:api/internal/evalreadings/guardblocks.go` |
