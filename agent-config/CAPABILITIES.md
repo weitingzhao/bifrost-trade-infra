@@ -120,6 +120,7 @@
 | 查一个提交是谁改的、落地没有 | 2-lineage | `get_commit_lineage`；`git log --all --grep='Claude-Session: local_…'`；按 `Change-Id` 判落地，不按标题 | — | `MCP`、`CM` §5「提交血缘」、`CARD/2-lineage.yaml` |
 | 「X 归谁」、新包要加归属行 | 0-2-catalog | `get_owner`（repo、path，可带 domain）或 `GET /api/v1/catalog/owner?repo=&path=`；没主的路径给出可粘贴的那一行 | 和改动放同一个提交 | `infra:scripts/landing/admission.yaml`、`CH/0-2-catalog.md` |
 | 按事找该用哪个工具 | 0-2-catalog | `find_by_task`（`?task=`）；领域 `self` 指向的 admission.yaml 由它给出去 | 现在有自我说明的：verification 和 delivery（合入，共用 CI 那份）、station（领活） | MCP `find_by_task`、`infra:scripts/station/README.md` |
+| 全系统有哪些 API 路由、MCP 工具、动作，领域之间耦合多少，高内聚低耦合做到没有 | 0-2-catalog（数）、SDK · Widget 外壳（块） | `get_brief` `b=line-capabilities`：不带 line 是全部线，`scope=domains` 按领域加耦合，`scope=area-<区域>` 一个区域，`line=<席位 id>` 逐项 | 先读块再扫仓库；怎么判见 skill `system-structure` | `plat:console/src/pages/brief/capabilityBlocks.ts` |
 | 某领域有什么、开放什么、健康吗；图外有什么；某包、某仓库谁在用 | 0-2-catalog | `get_domain`、`get_domain_status`、`get_catalog_index`、`get_unperceived`、`get_package_users`、`get_repo_users`（clone、build、governance、cluster-object 四种，退役仓库也查） | 读口不在请求时列集群；status 里另有 daily（每天一个点）和 criteria（完成标准计数） | MCP 同名工具、`CARD/0-2-catalog.yaml` |
 | 哪个线程坐在哪个领域、哪个席位；名册原样、身份卡 | 0-2-catalog | `get_seats` 或 `GET /api/v1/catalog/seats`（名册五段原样加 cards，数据是工坊的 `seats.yaml`，地图每 10 分钟存一份） | 名册改了，下一轮扫描就跟着变 | `plat` 3f804e06、f2744415 |
 | 要加表、删表、写事件账本；能不能直接引用别的领域的包 | 0-foundation-decouple | 发底座信箱；新表由提出的领域设计，落迁移在底座；删有数据的走卡 | 加表先看 skill `database-design`；架构级先列选项 | `CARD/0-foundation-decouple.yaml`、`CH/0-foundation-decouple.md` |
