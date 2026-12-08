@@ -11,8 +11,8 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 4. **工具清单旧了**：钩子提示「这个会话开的时候还没有这些工具」或「共享检出落后 origin/main」时，先快进 `bifrost-platform` 的共享检出，再在 Claude 里 `/mcp` 重连 `bifrost-platform`；Codex 重开会话。
 5. **信箱**：`wait_for_messages` 收，`read_message`（`message_id`）读全文，`ack_messages`（`message_ids`）确认。
 6. **一直开着的会话挂门铃**（Claude）：用后台任务起
-   `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440`，
-   响了读信、确认、再挂。不要用 `&`。Codex 一轮做完就交，不挂门铃。
+   `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440 --ring-waiting`，
+   响了读信、确认、再挂。`--ring-waiting` 让挂上时信箱里还没确认的信立刻响：不带它，重挂前到的信不会响，信会一直躺着（12-08 CI、Govern 两线和工坊都遇到过）。处理过、决定先不办的信也要确认，不然每次重挂都会响。不要用 `&`。Codex 一轮做完就交，不挂门铃。
    每个会话只有一个门铃：重挂会自动替换本会话之前那个。要停本会话的门铃，用同一条命令把 `--minutes 1440` 换成 `--stop`。不要按命令名 `pkill`：每个会话的门铃命令行都一样，按名字杀会把所有会话的门铃一起杀掉（事故 2026-12-03）。
 
 ## 一点五、要不要找人（LAW-5.3、LAW-2 一）

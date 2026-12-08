@@ -15,7 +15,7 @@ import sys
 AGENT_CONFIG = pathlib.Path(__file__).resolve().parents[2]
 SEATS = AGENT_CONFIG / 'charters' / 'seats.yaml'
 ARM = ('npx --prefix bifrost-platform/mcp/platform tsx '
-       'bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440')
+       'bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440 --ring-waiting')
 START_LINE = ('门铃没在跑：发给这个席位的信和审批结果叫不醒你。在工作区根用 Bash 的 run_in_background 起它：'
               + ARM + '；每响一次，读完、处理完再挂。')
 REASON = (
