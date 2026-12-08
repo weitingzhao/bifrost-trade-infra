@@ -3,8 +3,8 @@
 
 - Only the server named bifrost-local may point at 127.0.0.1 / localhost.
 - bifrost-approve is registered only on the Claude side (.mcp.json).
-- bifrost-platform and bifrost-kubernetes must set MCP_WRITES=on (the at-merge state).
-  Any other server that sets MCP_WRITES must also be on.
+- MCP_WRITES is not checked: the platform MCP ignores it since 2026-11-11 (writeGate.ts; every
+  write goes by the platform's own tier), so the rule that it be on was dropped on 2026-12-07.
 - Token env values stay interpolations. This script never prints those values.
 - An entry with type http is a shared local server (2026-12-05): its url must be
   http://127.0.0.1:<port>/mcp with headersHelper shared/headers.sh <same port>, and
@@ -31,7 +31,6 @@ from pathlib import Path
 
 PROD = "http://192.168.10.100:30876"
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
-WRITE_SWITCH = ("bifrost-platform", "bifrost-kubernetes")
 AGENT_CONFIG = Path(__file__).resolve().parents[1]
 SHARED = AGENT_CONFIG.parents[1] / "bifrost-platform" / "mcp" / "platform" / "shared" / "servers.json"
 SHARED_URL = re.compile(r"^http://127\.0\.0\.1:(\d{2,5})/mcp$")
@@ -126,11 +125,6 @@ def check_servers(path: Path, role: str, data: dict, shared: dict | None = None)
                 errors.append(f"{path}: bifrost-approve must pin PLATFORM_TOKEN_ENV_KEY=PLATFORM_ADMIN_TOKEN")
             if env.get("MCP_BRIDGE_FOCUS") != "approve":
                 errors.append(f"{path}: bifrost-approve must set MCP_BRIDGE_FOCUS=approve")
-        writes = env.get("MCP_WRITES")
-        if name in WRITE_SWITCH and writes != "on":
-            errors.append(f"{path}: {name} MCP_WRITES must be on")
-        elif writes is not None and writes != "on":
-            errors.append(f"{path}: {name} MCP_WRITES must be on")
     return errors
 
 
@@ -171,7 +165,6 @@ def self_test() -> int:
                     "env": {
                         "PLATFORM_API_URL": PROD,
                         "PLATFORM_OPERATOR_TOKEN": "${PLATFORM_OPERATOR_TOKEN:-}",
-                        "MCP_WRITES": "on",
                     },
                 },
                 "bifrost-local": {
@@ -230,41 +223,9 @@ def self_test() -> int:
             print("self-test did not catch a literal token:", leak)
             return 1
 
-        writes_off = json.loads(json.dumps(good_claude))
-        writes_off["mcpServers"]["bifrost-platform"]["env"]["MCP_WRITES"] = "off"
-        claude.write_text(json.dumps(writes_off))
-        off = check_paths([(claude, "claude")])
-        if not any("MCP_WRITES" in item for item in off):
-            print("self-test did not catch MCP_WRITES=off:", off)
-            return 1
-
-        missing = json.loads(json.dumps(good_claude))
-        del missing["mcpServers"]["bifrost-platform"]["env"]["MCP_WRITES"]
-        claude.write_text(json.dumps(missing))
-        gone = check_paths([(claude, "claude")])
-        if not any("MCP_WRITES" in item for item in gone):
-            print("self-test did not catch a missing MCP_WRITES:", gone)
-            return 1
-
-        bridge = json.loads(json.dumps(good_cursor))
-        bridge["mcpServers"]["bifrost-kubernetes-bridge"] = {
-            "command": "npx",
-            "args": ["tsx", "index.ts"],
-            "env": {
-                "PLATFORM_API_URL": PROD,
-                "PLATFORM_OPERATOR_TOKEN": "${PLATFORM_OPERATOR_TOKEN:-}",
-                "MCP_BRIDGE_FOCUS": "kubernetes",
-                "MCP_WRITES": "off",
-            },
-        }
-        cursor.write_text(json.dumps(bridge))
-        bridged = check_paths([(cursor, "cursor")])
-        if not any("MCP_WRITES" in item for item in bridged):
-            print("self-test did not catch MCP_WRITES=off on a bridge server:", bridged)
-            return 1
         # 2026-12-05 shared servers: an http entry is checked against shared/servers.json.
         servers = root / "servers.json"
-        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD, "MCP_WRITES": "on", "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"}},
+        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD, "PLATFORM_TOKEN_ENV_KEY": "PLATFORM_OPERATOR_TOKEN"}},
                                        "bifrost-local": {"port": 8807, "env": {"PLATFORM_API_URL": "http://127.0.0.1:8780"}}}))
         shared_ok = json.loads(json.dumps(good_claude))
         for name, port in (("bifrost-platform", 8801), ("bifrost-local", 8807)):
@@ -274,10 +235,10 @@ def self_test() -> int:
         if fine:
             print("self-test failed on the shared fixture:", fine)
             return 1
-        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD, "MCP_WRITES": "off"}},
+        servers.write_text(json.dumps({"bifrost-platform": {"port": 8801, "env": {"PLATFORM_API_URL": PROD}},
                                        "bifrost-local": {"port": 8807, "env": {"PLATFORM_API_URL": PROD}}}))
         shared_bad = check_paths([(claude, "claude")], servers)
-        if not any("MCP_WRITES" in item for item in shared_bad) or not any("bifrost-local" in item for item in shared_bad):
+        if not any("bifrost-local" in item for item in shared_bad):
             print("self-test did not check the shared server's env:", shared_bad)
             return 1
         wrong_port = json.loads(json.dumps(shared_ok))

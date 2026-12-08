@@ -333,7 +333,7 @@ D10 冻结的那个进程只有一个，但在代码、集群与界面上有十�
 
 | server | focus | 工具 | 令牌角色 | 说明 |
 |--------|-------|------|---------|--------|
-| `bifrost-platform` | — | 75 | operator | `MCP_WRITES=on`（合并时的状态） |
+| `bifrost-platform` | — | 75 | operator | 写按平台分级（`MCP_WRITES` 11-11 已移除） |
 | `bifrost-kubernetes` | `kubernetes` | 18 | operator | 同上 |
 | `bifrost-redis` | `redis` | 6 | **viewer** | — |
 | `bifrost-postgres` | `postgres` | 8 | **viewer** | — |
