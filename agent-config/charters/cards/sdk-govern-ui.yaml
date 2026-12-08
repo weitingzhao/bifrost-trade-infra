@@ -31,7 +31,7 @@ not_mine:
   - {what: 验收的数据和判法本身（结论怎么写、V 怎么算逾期、acceptance 怎么数）, to: 12-audit（读数归 Cards & Ledger 5-approvals 与 8-3-metrics）}
   - {what: 议题簿、法的名录和修法票的数据与 API, to: 1-plan}
   - {what: 「按线看能力」通用视图、Console 公用外壳和 widget 标准, to: SDK · Widget（local_d7599d61）}
-  - {what: MCP 命名规范、跨领域查重复, to: SDK · MCP 服务（13-mcp）与 SDK 横向线}
+  - {what: MCP 命名规范、跨领域查重复, to: SDK · Architecture（sdk-widget-shell）与 SDK 横向线}
 walls:
   - 视图只经引擎读系统的数，不放 Agent 写的总结；块里不另写一条算数的路
   - 不验收：结论只由 12-audit 下（写任务书的人不验自己派的活）

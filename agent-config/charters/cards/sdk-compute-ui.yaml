@@ -28,7 +28,7 @@ not_mine:
   - {what: monitoring 的规则文件和 apply 卡, to: Base · Metrics（8-3-metrics）}
   - {what: Console 公用外壳（BriefPage、cards/、briefSpec 等各线共用的代码）, to: ui-console}
   - {what: 引擎和块登记代码的落笔, to: ui-engine}
-  - {what: 跨领域查重复、命名规范, to: SDK 横向线（SDK · MCP 服务 13-mcp、SDK · Widget）}
+  - {what: 跨领域查重复、命名规范, to: SDK · Architecture（sdk-widget-shell）}
 walls:
   - 不自己造数：页面和 get_brief 出自同一个块，块只读 6-compute 的读口
   - 不改 6-compute 的读口和读数口径；缺什么向它提需求

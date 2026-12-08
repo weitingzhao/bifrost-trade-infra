@@ -27,7 +27,7 @@ not_mine:
   - {what: 信箱、总线的数据、API、投递和唤醒怎么做, to: 8-2-comm-desk}
   - {what: 「按线看能力」视图本身、登记结构、文本版外壳, to: SDK · Widget（local_d7599d61）}
   - {what: 卡片外框、尺寸档、取数地址, to: ui-console}
-  - {what: MCP 命名规范, to: SDK · MCP 服务（13-mcp）}
+  - {what: MCP 命名规范, to: SDK · Architecture（sdk-widget-shell）}
 walls:
   - 视图只经引擎读系统的数，不放 Agent 写的总结；不另写一条算数的路
   - 信的正文不上块
