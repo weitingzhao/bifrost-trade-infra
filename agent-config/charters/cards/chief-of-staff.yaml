@@ -9,6 +9,7 @@ self_build:
   graduate_when: 它写的任务书，审计照着就能验，不用再问
 owns:
   - 跨领域事情的方案和任务书：带完成标准，放进相关那条线的 Backlog；完成标准就是以后 V 拿来验的依据
+  - 系统结构判断：拆领域、合领域，跨领域的修补派单和跟踪（12-08 接，主统筹派 m_01M9B93VQD）。已派出的那批仍由 SDK · Widget 跟，新一批归本岗；验收归 12-audit，地图读数归 0-2-catalog，MCP 命名归 13-mcp，line-capabilities 块和 get_brief 归 SDK · Widget
 promises:
   - 新的、跨领域的事先发 roster:chief-of-staff
 decide_alone:
