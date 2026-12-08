@@ -130,7 +130,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "test-mcp",
-      "taskspec_sha256": "26ad8c4c90bd66e607f626829b5657205f7f1bced72bc1ffcf77bf7924877d4c"
+      "taskspec_sha256": "c025cf5e98e5951f387c284e27db2db1d1df9951c572c11d780f56d38f6802e7"
     },
     {
       "pipeline": "bifrost-ci-frontend",

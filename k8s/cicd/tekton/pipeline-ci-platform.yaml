@@ -605,3 +605,29 @@ spec:
                 echo "==> MCP tests failed (a probe: the run is not failed for it)"
                 exit 1
               fi
+          # The Trade MCP server's own tests (mcp/trade, node --test; MCP line, LANE-MCPTIDY,
+          # 2026-12-07): its domain list against config/trade-api-domains.yaml, retired
+          # prefixes, paths, cancel, the 120 s timeout, error bodies. A probe like the step
+          # above; it needs no Console install. Its own package and lockfile.
+          - name: test-trade
+            image: node:24-slim
+            onError: continue
+            volumeMounts:
+              - name: build-cache
+                mountPath: /ci-cache
+            workingDir: $(workspaces.source.path)/bifrost-platform/mcp/trade
+            script: |
+              #!/bin/sh
+              export npm_config_cache="/ci-cache/npm/$(date -u +%Y-%m)"
+              mkdir -p "$npm_config_cache"
+              npm ci --prefer-offline --no-audit --no-fund >/tmp/install.log 2>&1 \
+                || npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund >/tmp/install.log 2>&1 \
+                || { tail -20 /tmp/install.log; echo "==> Trade MCP tests not run: the install failed"; exit 1; }
+              timeout -k 10 300 npm test
+              status=$?
+              if [ "$status" -eq 0 ]; then
+                echo "==> Trade MCP tests passed"
+              else
+                echo "==> Trade MCP tests failed or stopped (exit $status; a probe: the run is not failed for it)"
+                exit 1
+              fi
