@@ -28,7 +28,7 @@ not_mine:
   - {what: 地图的数据、读口、对账和状态怎么算, to: 0-2-catalog}
   - {what: 增减、合并、重切领域（含让领域和 12 条线对上）, to: Owner}
   - {what: 「按线看能力」视图本身、Console 公用外壳和 widget 标准, to: SDK · Widget（local_d7599d61）}
-  - {what: MCP 命名规范, to: SDK · MCP}
+  - {what: MCP 命名规范, to: SDK · MCP 服务（13-mcp）}
   - {what: 跨领域查重复, to: SDK 横向线}
 walls:
   - 视图只经引擎读系统的数，不放 Agent 写的总结；不另写一条算数的路
