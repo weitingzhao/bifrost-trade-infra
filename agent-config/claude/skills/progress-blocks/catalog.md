@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f741cd2d7046 2026-12-07T07:37:04Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @3861bb678 2026-12-08T01:49:58Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -142,6 +142,9 @@ How far a line's plan is, and what moves it · 整页 `#brief?preset=plan&line=<
 #### `plan-goal` · Goal
 What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
 
+#### `plan-goals` · Goals
+The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against · 问：目标是什么；有哪些目标 · `#brief?b=plan-goals@s&line=<line>` · 参数 line=required · 归 ui
+
 #### `plan-rounds` · Rounds
 The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui
 
@@ -174,6 +177,9 @@ What to push today: every open item once under the first case it meets (nobody m
 
 #### `plan-verifying` · Owed
 What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page · 问：验证中；上线了效果呢；什么时候看效果；欠着什么 · `#brief?b=line-plan&line=<line>&part=verifying` · 参数 line=required · 归 ui
+
+#### `plan-verify` · Verify
+The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it · 问：验证得怎么样；验了没有；上线后验证 · `#brief?b=plan-verify@s&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-depends` · Depends on
 What the plan waits on (another item, another line) and what other lines hand to it · 问：依赖；等谁；卡在别人那 · `#brief?b=line-plan&line=<line>&part=depends` · 参数 line=required · 归 ui
@@ -238,11 +244,3 @@ Every agent session at work, its line, its letters and what it is on · 问：�
 #### `scene-lanes` · Delivery lanes
 Each delivery lane from main to PROD and where a change waits · 问：流水线；发布走到哪 · `#work?section=delivery` · 归 ui
 - 易混 `ci-flow`：问 CI 页的合并流给 ci-flow
-
-## 不属于任何成品的块
-
-#### `plan-goals` · Goals
-The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against · 问：目标是什么；有哪些目标 · `#brief?b=plan-goals@s&line=<line>` · 参数 line=required · 归 ui
-
-#### `plan-verify` · Verify
-The line's verifications, one row each: written while planning, each checks items some time after they are live on PROD, by a reading, the audit or the line itself; what it checks, how and when, and its state as the ledger computes it · 问：验证得怎么样；验了没有；上线后验证 · `#brief?b=plan-verify@s&line=<line>` · 参数 line=required · 归 ui
