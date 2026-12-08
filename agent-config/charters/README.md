@@ -20,7 +20,6 @@
 | `5-approvals.md` | Base · Cards & Ledger 卡与台账（原审批线） |
 | `6-compute.md` | Base · Compute 算力 |
 | `7-payload.md` | Base · Payload 载荷（占位，Foundation 代管） |
-| `8-1-duty.md` | 8.1 值班统筹：12-08 并入大秘书，待删 |
 | `8-2-comm-desk.md` | Base · Bus 总线与信箱 |
 | `8-3-metrics.md` | Base · Metrics 指标 |
 | `8-4-cadence.md` | Agent · Planning 接口（计划工具；报 SDK 秘书 ui-chief） |
