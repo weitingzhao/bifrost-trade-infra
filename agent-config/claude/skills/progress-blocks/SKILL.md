@@ -10,14 +10,14 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  Also how an interface line's area stands: map (地图怎么样、图外有什么), compute (算力够不够), station (工坊顺不顺),
-  audit (审计怎么样、验没验), debt owed (欠着什么), and which line's block answers which ask (按线找块).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v26 12-08
+  Also how an interface line's area stands: map (地图怎么样), compute (算力够不够), station (工坊顺不顺),
+  audit (验没验), law (立法怎么样), bus (信箱怎么样), foundation (底座怎么样), debt (欠着什么), each line's APIs and tools (按线找块).
+  试点：CI 线（3-4-verify-release-ci）。 版本 v27 12-08
 ---
 
 # 用块回答进展
 
-版本 v26 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v27 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -62,10 +62,13 @@ description: >-
 | Planning（计划，8-4-cadence 管可见性） | 计划怎么样、到哪了、整个项目进展、有没有等我的 | `b=line-plan&line=<席位>`、`b=lines-plan`、`b=needs-owner` |
 | CI/CD（8-5-ci-brief） | CI 怎么样、卡在哪、要我做什么 | `preset=ci`（见上） |
 | Station（11-station） | 工坊顺不顺、有哪些服务、哪个工具没人用、钩子提示了多少次 | `b=station-conclusion&line=11-station`，服务看 `b=services` |
-| Map（0-2-catalog） | 地图怎么样、图外有什么、哪些工具没人认领 | `b=map-conclusion&line=0-2-catalog` |
+| Map（0-2-catalog） | 地图怎么样、图外有什么、哪些工具没人认领 | `preset=map&line=0-2-catalog`；只要结论 `b=map-conclusion&line=0-2-catalog`；怎么读地图见 `map-readings` |
 | Compute（6-compute） | 算力够不够、集群紧不紧 | `b=compute-conclusion&line=6-compute` |
 | Govern · Audit（12-audit） | 审计怎么样了、验没验 | `preset=verify`（只看一条线加 `&line=`） |
-| Govern · Legislation（1-plan）、Bus（8-2-comm-desk）、Foundation | 还没有结论块 | 照旧答，按 `guide.md`「找不到合适的块」记一笔；块由 SDK · Widget 照统一格式补 |
+| Govern · Legislation（1-plan） | 立法怎么样、议题处理得怎么样、我提的问题去哪了 | `b=law-conclusion`，议题去向 `b=law-issues` |
+| Bus（8-2-comm-desk） | 信箱怎么样、有没有信积着、总线忙不忙 | `preset=bus` |
+| Foundation（0-foundation-decouple） | 底座怎么样、墙破没破 | `preset=foundation&line=0-foundation-decouple` |
+| 任一条线的接口 | 这条线有哪些 API 和 MCP、哪些工具命名不对 | `b=line-capabilities&line=<席位>`（不带 `line` 是各线一起） |
 
 欠账（欠着什么、先还哪条）：`preset=owed`（只看一条线加 `&line=`）。新加一条线的块，问法写进块登记的 `ask`，`catalog.md` 重新生成，这张表加一行。
 

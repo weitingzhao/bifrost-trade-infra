@@ -26,6 +26,7 @@ UI 字符串与代码标识符使用 **English**；代码注释中英不限；�
 | 开工看边界（文件归谁、谁还在改）、要 Owner 批的卡、主统筹岗位 | `boundary-check`、`owner-exec-cards`、`coordinator-role` |
 | 代码健康度棘轮、Research 发布 | `code-health`、`research-release` |
 | 系统结构体检：全部 API 和 MCP 工具、领域耦合、高内聚低耦合 | `system-structure` |
+| 地图读数：路径归谁、图外有什么、有哪些类、领域灯 | `map-readings` |
 
 ## 1. 三域架构（最高层结构）
 

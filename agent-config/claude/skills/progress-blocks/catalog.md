@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0db5e0692 2026-12-08T05:03:57Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @3cb235b60 2026-12-08T09:14:32Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -153,6 +153,9 @@ Tasks sent to the audit seat that are not delivered yet, and how long · 问：�
 #### `audit-refused` · Rules refused, 7 days
 How often the hooks and the walls refused a change in the window, and which wall the most · 问：规则拦了几次 · `#brief?preset=verify&line=<line>` · 参数 days=7 · 归 audit
 
+#### `law-conclusion` · Legislation
+The legislation line at a glance: how many of the Owner's open issues have no destination, with the line's Interface (routes, MCP tools, flagged) under it · 问：立法怎么样；立法线怎么样了；议题处理得怎么样 · `#brief?b=law-conclusion` · 归 plan
+
 #### `law-issues` · Issues' destination
 Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law · 问：议题有没有去向；议题归谁了；我提的问题去哪了 · `#brief?b=law-issues` · 归 plan
 
@@ -167,6 +170,24 @@ Places behind main that are stuck, longest first, and where; Trade's releases wa
 
 #### `ci-needs-owner` · CI needs you
 What the CI line waits on the Owner for: its requests and questions · 问：要我做什么；CI 等我什么 · `#brief?preset=ci` · 归 coordination
+
+#### `mail-backlog` · Unread mail
+Which mailboxes hold unread letters, how many, and when the oldest arrived · 问：谁没读信；信积了多少；最早一封未读是什么时候 · `#brief?b=mail-backlog` · 归 coordination
+
+#### `mail-asks` · Asks with no answer
+Who asked another line and got no letter back, and since when · 问：谁在等回话；问了没人回的有哪些 · `#brief?b=mail-asks` · 归 coordination
+
+#### `bus-traffic` · Bus traffic
+How many events the bus carries now, and which topics were published and heard by nobody · 问：总线忙不忙；总线在不在动；有没有发了没人听的事件 · `#brief?b=bus-traffic` · 归 coordination
+
+#### `bus-conclusion` · Bus
+Do letters wait unread or unanswered, is the bus carrying events anyone hears, and what the Bus line opens · 问：信箱怎么样；总线怎么样；有没有信积着 · `#brief?b=bus-conclusion` · 归 coordination
+
+#### `foundation-conclusion` · Foundation
+Does anything of Foundation's domains hurt, do its walls hold, and how much is off the map · 问：底座怎么样；Foundation 有没有问题；底座哪里坏了 · `#brief?b=foundation-conclusion&line=0-foundation-decouple` · 参数 domains=foundation,assembly, repo=bifrost-platform · 归 foundation
+
+#### `foundation-walls` · Walls
+Which uses between domains touch Foundation or its assembly, and does any import skip a contract or go up the tiers · 问：墙破没破；谁引用了谁；底座能不能引那个领域 · `#brief?b=foundation-walls&line=0-foundation-decouple` · 归 foundation
 
 ## `plan` · Plan
 
@@ -185,7 +206,7 @@ The line's rounds of work, past, now and next, and what each handed on · 问：
 The line's newest note on its plan, in its own words: who wrote it, how long ago, and whether the ledger changed after it · 问：线自己怎么说；备注 · `#brief?b=plan-note&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-conclusion` · Conclusion
-How much of the round going on is delivered: its items on PROD of all, each item in a row with how far its commits got and until when, a verify link to what is owed; a line with no round: the share of its items done · 问：做了多少；到哪了；结论 · `#brief?b=plan-conclusion&line=<line>` · 参数 line=required · 归 ui
+How much of the round going on is delivered: its items on PROD of all, each item in a row with how far its commits got and until when, a verify link to what is owed; a line with no round: the share of its items done · 问：做了多少；到哪了；结论 · `#brief?b=plan-conclusion&line=<line>` · 参数 line=required · 归 coordination
 
 #### `plan-closing` · Closes when
 What the round going on needs to close: each standard it names and its state now, and the items that move it · 问：什么时候收；离收还差什么；收轮条件 · `#brief?b=plan-closing&line=<line>` · 参数 line=required · 归 ui
