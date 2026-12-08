@@ -498,7 +498,12 @@ spec:
 
               # The pod sees the node's cores; the limit is six CPUs.
               # Measured 2026-10-11: without it, 7 of 814 tests time out.
-              if [ "${mode}" = all ]; then
+              # 2026-12-08 (I63 e): a run of every test ("*") splits vitest across
+              # test-console-shard-1..3 (task-ci-platform-console-shard.yaml), which run
+              # on exactly this condition; this task then type-checks, lints and builds.
+              if [ "${CONSOLE_FILES:-*}" = "*" ]; then
+                echo "==> vitest run: split across test-console-shard-1, -2 and -3"
+              elif [ "${mode}" = all ]; then
                 echo "==> vitest run"
                 npx vitest run --maxWorkers=4
               else
@@ -511,6 +516,79 @@ spec:
               npm run build
 
               echo "==> Console type-check, lint, tests and build passed"
+    # 2026-12-08 (3-4-verify-release-ci/I63 e): the Console's vitest suite in three
+    # shards side by side on a run of every test; each clones the two commits this run
+    # resolved and installs on its own, no shared workspace (sized with 6-compute).
+    # On a branch run, a reused run or with the console left out they run nothing.
+    - name: test-console-shard-1
+      timeout: 40m0s
+      taskRef:
+        name: bifrost-ci-platform-console-shard
+      params:
+        - name: reuse
+          value: $(tasks.reuse.results.reuse)
+        - name: run-modules
+          value: $(tasks.changes.results.run-modules)
+        - name: console-files
+          value: $(tasks.changes.results.console-files)
+        - name: platform-url
+          value: $(params.repo-url)
+        - name: platform-commit
+          value: $(tasks.clone.results.commit)
+        - name: ui-url
+          value: $(params.giteaBase)/bifrost-ui.git
+        - name: ui-commit
+          value: $(tasks.clone-ui.results.commit)
+        - name: shard
+          value: "1"
+        - name: shards
+          value: "3"
+    - name: test-console-shard-2
+      timeout: 40m0s
+      taskRef:
+        name: bifrost-ci-platform-console-shard
+      params:
+        - name: reuse
+          value: $(tasks.reuse.results.reuse)
+        - name: run-modules
+          value: $(tasks.changes.results.run-modules)
+        - name: console-files
+          value: $(tasks.changes.results.console-files)
+        - name: platform-url
+          value: $(params.repo-url)
+        - name: platform-commit
+          value: $(tasks.clone.results.commit)
+        - name: ui-url
+          value: $(params.giteaBase)/bifrost-ui.git
+        - name: ui-commit
+          value: $(tasks.clone-ui.results.commit)
+        - name: shard
+          value: "2"
+        - name: shards
+          value: "3"
+    - name: test-console-shard-3
+      timeout: 40m0s
+      taskRef:
+        name: bifrost-ci-platform-console-shard
+      params:
+        - name: reuse
+          value: $(tasks.reuse.results.reuse)
+        - name: run-modules
+          value: $(tasks.changes.results.run-modules)
+        - name: console-files
+          value: $(tasks.changes.results.console-files)
+        - name: platform-url
+          value: $(params.repo-url)
+        - name: platform-commit
+          value: $(tasks.clone.results.commit)
+        - name: ui-url
+          value: $(params.giteaBase)/bifrost-ui.git
+        - name: ui-commit
+          value: $(tasks.clone-ui.results.commit)
+        - name: shard
+          value: "3"
+        - name: shards
+          value: "3"
     - name: code-health
       runAfter: [clone, clone-infra]
       taskRef:

@@ -425,9 +425,11 @@ def test_test_console_runs_the_related_tests_and_every_test_that_reads_disk(tmp_
             e["CONSOLE_FILES"] = value
         r = subprocess.run(["bash", "-euo", "pipefail", "-c", block], cwd=console, env=e, capture_output=True, text=True, timeout=20)
         assert r.returncode == 0, r.stderr
-        (call,) = [l for l in r.stdout.splitlines() if l.startswith("npx ")]
-        return call
-    assert ran("*") == ran(None) == "npx vitest run --maxWorkers=4"
+        calls = [l for l in r.stdout.splitlines() if l.startswith("npx ")]
+        assert len(calls) <= 1, calls
+        return calls[0] if calls else r.stdout.strip()
+    # A run of every test leaves vitest to test-console-shard-1..3 (2026-12-08, I63 e).
+    assert ran("*") == ran(None) == "==> vitest run: split across test-console-shard-1, -2 and -3"
     disk = ["src/a/__tests__/disk.test.ts", "src/a/__tests__/raw.test.tsx"]  # grep's order is the directory's
     head = "npx vitest related --run --maxWorkers=4".split()
     call = ran("src/a/a.ts ../mcp/x.ts").split()
@@ -950,3 +952,52 @@ def test_the_run_names_its_base_in_a_result_the_landing_reads():
     assert 'printf none > "$BASE_COMMIT_RESULT"' in script and ': > "$BASE_COMMIT_RESULT"' not in script
     land = (PIPELINE.parent / "pipeline-land.yaml").read_text()
     assert '"base_result": "base-commit"' in land
+
+
+# 2026-12-08 (3-4-verify-release-ci/I63 e): test-console leaves vitest to the three shards on
+# exactly the runs the shards test on, and on no other: every console-files and run-modules value
+# runs the whole suite once, in test-console or across the shards, or (module left out) nowhere.
+def test_the_shards_run_exactly_when_test_console_leaves_vitest_to_them(tmp_path):
+    doc = yaml.safe_load(PIPELINE.read_text())
+    tasks = {t["name"]: t for t in doc["spec"]["tasks"]}
+    shards = [n for n in tasks if n.startswith("test-console-shard-")]
+    assert shards == ["test-console-shard-1", "test-console-shard-2", "test-console-shard-3"]
+    for i, name in enumerate(shards, 1):
+        params = {p["name"]: p["value"] for p in tasks[name]["params"]}
+        assert tasks[name]["taskRef"] == {"name": "bifrost-ci-platform-console-shard"}
+        assert (params["shard"], params["shards"]) == (str(i), "3")
+        assert params["console-files"] == "$(tasks.changes.results.console-files)"
+        assert params["run-modules"] == "$(tasks.changes.results.run-modules)"
+        assert params["reuse"] == "$(tasks.reuse.results.reuse)"
+        assert params["platform-commit"] == "$(tasks.clone.results.commit)"
+        assert params["ui-commit"] == "$(tasks.clone-ui.results.commit)"
+    task = yaml.safe_load((PIPELINE.parent / "task-ci-platform-console-shard.yaml").read_text())["spec"]
+    clone = task["steps"][0]["script"]
+    gate = clone[clone.index("skip() {"):clone.index('user="${GIT_USERNAME:?}"')] + "echo shards-run\n"
+    console = tasks["test-console"]["taskSpec"]["steps"][0]["script"]
+    guard = console[console.index('case "${RUN_MODULES:-*}" in'):console.index("esac") + 4]
+    split = 'if [ "${CONSOLE_FILES:-*}" = "*" ]; then echo console-splits; else echo console-runs; fi\n'
+    (tmp_path / "src").mkdir()
+    def run(script, files, modules):
+        e = {"PATH": os.environ["PATH"], "MODULE": "console"}
+        if files is not None:
+            e["CONSOLE_FILES"] = files
+        if modules is not None:
+            e["RUN_MODULES"] = modules
+        r = subprocess.run(["sh", "-eu", "-c", script.replace("/src/", f"{tmp_path}/src/")], env=e,
+                           capture_output=True, text=True, timeout=20)
+        assert r.returncode == 0, r.stderr
+        return r.stdout
+    for files in ("*", None, "src/a.ts", "none", ""):
+        for modules in ("*", None, " console ", " api console ", " api "):
+            shards_run = "shards-run" in run(gate, files, modules)
+            console_out = run(guard + "\n" + split, files, modules)
+            console_on = "console-" in console_out
+            assert shards_run == (console_on and "console-splits" in console_out), (files, modules)
+    assert "shards-run" in run(gate, "*", "*") and "shards-run" not in run(gate, "src/a.ts", "*")
+    # The same guarantee as test-console's (test_console_gate): request equals limit equals workers.
+    step = task["steps"][1]
+    res = step["computeResources"]
+    assert res["requests"]["cpu"] == res["limits"]["cpu"] == "2"
+    (line,) = [l.strip() for l in step["script"].splitlines() if l.strip().startswith("npx vitest")]
+    assert line == 'npx vitest run --shard="${SHARD}/${SHARDS}" --maxWorkers=2'

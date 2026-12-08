@@ -1,0 +1,165 @@
+# One shard of the Console's vitest suite on a run that tests every Console test
+# (console-files "*": main, the daily full CI, any doubt). bifrost-ci-platform runs
+# three of these side by side (test-console-shard-1..3) and test-console runs
+# type-check, lint and build without vitest on such a run; on a branch run
+# test-console runs vitest related itself and these do nothing.
+#
+# Why (3-4-verify-release-ci/I63 e, 2026-12-08): on full run ci-full-932e6ed1780a
+# test-console took 318 s of 362 s, vitest 221 s of it on four workers.
+# Size and placement agreed with 6-compute (m_01M9AK0CEGE390A07GH3NS6H0N): no
+# shared workspace (the RWO claim pins every task that mounts it to one node, and
+# 4 CPUs there waited 242 s p90 on 12-04), each shard clones the two commits the
+# run already resolved into an emptyDir and installs on its own; no node pinning.
+# The CPU request equals the limit and --maxWorkers (test_console_gate): the
+# 2026-10-11 timeouts came from a share below the workers.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: bifrost-ci-platform-console-shard
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: ci-gate
+    bifrost.io/layer: L1
+spec:
+  params:
+    - name: reuse
+      type: string
+      default: "no"
+    - name: run-modules
+      type: string
+      default: "*"
+    - name: console-files
+      type: string
+      default: "*"
+    - name: shard
+      type: string
+    - name: shards
+      type: string
+    - name: platform-url
+      type: string
+    - name: platform-commit
+      type: string
+    - name: ui-url
+      type: string
+    - name: ui-commit
+      type: string
+  volumes:
+    - name: src
+      emptyDir: {}
+    - name: build-cache
+      persistentVolumeClaim:
+        claimName: ci-build-cache
+  steps:
+    - name: clone
+      image: alpine/git:2.45.2
+      volumeMounts:
+        - name: src
+          mountPath: /src
+      env:
+        - name: GIT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: gitea-ci-reader
+              key: username
+        - name: GIT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gitea-ci-reader
+              key: password
+        - name: REUSE
+          value: $(params.reuse)
+        - name: RUN_MODULES
+          value: $(params.run-modules)
+        - name: CONSOLE_FILES
+          value: $(params.console-files)
+        - name: MODULE
+          value: console
+        - name: PLATFORM_URL
+          value: $(params.platform-url)
+        - name: PLATFORM_COMMIT
+          value: $(params.platform-commit)
+        - name: UI_URL
+          value: $(params.ui-url)
+        - name: UI_COMMIT
+          value: $(params.ui-commit)
+      script: |
+        #!/bin/sh
+        set -eu
+        # The same three conditions test-console reads: a reused run, the module
+        # left out, or a branch run (vitest related in test-console) runs nothing.
+        skip() { echo "==> shard: $1"; : > /src/skip; exit 0; }
+        [ "${REUSE:-no}" != yes ] || exit 0
+        case "${RUN_MODULES:-*}" in
+          "*" | *" ${MODULE} "*) ;;
+          *) skip "${MODULE} is not among the modules that run (${RUN_MODULES})" ;;
+        esac
+        [ "${CONSOLE_FILES:-*}" = "*" ] || skip "a branch run: test-console runs the related tests"
+        user="${GIT_USERNAME:?}" password="${GIT_PASSWORD:?}"
+        unset GIT_USERNAME GIT_PASSWORD
+        auth="$(printf '%s:%s' "$user" "$password" | base64 | tr -d '\n')"
+        unset user password
+        fetch() {
+          url="$1" sha="$2" dir="$3"
+          printf '%s' "$url" | grep -Eq '^http://gitea\.cicd\.svc\.cluster\.local:3000/[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9._-]*\.git$' || { echo "invalid Gitea URL: $url" >&2; exit 1; }
+          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' || { echo "not a full commit: $sha" >&2; exit 1; }
+          git init -q "$dir"
+          GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
+            git -C "$dir" -c "http.http://gitea.cicd.svc.cluster.local:3000/.extraHeader=Authorization: Basic $auth" \
+            -c http.followRedirects=false -c credential.helper= fetch -q --depth=1 "$url" "$sha"
+          git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          echo "==> ${dir##*/} @ $(git -C "$dir" rev-parse HEAD)"
+        }
+        fetch "${PLATFORM_URL}" "${PLATFORM_COMMIT}" /src/bifrost-platform
+        fetch "${UI_URL}" "${UI_COMMIT}" /src/bifrost-ui
+    - name: vitest
+      image: node:20-slim
+      volumeMounts:
+        - name: src
+          mountPath: /src
+        - name: build-cache
+          mountPath: /ci-cache
+      computeResources:
+        requests:
+          cpu: "2"
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+      env:
+        - name: REUSE
+          value: $(params.reuse)
+        - name: SHARD
+          value: $(params.shard)
+        - name: SHARDS
+          value: $(params.shards)
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        [ "${REUSE:-no}" != yes ] || exit 0
+        [ ! -e /src/skip ] || exit 0
+        case "${SHARD}/${SHARDS}" in
+          [1-9]/[1-9]) [ "${SHARD}" -le "${SHARDS}" ] || { echo "shard ${SHARD} of ${SHARDS}" >&2; exit 1; } ;;
+          *) echo "shard ${SHARD} of ${SHARDS} is not one this task reads" >&2; exit 1 ;;
+        esac
+        # test-console's npm cache and retry (CI-7, ci-platform-4zsk6); it trims the
+        # months before last, so this one only reads and writes the current month.
+        export npm_config_cache="/ci-cache/npm/$(date -u +%Y-%m)"
+        mkdir -p "${npm_config_cache}"
+        npm_ci() {
+          npm ci --prefer-offline --no-audit --no-fund && return 0
+          echo "==> npm ci failed on the shared cache; once more with a cache of this run's own"
+          npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund
+        }
+        echo "==> Installing bifrost-ui"
+        cd /src/bifrost-ui
+        start=${SECONDS}
+        npm_ci
+        test -f dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
+        cd /src/bifrost-platform/console
+        echo "==> npm ci"
+        npm_ci
+        echo "==> installs took $((SECONDS - start)) s"
+        echo "==> vitest run --shard=${SHARD}/${SHARDS}"
+        start=${SECONDS}
+        npx vitest run --shard="${SHARD}/${SHARDS}" --maxWorkers=2
+        echo "==> vitest shard ${SHARD}/${SHARDS} took $((SECONDS - start)) s"

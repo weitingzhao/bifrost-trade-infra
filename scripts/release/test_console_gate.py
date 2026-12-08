@@ -129,7 +129,12 @@ changed=""
 
 # The pod sees the node's cores; the limit is six CPUs.
 # Measured 2026-10-11: without it, 7 of 814 tests time out.
-if [ "${mode}" = all ]; then
+# 2026-12-08 (I63 e): a run of every test ("*") splits vitest across
+# test-console-shard-1..3 (task-ci-platform-console-shard.yaml), which run
+# on exactly this condition; this task then type-checks, lints and builds.
+if [ "${CONSOLE_FILES:-*}" = "*" ]; then
+  echo "==> vitest run: split across test-console-shard-1, -2 and -3"
+elif [ "${mode}" = all ]; then
   echo "==> vitest run"
   npx vitest run --maxWorkers=4
 else
