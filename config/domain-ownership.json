@@ -30,6 +30,20 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): the governance layer every seat reads: rules, facts, charters, work notes, hooks"
     },
+    "agent-config/AGENTS.md": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-07 map line (foundation 0.2): the rule text every seat reads first is the workshop's (cards/11-station.yaml owns CLAUDE.md and AGENTS.md); the wide agent-config row gave it to coordination. OWNER_LAW.md and OWNER_EXEC.md keep their owner rows"
+    },
+    "agent-config/CLAUDE.md": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-07 map line (foundation 0.2): the rule text every seat reads first is the workshop's (cards/11-station.yaml owns CLAUDE.md and AGENTS.md); the wide agent-config row gave it to coordination. OWNER_LAW.md and OWNER_EXEC.md keep their owner rows"
+    },
     "agent-config/DESIGN_CONTRACTS.md": {
       "domains": [
         "ui"
