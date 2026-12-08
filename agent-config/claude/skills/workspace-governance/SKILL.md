@@ -4,10 +4,10 @@ description: >-
   工作区治理细节：双飞轮与领域合约（LAW-10）、一张地图、Agent 模式表全文、各 repo 额外规范、治理文件布局与一致性检查、
   Claude Code 运行配置（auto mode、会话启动位置、席位与章程、Ops 游戏化）。Use when changing bifrost-platform vs Trade
   boundaries, domain contracts, domain-ownership.json, catalog, choosing an Agent mode, editing CLAUDE.md / AGENTS.md /
-  skills / symlinks, running check-governance-consistency.sh, MCP config, auto mode, charters / seats. 版本 v1 12-07
+  skills / symlinks, running check-governance-consistency.sh, MCP config, auto mode, charters / seats. 版本 v2 12-08
 ---
 
-版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v2 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §1「双飞轮」「领域之间只通过合约说话」「系统只有一张地图」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 
@@ -77,6 +77,8 @@ description: >-
 提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`，以完整工作区布局下 exit 0 为准；链接到共享 checkout 的结果不能证明当前修改通过，检查器没跑完算「验证未完成」，不记 PASS。未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`。不得跳过检查、放宽基线或移动远端跟踪引用制造通过。
 
 MCP：平台 server 指向 PROD VIP，只有 `bifrost-local` 可以指向 `127.0.0.1`；令牌由 MCP 进程从本机文件读，配置与写开关见 `.mcp.json.README.md`。`preflight.js` 拦截直接打 `/api/v1/approvals/<id>/approve|reject`、用浏览器打开 `#approvals` 去点，以及读取或引用 admin 令牌和该文件；`mcp__bifrost-approve__*` 放行。原因见 ADR §5「已知的接受风险」。
+
+MCP 工具起名照 bifrost-platform `mcp/README.md`「Naming」，规则在 `mcp/platform/naming.json`（只有这一份，不抄进 skill）。新加或改名的工具还要在 `config/domain-ownership.json` 里由一个领域认领（contracts.commands 加 kind: mcp_tool）；两样缺了，提交时 `mcp-tool-hint.py` 会提示，只报不拦。
 
 事实与硬边界**只有一份实现**（`AGENT_FACTS.md` + `preflight.js`）。
 

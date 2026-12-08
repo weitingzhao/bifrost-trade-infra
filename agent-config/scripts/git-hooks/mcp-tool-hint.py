@@ -6,8 +6,8 @@ MCP line's naming rules mark.
 
 What is new: tool names in the staged api/internal/mcp/tools.json that HEAD's
 copy has on no server. Claimed: a domain in config/domain-ownership.json (the
-staged copy, else HEAD's) lists the name in its contracts.commands, as the
-catalog's capabilities read counts it. Naming: the findings that tools.json's
+staged copy, else HEAD's) lists the name in its contracts.commands with kind
+mcp_tool (the MCP line's definition of a registered tool). Naming: the findings that tools.json's
 naming section (written by the MCP's gen:tools from mcp/platform/naming.json)
 carries for the name; this probe judges no name itself.
 
@@ -63,7 +63,8 @@ def claimed(ownership):
     out = set()
     for d in (ownership or {}).get('domains') or []:
         cmds = ((d or {}).get('contracts') or {}).get('commands') or []
-        out.update(c['name'] for c in cmds if isinstance(c, dict) and isinstance(c.get('name'), str))
+        out.update(c['name'] for c in cmds
+                   if isinstance(c, dict) and c.get('kind') == 'mcp_tool' and isinstance(c.get('name'), str))
     return out
 
 
@@ -89,7 +90,7 @@ def lines(head, staged, ownership):
     if unclaimed:
         more = f' 等 {len(unclaimed)} 个' if len(unclaimed) > SAMPLES else ''
         out.append(f'MCP 工具提示：新工具 {", ".join(unclaimed[:SAMPLES])}{more} 没有领域认领'
-                   f'（{OWNERSHIP} 里那个领域的 contracts.commands 加一行）{renamed}。仅提示，不拦提交。')
+                   f'（{OWNERSHIP} 里那个领域的 contracts.commands 加一行 kind: mcp_tool）{renamed}。仅提示，不拦提交。')
         kinds.append('mcp-tool-unclaimed')
     if named:
         shown = '；'.join(f'{t}（{"、".join(p)}）' for t, p in named[:SAMPLES])

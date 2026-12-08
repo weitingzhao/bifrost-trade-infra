@@ -66,6 +66,17 @@ class McpToolHint(unittest.TestCase):
         run('add', '.')
         self.assertEqual(self.hint(d), [])
 
+    def test_a_command_of_another_kind_is_no_claim(self):
+        d, run = self.repo()
+        self.write(d, 'api/internal/mcp/tools.json', tools(['get_plan', 'list_tasks', 'get_goal']))
+        doc = ownership(['get_plan', 'list_tasks'])
+        doc['domains'][0]['contracts']['commands'].append({'kind': 'action', 'name': 'get_goal'})
+        self.write(d, 'config/domain-ownership.json', doc)
+        run('add', '.')
+        out = self.hint(d)
+        self.assertEqual(len(out), 1)
+        self.assertIn('get_goal 没有领域认领', out[0])
+
     def test_rename_names_the_old_tool(self):
         d, run = self.repo()
         self.write(d, 'api/internal/mcp/tools.json', tools(['get_plan', 'list_task_rows']))
