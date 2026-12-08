@@ -1,24 +1,26 @@
 # v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
 # 第 1 栏从 seats.yaml 取。
-as_of: 2026-11-21
+as_of: 2026-12-08
 laws: [50 一张地图、每样东西只属于一家, 28 对外合约五种形式, 29 改裁判规则交 Owner, D10]
 layer: base
+phase: 自举
 serves: 计划（这件事归哪条线）；执行（边界）
 contract: /catalog/* 读口；状态只由机器算；每条都能追到出处
 self_build:
-  building: 总目录和真实系统对账（现在是 9/18）
+  building: 总目录各类和真实系统对账（12-08 读数：30 类里 16 类有对账，12 类没差；mcp-tool、skill 还有没登记的，event 有 7 天没出现的，prometheus-rule 两样都有）
   uses_base: Foundation
-  graduate_when: 一个业务领域进图，只是加行
+  stage: 幼年期（LAW-3 一）：对账已由扫描轮自动算，差异还在逐类清
+  graduate_when: 一个业务领域进图，只是加行；有对账的类全部没差
+for_business: 业务领域（Trade、Research）进图后，「X 归谁、领域 Y 有什么、健康吗」照样由机器答
 owns:
   - 条目格式和总目录：系统里有哪几类东西、每类唯一出处是哪张表
   - 归属表日常维护：domain-ownership.json、前端清点、模块清单、给指标线的运行时键
   - 持续扫描和「无法感知」池：扫到的不自动进图，逐条评审（认领｜删｜不知道）
   - 状态一栏拼装（活着、口子通、边界干净、图是新的），只由机器算；生命周期跟踪；mixed 欠账只量不判
-  - 总目录各类和真实系统对账（现 9/18：node、seat 等）；每个包谁在用（生产、测试、事件）；指向不存在东西的行
+  - 总目录各类和真实系统对账（status.checks）；每个包谁在用；指向不存在东西的行；每个领域的 MCP 工具和 skill 数（status.agent_services）；会话重叠（/catalog/overlap，只记不判）
 promises:
   - 收信：roster:0-2-catalog
-  - 读口：/api/v1/catalog/{unperceived,owner,index,status,domain,users}；MCP get_unperceived、get_owner、get_catalog_index、get_domain_status、get_domain、get_package_users
-  - 事件：catalog.users.changed（一个包的使用方变了才写一条）
+  - 读口：/api/v1/catalog/{unperceived,owner,index,status,domain,users,overlap}；MCP get_unperceived、get_owner、get_catalog_index、get_domain_status、get_domain、get_package_users；事件 catalog.users.changed（一个包的使用方变了才写一条）
   - 每条可追到出处；状态无手填；读口不在请求时列集群（事故 #63）
   - 不保证：线上服务不许依赖它；改归属表格式时带着读它的代码一起改
 decide_alone:
