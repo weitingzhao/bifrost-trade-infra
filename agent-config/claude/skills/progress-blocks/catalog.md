@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0ce43a9a06b9 2026-12-08T17:29:28Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @18e1b7402928 2026-12-08T17:49:21Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -71,18 +71,18 @@ How often each repository released to STG and PROD, and how long a commit on mai
 What was merged into main in the last 24 hours per repository, and what still waits on open branches and how old · 问：今天合了什么；还有哪些分支没合 · `#brief?b=ci-merges` · 归 coordination
 
 #### `lines-plan` · Every line: plan and progress
-Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少 · `#brief?b=lines-plan` · 归 ui
+Every line's goal, progress, what waits on the Owner and what is overdue · 问：整个项目进展；各线做了多少；目前项目有没有进展啊？ · `#brief?b=lines-plan` · 归 ui
 - 易混 `plan-conclusion`：问一条线做了多少给那条线的 plan-conclusion
 
 #### `line-plan` · A line's plan and progress
-One line's plan page: goal, measures, needs you, in progress, done, debt, decisions · 问：计划怎么样；进展如何 · `#brief?b=line-plan&line=<line>` · 参数 line=required · 归 ui
+One line's plan page: goal, measures, needs you, in progress, done, debt, decisions · 问：计划怎么样；进展如何；目前进展如何；你的计划做了多少；目前第五轮进度如何了？ · `#brief?b=line-plan&line=<line>` · 参数 line=required · 归 ui
 
 #### `needs-owner` · What waits on the Owner
-Which cards and questions wait on the Owner, by the line that asked · 问：有没有等我的；等我批的有几个 · `#brief?b=needs-owner` · 归 ui
+Which cards and questions wait on the Owner, by the line that asked · 问：有没有等我的；等我批的有几个；目前进度如何？需要我做什么吗 · `#brief?b=needs-owner` · 归 ui
 - 易混 `plan-needs-you`：问一条线等我的给 plan-needs-you
 
 #### `line-alive` · Is each line working
-Whether each line is awake and working, and on what · 问：各线在干吗；有没有人空着 · `#brief?b=line-alive` · 归 ui
+Whether each line is awake and working, and on what · 问：各线在干吗；有没有人空着；有没有 agent 又死了？；他们有在并行的做吗？还是说没有，就是卡住了？ · `#brief?b=line-alive` · 归 ui
 
 #### `line-capabilities` · What each line opens
 Each line's API routes, MCP tools, actions with their tier, events and storage, from the map's contracts, with what the probes flag and how much is off the map · 问：这条线有哪些 API 和 MCP；各线的能力；哪些工具命名不对 · `#brief?b=line-capabilities` · 归 ui
@@ -163,7 +163,7 @@ The legislation line at a glance: how many of the Owner's open issues have no de
 Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law · 问：议题有没有去向；议题归谁了；我提的问题去哪了 · `#brief?b=law-issues` · 归 plan
 
 #### `ci-conclusion` · CI conclusion
-How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed · 问：CI 你怎么样了；这周上了多少；main 到 PROD 多久 · `#brief?preset=ci` · 归 coordination
+How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed · 问：昨天 CI 怎么样？；CI 怎么样啊？；最近几天的这个 CI 的流程发布性能各方面怎么样？ · `#brief?preset=ci` · 归 coordination
 
 #### `ci-issues` · CI issues
 The steps whose failed runs rose most against the window before, each with what the CI line's brief note says of it · 问：出了什么问题；哪里变差了；在修什么 · `#brief?preset=ci` · 归 coordination
@@ -230,7 +230,7 @@ Cards and questions of this line open on the platform now · 问：有没有等�
 Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood · 问：每件事在哪；哪些没人动；事项 · `#brief?b=plan-items&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-push-today` · Push today
-What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask · 问：今天该推什么；该催谁；卡住的 · `#brief?b=plan-push-today&line=<line>` · 参数 line=required · 归 ui
+What to push today: every open item once under the first case it meets (nobody moving, a wait past its until, due within a day, its commits stuck over a day), by urgency, each with whom to ask · 问：今天该推什么；该催谁；卡住的；目前清查卡在哪里？ · `#brief?b=plan-push-today&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-verifying` · Owed
 What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page · 问：验证中；上线了效果呢；什么时候看效果；欠着什么 · `#brief?b=line-plan&line=<line>&part=verifying` · 参数 line=required · 归 ui
@@ -261,7 +261,7 @@ Each day's moves on the ledger · 问：计划改了什么 · `#brief?b=line-pla
 
 ## `ci` · CI
 
-How CI is doing this window against the one before · 整页 `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page` · 问：CI 怎么样；CI 这周怎么样；看一下 CI · 归 coordination
+How CI is doing this window against the one before · 整页 `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page` · 问：昨天 CI 怎么样？；CI 怎么样啊？；最近几天的这个 CI 的流程发布性能各方面怎么样？ · 归 coordination
 
 #### `ci-glance` · At a glance
 Is CI well now, and which measure is worst · 问：CI 好不好；CI 有没有问题 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance` · 参数 days=7, pipeline=all · 归 coordination
@@ -274,7 +274,7 @@ What got worse against the window before, and by how much · 问：CI 哪里变�
 Which pipeline the trouble is in · 问：哪条流水线有问题；各流水线怎么样 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines` · 参数 days=7, pipeline=all · 归 coordination
 
 #### `ci-trend` · By day
-Whether it went bad in the last days or has always been so · 问：过去几天的对比；CI 的趋势；这周对上周 · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend` · 参数 days=7, pipeline=all · 归 coordination
+Whether it went bad in the last days or has always been so · 问：这周成功率的趋势怎么样？ · `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend` · 参数 days=7, pipeline=all · 归 coordination
 - 易混 `ci-worse`：问「差在哪」给 ci-worse
 
 #### `ci-flow` · Merge flow
