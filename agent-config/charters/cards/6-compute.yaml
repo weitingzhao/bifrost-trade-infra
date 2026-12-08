@@ -15,7 +15,7 @@ for_business: 业务按资源申请标准报要多少，就拿到机器，不用
 owns:
   - CPU、内存、GPU 和集群外容量的调度；compute/ 台账；infra 里算力和 STG 常驻清单
   - LAW-12：节点的老家（bifrost_node:home_info 的口径）、谁能当客人、选点的停接线（api/internal/placement）、越线时收回客人（compute/reclaim-runbook.md）
-  - 代码包 placement、computenodes、elasticreadings、devsession、selfhealth、operatorplane、mcp、patrol；路径 agent/deploy、agent/git-bridge、scripts/agent；kube-system 负载
+  - 代码包 placement、computenodes、elasticreadings、devsession、selfhealth、operatorplane、patrol；路径 agent/deploy、agent/git-bridge、scripts/agent；kube-system 负载
   - 节点清单 topology.yaml；节点硬件读数（盘的型号、按真实负载量的写延迟）；Compute readings 的查询
   - Tekton 资源和默认模板；01/02/04 节点的 bifrost.io/batch=deny
   - 四类保留对象的清理执行和 Tekton 清理配置（规则由 CI 线定）
