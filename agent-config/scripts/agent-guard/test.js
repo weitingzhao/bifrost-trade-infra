@@ -703,7 +703,7 @@ console.log('\n── 拦截日志的墙和类别 ──')
     ['口令不进类别', { tool_name: 'Bash', tool_input: { command: 'PGPASSWORD=hunter2 psql "postgres://u:hunter2@h/db"' } }, 'shell:psql'],
     ['大写的值不当子命令', { tool_name: 'Bash', tool_input: { command: 'curl Secret123' } }, 'shell:curl'],
     ['编辑工具只记工具名', { tool_name: 'Edit', tool_input: { file_path: '/secret/place.yaml' } }, 'Edit'],
-    ['MCP 工具记工具名', { tool_name: 'mcp__bifrost-kubernetes__cordon_node', tool_input: { node: 'n1' } }, 'mcp__bifrost-kubernetes__cordon_node'],
+    ['MCP 工具记工具名', { tool_name: 'mcp__bifrost-platform__cordon_node', tool_input: { node: 'n1' } }, 'mcp__bifrost-platform__cordon_node'],
     ['Cursor 的 shell 事件', { hook_event_name: 'beforeShellExecution', command: 'git add -A' }, 'shell:git-add'],
   ]
   for (const [name, payload, want] of cases) {

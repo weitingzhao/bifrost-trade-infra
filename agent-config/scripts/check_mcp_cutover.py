@@ -2,6 +2,7 @@
 """MCP cutover ratchet.
 
 - Only the server named bifrost-local may point at 127.0.0.1 / localhost.
+- bifrost-platform-stg must point at STG; every other platform entry at PROD.
 - bifrost-approve is registered only on the Claude side (.mcp.json).
 - MCP_WRITES is not checked: the platform MCP ignores it since 2026-11-11 (writeGate.ts; every
   write goes by the platform's own tier), so the rule that it be on was dropped on 2026-12-07.
@@ -30,6 +31,8 @@ import tempfile
 from pathlib import Path
 
 PROD = "http://192.168.10.100:30876"
+# bifrost-platform-stg is the one entry meant to read STG (its name says so).
+STG = "http://192.168.10.73:30878"
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 AGENT_CONFIG = Path(__file__).resolve().parents[1]
 SHARED = AGENT_CONFIG.parents[1] / "bifrost-platform" / "mcp" / "platform" / "shared" / "servers.json"
@@ -113,6 +116,9 @@ def check_servers(path: Path, role: str, data: dict, shared: dict | None = None)
             if name == "bifrost-local":
                 if url.rstrip("/") != "http://127.0.0.1:8780":
                     errors.append(f"{path}: bifrost-local PLATFORM_API_URL must be http://127.0.0.1:8780")
+            elif name == "bifrost-platform-stg":
+                if url.rstrip("/") != STG:
+                    errors.append(f"{path}: bifrost-platform-stg PLATFORM_API_URL must be {STG}")
             elif url.rstrip("/") != PROD:
                 errors.append(f"{path}: {name} PLATFORM_API_URL must be {PROD}")
         for key, value in env.items():
