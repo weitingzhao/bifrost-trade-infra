@@ -52,6 +52,11 @@ spec:
       value: $(tasks.test-api.results.base-commit)
     - name: tested-by
       value: $(tasks.reuse.results.tested-by)
+    # question:296 (Owner, 2026-12-07): the modules the run ran ("*" every one).
+    # The platform records it with the run's evidence, and PROD counts a pass of
+    # the commit that ran every module as a full pass (platform evidence.EveryModule).
+    - name: run-modules
+      value: $(tasks.changes.results.run-modules)
   params:
     - name: revision
       type: string
