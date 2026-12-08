@@ -8,14 +8,15 @@ contract: 推 ready/<名字>，绿了自动合入；check_release_policy、get_c
 self_build:
   building: 合入和发布提速、证据账
   uses_base: Compute、Bus
+  stage: platform、infra 这段在成熟期第 4 步（LAW-3 二·4 加快周期：已有测试、STG、回退和发后核对，现在提速合入和发布）；Trade 仓库这段还在幼年期第 2 步（LAW-3 一·2，还没走这套跑通）。成熟度尺子没建，这是本线自判
   graduate_when: Trade 仓库也走它发布（Trade 的 PROD 发布仍属 CORE-1，要 Owner 批）
+for_business: 业务仓库推 ready/ 就能测、合入、上 STG；每个提交为什么没进 main、为什么没上 PROD，证据账里查得到；PROD 照签名规则判能不能上（Trade 的 PROD 发布仍要 Owner 批）
 owns:
   - 一个提交从推上去到在生产里跑着，中间的验证和放行（领域 3·4，含 delivery：平台自发 PROD、发布窗口除排队外）
   - platform 包：releasepolicy、postrelease、unitplan、unitexec、testscope、agentrt/evidence、agentrt/landingci、headrelease、cidomains
   - infra：k8s/cicd/tekton/、scripts/landing/、scripts/release/、release-policy 源文件（签名是 Owner 的）
   - bifrost.units.yaml 的格式和判法；保留期定数（运行 3 天、Pod 1 天、发布记录 50 条、迁移 Job 10 个）
 promises:
-  - 收信：roster:3-4-verify-release-ci
   - 进主干：推 ready/<名字>，集群里跑 CI，绿了自动合入（infra、platform）；被拒原因进证据账 pipeline_seen.refusal
   - 工具：check_release_policy、start_pipeline_run、plan_manifest / apply_manifest、get_unit_plan、get_commit_evidence、get_full_ci
   - 读口：GET /api/v1/ci/domains；证据账 prod_release_judged（PROD 每次判断和原因）
