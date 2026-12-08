@@ -1,4 +1,4 @@
-# v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
+# v5 格式（2026-12-08 工坊落，本线同日补 phase、stage、for_business）。公共段在 ../card-common.yaml。
 # 身份卡 1-plan（立法）。2026-11-25 本线按现行法核对改写（LAW-1、LAW-5 六）；2026-11-30 计划树交给行政（5-approvals）。
 # 第 1 栏从 seats.yaml 取。
 as_of: 2026-11-30
@@ -9,13 +9,16 @@ pulls_from:
   - Owner 的话（自动收进 owner_said）、议题
   - Govern · Audit 归因为「法」的问题
 drops_into:
-  - 议题的去向：要做的事 → 交付轮计划站（大秘书）；要立规的 → 修法票 → Owner 批
+  - 议题的去向：要做的事 → 大秘书（交付轮计划站），落到某条线的 Backlog；要立规的 → 修法票 → Owner 批
   - 批过的法 → 由 Base · Cards & Ledger 落成计划条目，进 Backlog
 cadence: 按议题和归因来转；每轮盘点一次议题，每个议题都要有去向
+phase: 自举
 self_build:
   building: 法的名录、议题簿、扫描、量法的效果
   uses_base: Cards & Ledger（law 通道）、Bus
+  stage: LAW-3 一 幼年期第 3 步（让它跑快、跑稳）：名录、议题簿、日检都已跑通；进成熟期以 LAW-13 的成熟度尺子为准，尺子在审计起草（12-audit/I26），没批之前留在幼年期
   graduate_when: 业务线的议题也能进议题簿，并且有去向；法落地后复发能量出来
+for_business: 业务线的痛点和需求进议题簿、每件有去向；业务要立的规矩走修法票进名录；法对业务的效果（拦了多少、同一议题回不回来）按法出读数
 owns:
   - 法的名录：事件 law_recorded / law_purged，流 law:<n>；platform api/internal/agentrt/lawstore（名录、修法票类型与校验、名录这一步 Loop.Register）、lawapi；修法票（law_amend）的读取与落名录；GET /agentrt/laws、MCP get_laws；Console「Command → Laws」
   - Owner 的原话与议题簿：owner_said（owner-said:<transcript>）、owner_issue（owner-issue:<ISSUE-n>）；lawstore ownersaid.go、ownerissue.go；GET/POST /agentrt/owner-said、/owner-issues；MCP get_owner_said、get_owner_issues；Console「Owner's issues」「Law effect」；收集钩子 agent-config/claude/hooks/report-owner-said.js 的内容（钩子目录的接线归工坊）
