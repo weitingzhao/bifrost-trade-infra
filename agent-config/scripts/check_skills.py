@@ -98,7 +98,7 @@ def git(cwd, *args):
 
 
 def bump_problems(skills_dir):
-    """S3: the last commit that changed each skill's folder also changed its version mark."""
+    """S3: the last commit that changed each skill's folder (generated pages aside) also changed its version mark."""
     real = skills_dir.resolve()
     top = git(real, 'rev-parse', '--show-toplevel')
     if top is None:
@@ -107,7 +107,10 @@ def bump_problems(skills_dir):
     out = []
     for f in sorted(real.glob('*/SKILL.md')):
         folder = f.parent.relative_to(top).as_posix()
-        commit = (git(top, 'log', '-1', '--format=%H', '--', folder) or '').strip()
+        # A generated page (first line <!-- generated: ...) is regenerated, not written: it asks no bump.
+        made = [f':(exclude){g.relative_to(top).as_posix()}' for g in sorted(f.parent.glob('*.md'))
+                if g.read_text(encoding='utf-8').startswith('<!-- generated:')]
+        commit = (git(top, 'log', '-1', '--format=%H', '--', folder, *made) or '').strip()
         if not commit:
             continue
         path = f.relative_to(top).as_posix()

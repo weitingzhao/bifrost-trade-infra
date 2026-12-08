@@ -88,6 +88,11 @@ class SkillTest(unittest.TestCase):
         f.write_text(GOOD.replace('v2 12-07', 'v3 12-08') + '\n新的一句。\n', encoding='utf-8')
         run('commit', '-qam', 'bump')
         self.assertEqual(cs.bump_problems(root / '.claude/skills'), [])
+        gen = root / '.claude/skills/demo-skill/catalog.md'
+        gen.write_text('<!-- generated: x -->\none\n', encoding='utf-8')
+        run('add', '.')
+        run('commit', '-qm', 'regenerate')
+        self.assertEqual(cs.bump_problems(root / '.claude/skills'), [])
 
     def test_catalog_must_match_the_block_registry(self):
         root = root_with({'demo-skill': GOOD}, TABLE)
