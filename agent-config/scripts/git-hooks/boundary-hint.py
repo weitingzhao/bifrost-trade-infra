@@ -91,14 +91,24 @@ def main():
             domains = o.get('domains') if isinstance(o, dict) else None
             if not isinstance(o, dict) or not o.get('perceived') or not isinstance(domains, list) or not domains:
                 continue
+            # lines: the seats whose line slice covers the path (a domain
+            # shared by several lines); when the map names them, they hold it.
+            lines = [s for s in o.get('lines') or [] if isinstance(s, str)]
+            if lines:
+                if seat in lines:
+                    continue
+                foreign.setdefault((domains[0], tuple(sorted(lines))), []).append(p)
+                continue
             if mine.intersection(domains):
                 continue
-            foreign.setdefault(domains[0], []).append(p)
-    for d in sorted(foreign):
-        ps = foreign[d]
-        who = ', '.join(f'roster:{s}' for s in sorted(owners_of.get(d, []))) or 'roster:chief-of-staff'
+            foreign.setdefault((domains[0], ()), []).append(p)
+    for d, lines in sorted(foreign):
+        ps = foreign[(d, lines)]
+        owners = lines or sorted(owners_of.get(d, []))
+        who = ', '.join(f'roster:{s}' for s in owners) or 'roster:chief-of-staff'
+        whose = f'{d} 领域里 {", ".join(lines)} 那一片' if lines else f'{d} 领域'
         more = f' 等 {len(ps)} 个' if len(ps) > SAMPLES else ''
-        print(f'边界提示：{", ".join(ps[:SAMPLES])}{more} 归 {d} 领域，不是 {seat} 的；'
+        print(f'边界提示：{", ".join(ps[:SAMPLES])}{more} 归 {whose}，不是 {seat} 的；'
               f'改它先写信给 {who}（跨领域先找参谋长）。仅提示，不拦提交。', file=sys.stderr)
     if foreign:
         card.record_hint('boundary-foreign-files', sid)

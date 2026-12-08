@@ -128,6 +128,19 @@ class BoundaryHint(unittest.TestCase):
         self.assertEqual(self.git('rev-list', '--count', 'HEAD').stdout.strip(), '1')
         return [l for l in result.stderr.splitlines() if l.startswith('边界提示')]
 
+    def test_a_line_slice_decides_inside_a_shared_domain(self):
+        # Origin: 8-2-comm-desk via 11-station, 2026-12-08: bus/ read as Foundation's
+        # though the map's line_slices give the bus building to Bus.
+        owners = {**OWNERS,
+                  'bus/mine.go': {'perceived': True, 'domains': ['plan'], 'lines': ['test-seat']},
+                  'bus/theirs.go': {'perceived': True, 'domains': ['plan'], 'lines': ['8-2-comm-desk']},
+                  'bus/far.go': {'perceived': True, 'domains': ['foundation'], 'lines': ['test-seat']}}
+        with platform(owners=owners) as (url, requests):
+            lines = self.commit(url, 'mine.go', 'bus/mine.go', 'bus/theirs.go', 'bus/far.go')
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn('bus/theirs.go 归 plan 领域里 8-2-comm-desk 那一片', lines[0])
+        self.assertIn('roster:8-2-comm-desk', lines[0])
+
     def test_one_line_per_other_domain_with_whom_to_write(self):
         with platform() as (url, requests):
             lines = self.commit(url, 'mine.go', 'also.go', 'shared.go', 'map/a.go', 'map/b.go', 'map/c.go', 'nobody.go', 'lonely.go')
