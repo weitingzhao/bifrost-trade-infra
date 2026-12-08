@@ -29,7 +29,7 @@ must_answer:
   - 「新 Agent 进来卡在哪」（进门测试的结果）
   - 派活脚本或 Codex 钩子坏了
 not_mine:
-  - {what: Skill 和提示钩子的文字（claude/skills/、收工和问进展的钩子）, to: SDK · Skill & 钩子（sdk-skill-hooks，12-08 起）}
+  - {what: Skill 和提示钩子的文字（claude/skills/、收工和问进展的钩子）, to: SDK · Widget 外壳（sdk-widget-shell，12-08 起）}
   - {what: 计划类 Skill 的内容, to: Agent · Planning 接口（SDK，8-4-cadence）}
   - {what: 定法、改法的决定, to: Owner（Govern · Legislation 起草）}
   -   - {what: 卡、问题、执行口、台账的数据结构和读口, to: Base · Cards & Ledger（5-approvals）}

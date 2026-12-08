@@ -19,7 +19,7 @@
 - **闸门脚本**【量】：`agent-config/scripts/agent-guard/`（`preflight.js`、`codex-pretooluse.js` 和它们的测试）的实现。拦截范围、允许清单往严或往松改都是改裁判规则，走卡（LAW-17.5）；被它拦下的会话不改它，报给工坊。六类的内容（凭证、D10、auto mode）由 Owner 定，工坊只管把它写成代码、修误伤。
 - **递卡**【量】：`agent-config/claude/hooks/seat-card.py`，在会话刚开、压缩之后、要问人之前把身份卡递到面前。
 - **Agent 住在哪**【量】：Agent 的岗位住两台 Mac mini（.52 mini-01、.50 mini-02，Owner 自己的用户和账号，决定 2026-11-23），照 Mac Pro 上 Claude 外壳今天的干活方式布置；Mac Pro 只留 Owner 开发。机器本身（开着、网络、4090 推理）归算力线，见 §3 的合约。
-- **Skill 和提示钩子的文字不归工坊**【12-08 起】：`claude/skills/` 下的 skill（含 phase-execution、line-owner-loop、progress-blocks）和收工、问进展的提示钩子，归 Skill 与钩子线（`sdk-skill-hooks`；owner_said 2053fc2e、3ff18a6c）。工坊只管名册、身份卡和 CLAUDE.md 话题表的落笔。
+- **Skill 和提示钩子的文字不归工坊**【12-08 起】：`claude/skills/` 下的 skill（含 phase-execution、line-owner-loop、progress-blocks）和收工、问进展的提示钩子，归 SDK · Widget 外壳（`sdk-widget-shell`，12-08 从 `sdk-skill-hooks` 并入；owner_said 2053fc2e、3ff18a6c）。工坊只管名册、身份卡和 CLAUDE.md 话题表的落笔。
 - **工坊页和 station-* 块的「怎么报」不归工坊**【12-07 起】：工坊页（`#brief?preset=station`）和 station-* 5 块问什么、摆什么、怎么排，Skill 里「问工坊给哪页」的说法，归 8-6-station-brief（依据 owner_said 735f200c、79b62e96、5ae5d176，12-06 21:36–21:39 CT；它提内容、工坊落笔）。给 Agent 的全部 Skill、MCP、钩子、服务总清单（services-* 13 块）归 ui-chief。仍归工坊：服务台本身（Skill 和钩子落笔、find_capability、身份卡、request_work、怎么答各线）、读数从哪来、工坊打分卡的目标；Owner 问工坊怎么样，工坊调 8-6-station-brief 那一页答。
 - **记忆的架子**【推】：共享记忆和共享笔记要让每台机器上的 Agent 都读得到；搬第一条线到 mini 时再定办法。
 
