@@ -14,7 +14,7 @@ Owner 12-06 晚方向（owner_said，ui-chief 转 local_716b8924）：台账去�
 
 - 各线怎么做「计划」这件事的全套方法：打分卡（怎么评一条线做得好不好）、开轮排什么（从 Backlog 怎么拉一批）、各线有没有真的用上这套方法、项目经理怎么配（如 ui-pm-r3、ui-pm-r6 这类巡查/项目经理席位的任务书与边界）。
 - 台账页、交付页长什么样（版式、交互），即原 10-cockpit G2 那套「目标→标准→轮→事项」试点页面的设计权威。
-- 计划站和 Base · Cards & Ledger 的可见性（12-08 SDK 秘书派，任务书 sdk-visibility-plan-2026-12-07 §2.2；owner_said 155f412d、b38b05bc）：台账和审批卡的块长期归本线，页面版和 as=text 版；数据和读口仍归 5-approvals。身份卡 cards/8-4-cadence.yaml 按任务书 §3 写。
+- 计划站和 Base · Cards & Ledger 的可见性（12-08 SDK 秘书派，任务书 sdk-visibility-plan-2026-12-07 §2.2；owner_said 155f412d、b38b05bc）：只指可见性，即页面、块和计划工具；台账和审批卡的块长期归本线，页面版和 as=text 版。定计划归主统筹和各线，数据和读口归业务线（5-approvals 等）（SDK 秘书 12-08 更正措辞）。身份卡 cards/8-4-cadence.yaml 按任务书 §3 写。
 - 不管：台账的数据结构、读写代码、迁移（归 5-approvals）；Skill 文件和钩子文字本身的落笔（归 11-station，内容由本线提）；Ops 画面/City 引擎（归 10-cockpit）。
 
 ## 2. 对外的口子
