@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @3861bb678 2026-12-08T01:49:58Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @983b81308 2026-12-08T04:42:23Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -102,6 +102,27 @@ How often the hooks hinted and refused, by rule and by hint · 问：钩子提�
 #### `station-law-text` · Law text
 Does the rule text agree with the registered law · 问：规矩文字和法对得上吗 · `#brief?b=station-law-text&line=11-station` · 参数 days=7 · 归 station
 
+#### `compute-conclusion` · Compute
+Does anything hurt the compute now, does work wait for a node, and how much room is left · 问：算力够不够；集群紧不紧；有没有要我管的 · `#brief?b=compute-conclusion&line=6-compute` · 归 compute
+
+#### `map-conclusion` · Map
+Is everything on the map, and how do the lights of the domain the map sits in stand · 问：地图怎么样；图外有什么；有哪些类 · `#brief?b=map-conclusion&line=0-2-catalog` · 参数 repo=bifrost-platform · 归 foundation
+
+#### `map-off-map` · Off the map
+What the map cannot place in one place, each entry with its kind, files, first seen and review · 问：图外有什么；哪些还没评审 · `#brief?b=map-off-map&line=0-2-catalog` · 参数 repos=bifrost-platform,bifrost-trade-infra,cluster,platform-db · 归 foundation
+
+#### `map-domains` · Domain lights
+Every domain's four lights (alive, interfaces, boundary, fresh) and why · 问：哪个领域不健康；各领域的灯 · `#brief?b=map-domains&line=0-2-catalog` · 归 foundation
+
+#### `map-agent-services` · MCP tools and skills by domain
+How many MCP tools and skills each domain owns, and how many no domain owns · 问：哪个领域的工具多；哪些工具没人认领 · `#brief?b=map-agent-services&line=0-2-catalog` · 归 foundation
+
+#### `map-checks` · Class checks
+Each class of things against the running system: registered, live, not registered, not live · 问：哪类对不上；注册和实际差多少 · `#brief?b=map-checks&line=0-2-catalog` · 归 foundation
+
+#### `map-inventory` · Coverage by place
+Each repository's, the platform database's and the cluster's total, on map, off map, gap and stale rows · 问：哪个仓库没上图；覆盖率 · `#brief?b=map-inventory&line=0-2-catalog` · 归 foundation
+
 #### `owed-conclusion` · Owed
 What delivery left owed and which to pay back first: standards dated and not met, tech debt entries and law scans counting a stock above 0, in one count · 问：欠着什么；先还哪条；还账 · `#brief?preset=owed&line=<line>` · 参数 line=optional: without it every line · 归 ui
 
@@ -143,7 +164,7 @@ How far a line's plan is, and what moves it · 整页 `#brief?preset=plan&line=<
 What the line is for, in its own words · 问：目标是什么 · `#brief?b=line-plan&line=<line>&part=goal` · 参数 line=required · 归 ui
 
 #### `plan-goals` · Goals
-The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; read later to audit the rounds against · 问：目标是什么；有哪些目标 · `#brief?b=plan-goals@s&line=<line>` · 参数 line=required · 归 ui
+The line's goals, one row each: what it aims at, set while planning and grown round by round beside its items, kept apart from its rounds; each grouped by the audit's newest conclusion on it (not met, partly, not audited, met) · 问：目标是什么；有哪些目标 · `#brief?b=plan-goals@s&line=<line>` · 参数 line=required · 归 ui
 
 #### `plan-rounds` · Rounds
 The line's rounds of work, past, now and next, and what each handed on · 问：时间线；前几轮怎么样；下一轮做什么 · `#brief?b=line-plan&line=<line>&part=rounds` · 参数 line=required · 归 ui

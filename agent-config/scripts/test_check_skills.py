@@ -89,6 +89,30 @@ class SkillTest(unittest.TestCase):
         run('commit', '-qam', 'bump')
         self.assertEqual(cs.bump_problems(root / '.claude/skills'), [])
 
+    def test_catalog_must_match_the_block_registry(self):
+        root = root_with({'demo-skill': GOOD}, TABLE)
+        plat = root / 'bifrost-platform'
+        (plat / 'console').mkdir(parents=True)
+        (plat / 'scripts/ui-blocks').mkdir(parents=True)
+        (plat / 'console/ui-blocks.json').write_text('{"blocks": ["a"]}', encoding='utf-8')
+        # A stand-in generator: a stamp line, then the registry as written.
+        (plat / 'scripts/ui-blocks/gen_catalog.py').write_text(
+            'import sys\na = sys.argv\nsrc, out = a[a.index("--from") + 1], a[a.index("--out") + 1]\n'
+            'open(out, "w").write("<!-- stamp -->\\n" + open(src).read())\n', encoding='utf-8')
+        env = ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid']
+        run = lambda *a: subprocess.run(['git', '-C', str(plat), *env, *a], check=True, capture_output=True)
+        run('init', '-q')
+        run('add', '.')
+        run('commit', '-qm', 'registry')
+        run('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        skills = root / '.claude/skills'
+        (skills / 'progress-blocks').mkdir()
+        cat = skills / 'progress-blocks/catalog.md'
+        cat.write_text('<!-- old stamp -->\n{"blocks": ["a"]}', encoding='utf-8')
+        self.assertEqual(cs.catalog_problems(root, skills), [])
+        cat.write_text('<!-- old stamp -->\n{"blocks": []}', encoding='utf-8')
+        self.assertTrue(cs.catalog_problems(root, skills)[0].startswith('S8 progress-blocks/catalog.md differs'))
+
 
 if __name__ == '__main__':
     unittest.main()

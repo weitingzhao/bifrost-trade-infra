@@ -1,5 +1,5 @@
 #!/bin/sh
-# not-a-wall: 补血缘尾注，再提示标签、台账关联和越界文件；提示失败不拒绝提交
+# not-a-wall: 补血缘尾注，再提示标签、台账关联、越界文件和没认领的 MCP 工具；提示失败不拒绝提交
 "$(dirname "$0")/lineage.sh" commit-msg "$@" || exit $?
 python3 "$(dirname "$0")/label-hint.py" "$@" || true
 # Only a successful probe may speak; missing Python/helper also stays silent.
@@ -8,6 +8,10 @@ if hint=$(python3 "$(dirname "$0")/work-hint.py" "$@" 2>&1); then
 fi
 # Staged files of another domain than the seat's: one line per domain, whom to write to (0-2-catalog/I39).
 if [ -f "$(dirname "$0")/boundary-hint.py" ] && hint=$(python3 "$(dirname "$0")/boundary-hint.py" 2>&1); then
+  [ -z "$hint" ] || printf '%s\n' "$hint" >&2
+fi
+# A new or renamed MCP tool with no domain claim or a name naming.json marks (SDK capability alignment §二).
+if [ -f "$(dirname "$0")/mcp-tool-hint.py" ] && hint=$(python3 "$(dirname "$0")/mcp-tool-hint.py" 2>&1); then
   [ -z "$hint" ] || printf '%s\n' "$hint" >&2
 fi
 exit 0

@@ -10,12 +10,14 @@ description: >-
   or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
   Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v25 12-08
+  Also how an interface line's area stands: map (地图怎么样、图外有什么), compute (算力够不够), station (工坊顺不顺),
+  audit (审计怎么样、验没验), debt owed (欠着什么), and which line's block answers which ask (按线找块).
+  试点：CI 线（3-4-verify-release-ci）。 版本 v26 12-08
 ---
 
 # 用块回答进展
 
-版本 v25 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v26 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -50,6 +52,22 @@ description: >-
 - 整个项目、所有线做了多少：`b=lines-plan`（每条线一行，点进去就是它的 line-plan；项目没有总目标时页面写 none，不替它编）
 - 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
 - 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
+
+## 按线找块（接口线）
+
+问的是某条线那一摊怎么样，先给那条线的结论块；要细的再按 `catalog.md` 里同一条线的块拼。问法以 `catalog.md` 和 `get_ui_blocks ask=<问法>` 为准，这张表只指路。
+
+| 线 | 常见问法 | 先给 |
+|---|---|---|
+| Planning（计划，8-4-cadence 管可见性） | 计划怎么样、到哪了、整个项目进展、有没有等我的 | `b=line-plan&line=<席位>`、`b=lines-plan`、`b=needs-owner` |
+| CI/CD（8-5-ci-brief） | CI 怎么样、卡在哪、要我做什么 | `preset=ci`（见上） |
+| Station（11-station） | 工坊顺不顺、有哪些服务、哪个工具没人用、钩子提示了多少次 | `b=station-conclusion&line=11-station`，服务看 `b=services` |
+| Map（0-2-catalog） | 地图怎么样、图外有什么、哪些工具没人认领 | `b=map-conclusion&line=0-2-catalog` |
+| Compute（6-compute） | 算力够不够、集群紧不紧 | `b=compute-conclusion&line=6-compute` |
+| Govern · Audit（12-audit） | 审计怎么样了、验没验 | `preset=verify`（只看一条线加 `&line=`） |
+| Govern · Legislation（1-plan）、Bus（8-2-comm-desk）、Foundation | 还没有结论块 | 照旧答，按 `guide.md`「找不到合适的块」记一笔；块由 SDK · Widget 照统一格式补 |
+
+欠账（欠着什么、先还哪条）：`preset=owed`（只看一条线加 `&line=`）。新加一条线的块，问法写进块登记的 `ask`，`catalog.md` 重新生成，这张表加一行。
 
 别的块：读本目录的 `catalog.md`（从平台块登记生成，别手改）。`put_ledger_entry`、`get_ledger` 每个字段和参数的全文：本目录的 `ledger-tools.md`（工具说明里只留常用的）。`domain` 等参数、更多拼法、打开方式：读本目录的 `guide.md`。
 
