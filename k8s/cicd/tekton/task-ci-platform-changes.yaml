@@ -24,6 +24,11 @@
 # file, a console file outside console/src (packages, configuration), the test setup
 # (console/src/test/), a snapshot, more than 60 paths or 3000 characters, any failure.
 # test-console adds the tests that read files from disk, which no import graph shows.
+# ui-commit, infra-commit (I67, 2026-12-07): the commits this run checks the platform with
+# (resolve-ui, resolve-infra). Given as pins, the platform also answers "units <module>" for a
+# module whose keys changed but whose every task passed as a unit on exactly those keys, when
+# the pins' trees are the ones its plan used: the module does not run, the unit runs stand for
+# it. A value that is not a full SHA is not sent, and nothing is vouched for by units.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -41,6 +46,12 @@ spec:
     - name: platform-url
       type: string
       default: http://platform-api.bifrost-platform-prod.svc.cluster.local:8780
+    - name: ui-commit
+      type: string
+      default: ""
+    - name: infra-commit
+      type: string
+      default: ""
   results:
     - name: api-scope
       description: full, or console when the Go code is main's and only console or Markdown changed
@@ -79,6 +90,10 @@ spec:
           value: $(params.revision)
         - name: PLATFORM_URL
           value: $(params.platform-url)
+        - name: UI_COMMIT
+          value: $(params.ui-commit)
+        - name: INFRA_COMMIT
+          value: $(params.infra-commit)
       script: |
         #!/bin/sh
         set -u
@@ -158,22 +173,32 @@ spec:
             { modules '*' "the platform address is not one this task asks"; return 0; }
           name="${url##*/}"
           name="${name%.git}"
+          pins=""
+          for pin in "bifrost-ui:${UI_COMMIT:-}" "bifrost-trade-infra:${INFRA_COMMIT:-}"; do
+            printf '%s' "${pin#*:}" | grep -Eq '^[0-9a-f]{40}$' && pins="$pins&pin=$pin"
+          done
           # shellcheck disable=SC2086
           $limit wget -q -T 100 -O "$work/scope" \
-            "$platform/api/v1/units/scope?repo=$name&commit=$rev&base=$base&format=text" 2>/dev/null ||
+            "$platform/api/v1/units/scope?repo=$name&commit=$rev&base=$base&format=text$pins" 2>/dev/null ||
             { modules '*' "the platform gave no scope"; return 0; }
-          # "declared yes|no", then "run <module>" or "same <module>" a line, then "end".
+          # "declared yes|no", then "run <module>", "same <module>" or "units <module>" a
+          # line, then "end".
           answer_line="$(awk '
             NR == 1 { if ($0 == "declared no") none = 1; else if ($0 != "declared yes") bad = 1; next }
             ended { bad = 1; next }
             $0 == "end" { ended = 1; next }
-            /^(run|same) [A-Za-z0-9][A-Za-z0-9._-]*$/ { n++; if ($1 == "run") run = run " " $2; else same = same " " $2; next }
+            /^(run|same|units) [A-Za-z0-9][A-Za-z0-9._-]*$/ { n++; if ($1 == "run") run = run " " $2; else if ($1 == "same") same = same " " $2; else units = units " " $2; next }
             { bad = 1 }
             END {
               if (bad || !ended) print "* the answer is not one this task reads"
               else if (none) print "* the commit has no declaration: the project is one block"
-              else if (n == 0 || same == "") print "* the platform says every module runs"
-              else print run " |not run, their keys are the base'"'"'s:" same
+              else if (n == 0 || (same == "" && units == "")) print "* the platform says every module runs"
+              else {
+                why = ""
+                if (same != "") why = "not run, their keys are the base'"'"'s:" same
+                if (units != "") why = why (why == "" ? "" : "; ") "not run, their unit runs passed on their keys:" units
+                print run " |" why
+              }
             }' "$work/scope" 2>/dev/null)" || answer_line="* the answer could not be read"
           case "$answer_line" in
             '* '*) modules '*' "${answer_line#\* }" ;;

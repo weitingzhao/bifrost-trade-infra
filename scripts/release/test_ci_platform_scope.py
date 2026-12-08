@@ -177,7 +177,7 @@ PLATFORM_URL = "http://platform-api.bifrost-platform-prod.svc.cluster.local:8780
 
 
 def run_changes(tmp_path: Path, origin: Path, revision: str, url: str = GITEA_URL, credential: bool = True,
-                platform_says: str | None = None, platform_url: str = PLATFORM_URL):
+                platform_says: str | None = None, platform_url: str = PLATFORM_URL, pins: dict | None = None):
     """platform_says is the body the platform's scope route answers with; None is no answer."""
     results = tmp_path / "results"
     results.mkdir(exist_ok=True)
@@ -213,7 +213,7 @@ def run_changes(tmp_path: Path, origin: Path, revision: str, url: str = GITEA_UR
     for f in ("git", "timeout", "wget"):
         (bin_dir / f).chmod(0o755)
     env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "HOME": str(tmp_path), "TMPDIR": str(tmp_path),
-           "REPO_URL": url, "REVISION": revision, "PLATFORM_URL": platform_url}
+           "REPO_URL": url, "REVISION": revision, "PLATFORM_URL": platform_url, **(pins or {})}
     if credential:
         env.update(GIT_USERNAME="reader", GIT_PASSWORD=PASSWORD)
     r = subprocess.run([SHELL, str(path)], env=env, capture_output=True, text=True, timeout=120)
@@ -251,6 +251,29 @@ def test_the_modules_that_run_are_the_ones_the_platform_names(tmp_path, platform
     base = git(work, "rev-parse", "main")
     (call,) = (tmp_path / "wget-calls").read_text().splitlines()
     assert f"{PLATFORM_URL}/api/v1/units/scope?repo=bifrost-platform&commit={sha}&base={base}&format=text" in call
+
+
+# I67 (2026-12-07): the commits the run checks with go to the platform as pins, and a module it
+# answers "units" for does not run: its unit runs passed on exactly its keys. Origin: release of
+# platform a3c684ab5, whose test-console was 262 s of a 300 s full CI after the console's four
+# unit tasks had passed on the same inputs.
+def test_a_module_its_unit_runs_stand_for_does_not_run(tmp_path, platform):
+    ui, infra = "a" * 40, "b" * 40
+    modules, why, sha = scope_of(tmp_path, platform, "declared yes\nrun svc\nsame repo\nunits web\nend\n",
+                               pins={"UI_COMMIT": ui, "INFRA_COMMIT": infra})
+    assert modules == " svc " and why == "not run, their keys are the base's: repo; not run, their unit runs passed on their keys: web"
+    (call,) = (tmp_path / "wget-calls").read_text().splitlines()
+    assert f"&format=text&pin=bifrost-ui:{ui}&pin=bifrost-trade-infra:{infra}" in call
+    origin, _ = platform
+    run_changes(tmp_path, origin, sha, platform_says="declared yes\nrun svc\nunits web\nend\n")
+    assert run_changes.modules == (" svc ", "not run, their unit runs passed on their keys: web")
+
+
+def test_a_pin_that_is_not_a_full_sha_is_not_sent(tmp_path, platform):
+    # resolve-ui answers "main" when the stable pin cannot be read: that names no tree.
+    scope_of(tmp_path, platform, "declared yes\nrun svc\nsame web\nend\n", pins={"UI_COMMIT": "main", "INFRA_COMMIT": ""})
+    (call,) = (tmp_path / "wget-calls").read_text().splitlines()
+    assert "pin=" not in call
 
 
 @pytest.mark.parametrize("says, why", [

@@ -258,6 +258,12 @@ spec:
           value: $(params.repo-url)
         - name: revision
           value: $(params.revision)
+        # I67: the commits this run checks with, so that the platform can tell whether a
+        # module's unit runs were on the same inputs (task-ci-platform-changes.yaml).
+        - name: ui-commit
+          value: $(tasks.resolve-ui.results.revision)
+        - name: infra-commit
+          value: $(tasks.resolve-infra.results.revision)
       taskRef:
         name: bifrost-ci-platform-changes
     - name: test-api
