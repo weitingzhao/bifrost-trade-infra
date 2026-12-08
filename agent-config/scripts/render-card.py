@@ -44,7 +44,7 @@ def render_lines(row, card, common=None):
     else:
         who = f"临时席位（{row.get('invited_by') or '-'} 请来，为 {row.get('works_for') or '-'} 干）"
     title = f"{row['title']} · " if row.get('title') else ''
-    L = [f"【{sid}】{title}{who} · 领域 {row.get('domain') or '-'} · 坐的是 {row.get('harness') or '-'}（{str(card.get('as_of', ''))[:10]}）"]
+    L = [f"【{sid}】{title}{who} · 领域 {row.get('domain_id') or row.get('domain') or '-'} · 坐的是 {row.get('harness') or '-'}（{str(card.get('as_of', ''))[:10]}）"]
     layer = layer_of(card)
     if layer:
         names = common.get('layer_names') or {}
