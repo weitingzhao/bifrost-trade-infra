@@ -161,19 +161,21 @@ spec:
       interval: 5m
       rules:
         # One series per directory that belongs to a claim, with the claim's namespace and name.
+        # volumename!="": an unbound claim (Pending, empty volumename) has no pv; two of them made
+        # duplicate pv="" series on the right and the whole rule failed (PrometheusRuleFailures 12-08).
         - record: bifrost_nas:claim_bytes
           expr: |
             max by (export, disk, dir, pv) (bifrost_nas_dir_bytes{pv!=""})
             * on (pv) group_left (namespace, persistentvolumeclaim)
             max by (pv, namespace, persistentvolumeclaim) (
-              label_replace(kube_persistentvolumeclaim_info, "pv", "$1", "volumename", "(.+)")
+              label_replace(kube_persistentvolumeclaim_info{volumename!=""}, "pv", "$1", "volumename", "(.+)")
             )
         # Directories no live claim owns (archived-*, hand-made, a deleted claim's leftovers).
         - record: bifrost_nas:unclaimed_bytes
           expr: |
             max by (export, disk, dir, pv) (bifrost_nas_dir_bytes)
             unless on (pv)
-            max by (pv) (label_replace(kube_persistentvolumeclaim_info, "pv", "$1", "volumename", "(.+)"))
+            max by (pv) (label_replace(kube_persistentvolumeclaim_info{volumename!=""}, "pv", "$1", "volumename", "(.+)"))
         # Net growth per day (bytes): the change of size over the last day, not write IO.
         - record: bifrost_nas:dir_growth_bytes_1d
           expr: |

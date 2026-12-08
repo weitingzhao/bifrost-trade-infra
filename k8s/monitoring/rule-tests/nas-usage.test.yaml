@@ -45,3 +45,30 @@ tests:
         exp_samples:
           - labels: 'bifrost_nas:unclaimed_bytes{export="hot",disk="hdd",dir="old-x-pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",pv="pvc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}'
             value: 2048
+
+  # 12-08 PrometheusRuleFailures: two Pending claims (empty volumename) on the right side made
+  # duplicate pv="" series; claim_bytes failed and unclaimed_bytes dropped the archived dirs.
+  - name: unbound claims neither break the join nor hide archived directories
+    interval: 5m
+    input_series:
+      - series: 'bifrost_nas_dir_bytes{export="fast",disk="ssd",dir="cicd-ci-build-cache-pvc-0a1b2c3d-1111-2222-3333-444455556666",pv="pvc-0a1b2c3d-1111-2222-3333-444455556666",pod="nas-usage-x"}'
+        values: '1000x3'
+      - series: 'bifrost_nas_dir_bytes{export="fast",disk="ssd",dir="archived-old-thing",pv="",pod="nas-usage-x"}'
+        values: '500x3'
+      - series: 'kube_persistentvolumeclaim_info{namespace="cicd",persistentvolumeclaim="ci-build-cache",volumename="pvc-0a1b2c3d-1111-2222-3333-444455556666",storageclass="nfs-fast"}'
+        values: '1x3'
+      - series: 'kube_persistentvolumeclaim_info{namespace="cicd",persistentvolumeclaim="pvc-30c159b381",volumename="",storageclass="nfs-fast"}'
+        values: '1x3'
+      - series: 'kube_persistentvolumeclaim_info{namespace="research",persistentvolumeclaim="event-radar-input-pvc",volumename="",storageclass="nfs-fast"}'
+        values: '1x3'
+    promql_expr_test:
+      - expr: bifrost_nas:claim_bytes
+        eval_time: 10m
+        exp_samples:
+          - labels: 'bifrost_nas:claim_bytes{export="fast",disk="ssd",dir="cicd-ci-build-cache-pvc-0a1b2c3d-1111-2222-3333-444455556666",pv="pvc-0a1b2c3d-1111-2222-3333-444455556666",namespace="cicd",persistentvolumeclaim="ci-build-cache"}'
+            value: 1000
+      - expr: bifrost_nas:unclaimed_bytes
+        eval_time: 10m
+        exp_samples:
+          - labels: 'bifrost_nas:unclaimed_bytes{export="fast",disk="ssd",dir="archived-old-thing",pv=""}'
+            value: 500
