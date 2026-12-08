@@ -3,7 +3,6 @@
 as_of: 2026-12-08
 laws: [50 一张地图、每样东西只属于一家, 28 对外合约五种形式, 29 改裁判规则交 Owner, D10]
 layer: base
-phase: 自举
 serves: 计划（这件事归哪条线）；执行（边界）
 contract: /catalog/* 读口；状态只由机器算；每条都能追到出处
 self_build:
@@ -19,7 +18,6 @@ owns:
   - 状态一栏拼装（活着、口子通、边界干净、图是新的），只由机器算；生命周期跟踪；mixed 欠账只量不判
   - 总目录各类和真实系统对账（status.checks）；每个包谁在用；指向不存在东西的行；每个领域的 MCP 工具和 skill 数（status.agent_services）；会话重叠（/catalog/overlap，只记不判）
 promises:
-  - 收信：roster:0-2-catalog
   - 读口：/api/v1/catalog/{unperceived,owner,index,status,domain,users,overlap}；MCP get_unperceived、get_owner、get_catalog_index、get_domain_status、get_domain、get_package_users；事件 catalog.users.changed（一个包的使用方变了才写一条）
   - 每条可追到出处；状态无手填；读口不在请求时列集群（事故 #63）
   - 不保证：线上服务不许依赖它；改归属表格式时带着读它的代码一起改
@@ -39,4 +37,3 @@ walls:
   - 不改「没有行的包默认归底座」：动底座领域墙判定，是改裁判规则（LAW-9）
   - 有数据的删改先量、留导出，走 Owner 的卡
   - 不替别的领域写合约；不装 Backstage；不新开 Ops 页面
-  - D10、Secret、PROD 发布、auto mode 不碰
