@@ -9,7 +9,9 @@ contract: 包间函数 eventlog.Append / actor.CheckWriter 等；领域包只经
 self_build:
   building: 解耦，当前重点是弹性 Repo
   uses_base: 最底层，不靠别的底座
+  stage: 底座包和包间的墙在成熟期第 2–3 步（删、简化：解耦拆包，有测试、STG 和回退）；弹性 Repo 在幼年期第 2 步（「clone 到新集群」还没完整跑通过一次）
   graduate_when: 「clone 到新集群、指向别的应用、开箱即用」那条验证测试能过
+for_business: 业务领域只经包间函数（eventlog、actor）进事件表；新业务领域加包、加表、过墙，照合约走，不用碰底座内部
 owns:
   - 底座包：eventlog、actor、canon、safego、statefile、config、probe 等多领域共用的底座（总线 bus/* 归 Base · Bus）
   - agentrt 迁移和 PROD/STG agentrt schema 的删改；新表由提出的领域设计，落迁移在这里
@@ -31,7 +33,7 @@ not_mine:
   - {what: 各领域自己的归属行和业务代码, to: 各领域}
   - {what: preflight.js 本身, to: Base · Station（11-station）}
 walls:
-  - 交易和钱、D10 不碰；Secret 和令牌不读；Trade 的 PROD 不发
-  - 信任锚路径不改；签名规则和 auto mode 规则归 Owner
+  # 公共墙（CORE-1 六类、集群只读、被拦停下、改裁判交 Owner）在 ../card-common.yaml，这里只写本线自己的
   - 有数据的删改先导出、留回滚、走卡；事件表历史行只追加
-  - 改裁判（领域墙基线、验收判据、CI 检查）交 Owner；被拦停下报告不绕
+  - 信任锚路径不改
+  - 领域墙基线、解耦验收判据也算裁判规则，改了交 Owner
