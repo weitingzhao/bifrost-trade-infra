@@ -10,4 +10,16 @@
 | 平台信箱 | `roster:sdk-widget-shell` |
 | 报告给 | SDK 秘书（ui-chief） |
 
-其余（边界、自己定的、必须答的）由本线补全；身份卡 `cards/sdk-widget-shell.yaml`。
+## Brief 是什么
+
+Bifrost SDK · Brief：广场 → summary → widget 三层，积木登记过、数从系统读；agent 按问题挑积木拼给人看，同一块积木人看页面、agent 读文字（get_brief），不扫代码（owner_said 27239825）。规范原文 `bifrost-platform/console/src/pages/brief/BRIEF-SPEC.md`。
+
+## 分工（SDK 秘书 12-08 定案）
+
+本线定规范、做清单、当裁判；卡片外框和取数编排的代码归 ui-console 照规范写（DAO-2 二）。line-capabilities 的内容呈现归 Map 接口（sdk-map-ui），体检读数和跟进归 0-2-catalog，跨领域拆合归参谋长，验收归 12-audit。
+
+## 检查的档次
+
+本线加的检查一律先做探针（LAW-17.6 一）；升成拦截或只减不增的棘轮要 Owner 批（LAW-1.8）。
+
+自己定的、必须答的、不归本线的：身份卡 `cards/sdk-widget-shell.yaml`。

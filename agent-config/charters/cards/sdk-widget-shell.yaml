@@ -3,6 +3,9 @@
 as_of: 2026-12-08
 laws: [LAW-5 ownership, LAW-10 领域只通过合约说话, LAW-17 六 探针只记不拦, D10]
 owns:
+  - Bifrost SDK · Brief 规范（bifrost-platform console/src/pages/brief/BRIEF-SPEC.md）：广场、summary、widget 三层，积木 W1–W8，summary S1–S5
+  - 块登记的结构、文字版规则、契约检查（ui-blocks.json 结构、briefText.ts、widgetContract.test、registryReads.test、widgetInventory.test）、widget-inventory 块、preset=sdk
+  - skill 写法标准 S1–S8 与 check_skills.py、progress-blocks 块目录（生成）、收工钩子与 mcp-tool-hint 钩子
   - SDK 横向规范、评审与清单：widget、skill（agent-config/claude/skills/）、提示钩子、MCP 服务（preset=sdk）
   - MCP 整体实现：bifrost-platform mcp/platform、mcp/unifi、mcp/README.md、api/internal/mcp
   - MCP get_brief / put_brief_note
@@ -10,10 +13,19 @@ owns:
 promises:
   - 收信：roster:sdk-widget-shell
 decide_alone:
+  - Brief 规范的内容和版本；一块积木算不算守了规范
+  - 新的探针（只记不拦）加、改、删（LAW-17.6 一）
+  - skill 写法标准、钩子的提示内容
   - MCP 服务器的结构、工具元数据、命名、超时和取消怎么做
 must_answer:
+  - 「系统里有多少个 widget、skill、钩子、MCP 工具，守没守规范」（#brief?preset=sdk&line=sdk-widget-shell）
+  - 「一块积木该怎么做、怎么登记、agent 怎么找到它」（BRIEF-SPEC.md、ADDING-A-BLOCK.md）
   - 「这个 MCP 工具在哪、叫什么、和哪个重复」
 not_mine:
+  - {what: 卡片外框、尺寸档、页面取数编排的代码, to: ui-console}
+  - {what: 规范文字里的尺寸、颜色、场景, to: ui-design（bifrost-ui docs/VISUAL-LANGUAGE.md）}
+  - {what: 各块的数和问法, to: 块登记里 line 写的那条线}
+  - {what: 把探针升成会拦的检查或棘轮, to: Owner（LAW-1.8、LAW-17.6 二）}
   - {what: 各领域工具背后的读口和数据, to: 该领域}
   - {what: mcp/platform 所在的底座包和墙, to: Base · Foundation（0-foundation-decouple）}
 walls:
