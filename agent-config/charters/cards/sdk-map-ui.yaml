@@ -10,7 +10,7 @@ uses:
 owns:
   - map-* 块（map-conclusion、map-off-map、map-domains、map-agent-services、map-checks、map-inventory），页面版和 as=text 版，按 widget 标准（尺寸 S 必有）自己写、自己测
   - Skill 里讲地图的说法（问「X 归谁、图外有什么、哪类没对上」该开哪个地址）
-  - 「按线看能力」的数据：从地图按「这条线对应哪几个领域」分组读出，交 SDK · Widget 去画
+  - line-capabilities 块的内容呈现（12-08 起，SDK 秘书据 owner_said 4be473e9 定）：platform console/src/pages/brief/capabilityBlocks.ts 和 __tests__/capabilityBlocks.test.ts，各视图（按线、scope=domains、scope=area-*）放什么、怎么说，页面版和 as=text 版一致
   - 缺的读口向 0-2-catalog 提需求，不自己另算
 promises:
   - 持续标准：地图线的能力（API、MCP、读数、进度）都在块里看得到，两个版本数一样
@@ -27,9 +27,9 @@ must_answer:
 not_mine:
   - {what: 地图的数据、读口、对账和状态怎么算, to: 0-2-catalog}
   - {what: 增减、合并、重切领域（含让领域和 12 条线对上）, to: Owner}
-  - {what: 「按线看能力」视图本身、Console 公用外壳和 widget 标准, to: SDK · Widget（local_d7599d61）}
+  - {what: widget 标准、框架（文字版规则、widgetContract 检查、LINE note）、体检方法和 skill system-structure, to: SDK · Widget（sdk-widget-shell）}
+  - {what: 判系统结构、据此调整（读数之上的 review）, to: 0-2-catalog（SDK 秘书拟，待它回话）}
   - {what: MCP 命名规范, to: SDK · MCP 服务（13-mcp）}
-  - {what: 跨领域查重复, to: SDK 横向线}
 walls:
   - 视图只经引擎读系统的数，不放 Agent 写的总结；不另写一条算数的路
   - 自动标出的问题只记、只标，不拦人
