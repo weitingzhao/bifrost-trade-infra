@@ -62,6 +62,17 @@ spec:
             # out of the backup commit so the Owner can roll it on its own.
             - name: GITEA__service__DISABLE_REGISTRATION
               value: "true"
+            # 2026-12-08 (5-approvals/I49, card #928): Gitea's own repository gc, so a
+            # git gc never needs a hand-run exec in this pod again. git gc keeps every
+            # reachable object and prunes unreachable ones older than two weeks.
+            # Daily at midnight UTC (18:00 CT; @midnight is in Gitea's own examples). "." in a section
+            # name is written _0X2E_ in these variables (Gitea's environment-to-ini).
+            - name: GITEA__cron_0X2E_git_gc_repos__ENABLED
+              value: "true"
+            - name: GITEA__cron_0X2E_git_gc_repos__SCHEDULE
+              value: "@midnight"
+            - name: GITEA__cron_0X2E_git_gc_repos__RUN_AT_START
+              value: "false"
           volumeMounts:
             - name: gitea-data
               mountPath: /data
