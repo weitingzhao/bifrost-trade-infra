@@ -261,6 +261,20 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): commit trailers (session, transcript, Change-Id, Work)"
     },
+    "agent-config/scripts/git-hooks/boundary-hint.py": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the boundary hint says whose a path is by the map's answer, the map line keeps it (written in 0-2-catalog/I39; lineage's caretaker Foundation m_01M9A20B0W103C3HX3KRVS82D2)"
+    },
+    "agent-config/scripts/git-hooks/test_boundary_hint.py": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the boundary hint says whose a path is by the map's answer, the map line keeps it (written in 0-2-catalog/I39; lineage's caretaker Foundation m_01M9A20B0W103C3HX3KRVS82D2)"
+    },
     "agent-config/walls/approvals.md": {
       "domains": [
         "approvals"
