@@ -100,7 +100,8 @@ def hints(doc, seat, first, now):
     overdue = []
     for item in items:
         # A wait past its time reads warn, not boundary (the ledger computes it so): both count.
-        if item.get('status') not in ('boundary', 'warn'):
+        # An archived item's old wait is closed with it (12-audit/I23 kept ringing after its archive, 12-08).
+        if item.get('status') not in ('boundary', 'warn') or item.get('archived'):
             continue
         wait = item.get('wait') or {}
         due = timestamp(item.get('due'))
@@ -117,7 +118,7 @@ def hints(doc, seat, first, now):
     live = {r.get('id') for r in doc.get('rounds') or [] if r.get('state') in ('current', 'scheduled')}
     stranded = [' '.join(str(i.get('id') or i.get('title') or '?').split())[:80]
                 for i in doc.get('items') or []
-                if i.get('kind') == 'item' and i.get('round') and i['round'] not in live and not i.get('dropped')
+                if i.get('kind') == 'item' and i.get('round') and i['round'] not in live and not i.get('dropped') and not i.get('archived')
                 and not (i.get('delivery') or {}).get('delivered')]
     if stranded:
         names = ', '.join(stranded[:3]) + (' …' if len(stranded) > 3 else '')

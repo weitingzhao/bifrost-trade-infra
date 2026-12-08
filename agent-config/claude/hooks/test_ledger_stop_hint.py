@@ -206,6 +206,13 @@ class LedgerStopHint(unittest.TestCase):
         self.doc['items'] = [dict(self.item(wait=wait), status='warn', id='t1/I9')]
         self.assertIn('1 条等待已过期：t1/I9', self.run_hook())
 
+    # 12-08, 12-audit/I23: archived on 12-07 with its old wait left on, it was hinted overdue at every stop.
+    def test_archived_item_is_not_hinted_overdue_or_stranded(self):
+        wait = {'since': self.iso(self.started), 'max_minutes': 1}
+        self.doc['items'] = [dict(self.item(wait=wait), status='warn', id='t1/I9', archived='2026-12-07T00:00:00Z'),
+                             dict(self.item(), id='t1/I10', round='t1/R1', archived='2026-12-07T00:00:00Z')]
+        self.assertEqual(self.run_hook(), '')
+
     # 2026-12-05, 11-station scan of local transcripts: one session got the unchanged-ledger hint 28 times,
     # once per stop. A hint is given once per session; a changed overdue set is new and is given again.
     def test_each_hint_once_per_session_and_a_changed_one_again(self):
