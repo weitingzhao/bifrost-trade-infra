@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f69099311 2026-12-08T04:49:10Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0db5e0692 2026-12-08T05:03:57Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -84,6 +84,9 @@ Which cards and questions wait on the Owner, by the line that asked · 问：有
 #### `line-alive` · Is each line working
 Whether each line is awake and working, and on what · 问：各线在干吗；有没有人空着 · `#brief?b=line-alive` · 归 ui
 
+#### `line-capabilities` · What each line opens
+Each line's API routes, MCP tools, actions with their tier, events and storage, from the map's contracts, with what the probes flag and how much is off the map · 问：这条线有哪些 API 和 MCP；各线的能力；哪些工具命名不对 · `#brief?b=line-capabilities` · 归 ui
+
 #### `brief-use` · How much the brief is used, by block and face
 Which blocks agents and the Console read, and how often · 问：brief 用了多少；哪些块有人看 · `#brief?b=brief-use` · 参数 days=7 · 归 ui
 
@@ -98,6 +101,9 @@ Do letters reach the sessions: who has mail and no sign of life · 问：信送�
 
 #### `station-hints` · Hints and refusals
 How often the hooks hinted and refused, by rule and by hint · 问：钩子提示了多少次；拦了多少次 · `#brief?b=station-hints&line=11-station` · 参数 days=7 · 归 station
+
+#### `station-lines` · Where lines were stopped
+Which lines were stopped in the window, and where: refused by a hook, held by a wall (CI red, landing or PROD refused, delivery failed), searched for a capability in vain · 问：各线卡在哪；哪条线被拦得最多 · `#brief?b=station-lines&line=11-station` · 参数 days=7 · 归 station
 
 #### `station-law-text` · Law text
 Does the rule text agree with the registered law · 问：规矩文字和法对得上吗 · `#brief?b=station-law-text&line=11-station` · 参数 days=7 · 归 station
