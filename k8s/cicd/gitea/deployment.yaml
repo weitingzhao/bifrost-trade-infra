@@ -73,6 +73,13 @@ spec:
               value: "@midnight"
             - name: GITEA__cron_0X2E_git_gc_repos__RUN_AT_START
               value: "false"
+            # Unreachable objects go into one cruft pack instead of staying loose, so
+            # ready/ pushes no longer leave thousands of loose objects behind and every
+            # gc --auto stops warning (6-compute, #928: 8695 loose after a gc, all
+            # unreachable and younger than two weeks). Nothing is pruned sooner: the
+            # two-week expiry is git's default and stays. Needs git 2.37+.
+            - name: GITEA__git_0X2E_config__gc_0X2E_cruftPacks
+              value: "true"
           volumeMounts:
             - name: gitea-data
               mountPath: /data
