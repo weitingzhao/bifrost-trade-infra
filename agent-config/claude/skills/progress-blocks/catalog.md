@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @3cb235b60 2026-12-08T09:14:32Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @0ce43a9a06b9 2026-12-08T17:29:28Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -86,6 +86,9 @@ Whether each line is awake and working, and on what · 问：各线在干吗；�
 
 #### `line-capabilities` · What each line opens
 Each line's API routes, MCP tools, actions with their tier, events and storage, from the map's contracts, with what the probes flag and how much is off the map · 问：这条线有哪些 API 和 MCP；各线的能力；哪些工具命名不对 · `#brief?b=line-capabilities` · 归 ui
+
+#### `widget-inventory` · Widgets
+How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches · 问：系统里有多少个 widget；widget 的标准是什么；哪些 widget 没登记 · `#brief?b=widget-inventory` · 归 ui
 
 #### `brief-use` · How much the brief is used, by block and face
 Which blocks agents and the Console read, and how often · 问：brief 用了多少；哪些块有人看 · `#brief?b=brief-use` · 参数 days=7 · 归 ui
