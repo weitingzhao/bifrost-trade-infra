@@ -21,7 +21,11 @@ UI 字符串与代码标识符使用 **English**；代码注释中英不限；�
 | 页面业务优先 ZONE-1（§5） | `business-first` |
 | 技术债、防线、新测试出处、加环节、改裁判规则（§5） | `tech-debt-and-gates` |
 | 领域合约与地图（§1）、模式表（§2）、repo 规范（§6）、治理文件（§7）、运行配置（§8） | `workspace-governance` |
-| Phase / Wave、批量执行、找 Owner 前的判断、PostgreSQL 表 | `phase-execution`、`batch-execution`、`owner-decision-check`、`database-design` |
+| Phase / Wave、批量执行、找 Owner 前的判断、PostgreSQL 表 | `phase-execution`、`owner-decision-check`、`database-design` |
+| 线的计划和进度、开轮派活收活、被问进展 | `line-owner-loop`、`progress-blocks` |
+| 开工看边界（文件归谁、谁还在改）、要 Owner 批的卡、主统筹岗位 | `boundary-check`、`owner-exec-cards`、`coordinator-role` |
+| 代码健康度棘轮、Research 发布 | `code-health`、`research-release` |
+| 项目 skill（待迁回所属仓库） | `market-data-subscription-focus`、`research-loop-automation` |
 
 ## 1. 三域架构（最高层结构）
 
@@ -54,7 +58,7 @@ Product（`bifrost-trade-frontend`）· Ops（`bifrost-platform`、`bifrost-trad
 
 ## 5. 执行纪律
 
-多步骤任务按 `phase-execution`；跨领域、改对外合约的先找参谋长，自己领域里的自己定；不自动开始下一个 Phase。全文见 `execution-discipline`。
+多步骤任务按 `phase-execution`，计划和进度在台账；跨领域、改对外合约的先找参谋长，自己领域里的自己定；做完一件接着做下一件，不等「继续」。全文见 `execution-discipline`。
 被 auto mode 或 preflight 拦下：停下报告，不绕过，不用 `--no-verify`。
 
 ### 共享工作树 — 只暂存自己碰过的文件

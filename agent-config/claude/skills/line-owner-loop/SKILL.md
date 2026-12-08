@@ -10,7 +10,7 @@ description: >-
 
 # 线的主人怎么推自己的项目
 
-版本 v8 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v9 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
 v8：12-08 看板式结构（Owner 12-06 晚在本机逐处定；5-approvals/I41、I45，platform a2d9345b、b41dc5d2、f5b910d72；内容由 8-4-cadence 定，单 m_01M97AC5JG、信 m_01M992K0WH）：页面叫 Board，一席一板；不写 parent；目标 G 是独立条目，不挂轮、不卷积，达成与否由审计判；一条线一个当前轮，从 Backlog 拉、只按交付收；打分卡就是线的标准 S，和轮无关，每个指标都要能经 MCP 读到。第一节重写，第 16 条改读 `current_round`，第七节加第 29 条。样本是 8-4-cadence 的台账。

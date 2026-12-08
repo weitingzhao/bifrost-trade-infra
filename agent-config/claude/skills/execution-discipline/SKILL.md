@@ -2,16 +2,16 @@
 name: execution-discipline
 description: >-
   执行纪律要点：跨领域找参谋长、领域内自己定、新表自己判、性能问题、LAW-8 的数只认系统产的、交单要短、
-  不自动开下一个 Phase、先执行再评价。Use when starting non-trivial engineering work, a new RPC / data-flow /
+  做完一件接着做下一件、先执行再评价。Use when starting non-trivial engineering work, a new RPC / data-flow /
   cross-domain interface change, a new table, a performance issue, writing numbers onto Ops pages or briefs,
-  or 「这事该问谁」「要不要找 Owner」「交单怎么写」.
+  or 「这事该问谁」「交单怎么写」（要不要找 Owner 见 owner-decision-check）.
 ---
 
 > 原文从根 `CLAUDE.md` §5 开头与「现阶段先执行、再感知评价」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 
 ## 5. 执行纪律
 
-多步骤工程任务（Phase / Wave）遵循 **`.claude/skills/phase-execution/`**。要点：
+多步骤工程任务（Phase / Wave、一批事项）遵循 **`.claude/skills/phase-execution/`**，计划和进度在台账。要点：
 
 - 开工前读 spine + 对应 SKILL.md；Owner 已定的方案不重新提议
 - **跨领域、改对外合约的事先找参谋长，自己领域里的自己定**（RULE，执行 LAW-5 二、七和 LAW-2 五）：新 RPC、改数据流方向、改别的领域在用的接口或事件、动别的领域的表 → 发信或在线程里找参谋长（不建卡），列 2–3 个选项 + 推荐；参谋长和相关领域协调后仍要 Owner 定的才找他（LAW-6 二 第 4 项）；不破坏合约的变更（加新版本、旧版照常可用）照 LAW-10 三 自理，跨领域的项目由牵头人定（LAW-5 八）；自己领域里的新外部依赖、新表新列、内部接口，由领域主人判、写明理由（新依赖写开源候选为什么不行），不问 Owner
@@ -22,7 +22,7 @@ description: >-
 - **评估的数只认系统产的（LAW-8）**：简报和页面上的数只从平台的评估读口来；口径写成仓库里的代码、带版本和测试；读口里没有的数写「没量」，不临时算；被量的线只落原始记录，不算自己的分数。读口上线前，临时算的数旁边标「临时算，口径未固定」。
 - 交单要短（LAW-7）：只在交结果时写一段，过程里不报进展；对话里只说要 Owner 做的事，进展写进台账。
   写什么见 phase-execution：做成了什么、证据、在 Ops 上怎么看、没验什么、花费、做完之后的话
-- **不自动开始下一个 Phase**（除非 Owner 已确认「批量执行」→ `.claude/skills/batch-execution/`）
+- **做完一件接着做下一件**，不等「继续」；只在 `phase-execution`「只在这几种情况停下」列的情况停
 - 集群写操作用 §3 的对照（`plan_manifest` / `apply_manifest`、`create_job_from_cronjob`、`delete_finished_jobs`、`delete_pod`、`rollout_restart_deployment`、`run_probe_pod`、`start_pipeline_run`，其余 `owner_run_command`）。不要 `kubectl apply` / `create` / `delete`。查库用 `agent_reader`。
 
 数据库设计标准见 **`.claude/skills/database-design/`**（新增/修改 PostgreSQL 表时触发）。

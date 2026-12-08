@@ -18,7 +18,7 @@ description: >-
 2. **我的领域有什么**：`get_domain id=<领域>`，列出这个领域的包、目录、工作负载和表。
 3. **要改的文件归谁**：`get_owner repo=<仓库> path=<路径>`。
    - `domains` 里有你的领域：自己的，照做。
-   - 只有别家的领域：先别改。用 `send_message to=roster:<那条线>` 写信，说清要改什么、为什么。不知道是哪条线，`get_seats` 按 `domain` 找；跨领域、改对外合约的，先写给 `roster:chief-of-staff`（LAW-5 七、LAW-10）。
+   - 只有别家的领域：先别改。用 `send_message to=roster:<那条线>` 写信，说清要改什么、为什么。不知道是哪条线，`get_seats` 按 `domain` 找；跨领域、改对外合约的照 `execution-discipline` 找参谋长。
    - `perceived: false`（没有行）：是你新加的东西，就照答复里的 `claim` 把那一行放进同一个提交；是别人的，写信给 `claim.ask` 里的席位。
 4. **这块最近还有谁在改**：`get_overlap domain=<领域>`。`sessions` 是近 7 天改过它的会话，`overlaps` 是时间上重叠的两两一对。正有别的会话在改同一块，先写信对一下，免得两边撞车、重复做。
 

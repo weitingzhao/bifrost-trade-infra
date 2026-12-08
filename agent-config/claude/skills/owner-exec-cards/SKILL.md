@@ -16,7 +16,7 @@ description: >-
 
 按顺序问，前一步能办就停在那一步：
 
-1. **平台有现成的 B 级动作吗？**（`CLAUDE.md` §3 的对照表：`plan_manifest`、`rollout_restart_deployment`、`start_pipeline_run`、`delete_pod`、`run_probe_pod`……）有就直接调，不建卡。
+1. **平台有现成的 B 级动作吗？**（`cluster-writes` 的对照表：`plan_manifest`、`rollout_restart_deployment`、`start_pipeline_run`、`delete_pod`、`run_probe_pod`……）有就直接调，不建卡。
 2. **apply 一份清单？** 先 `plan_manifest`，**等 plan 跑完**（`wait_for_pipeline_run`，看 `results.objects`），再 `request_action apply_manifest`。签名规则覆盖时它会直接执行，回给你 `apply_run`，不出卡。没覆盖才出卡。
 3. **平台动作做不了、又确实需要管理员级写入？** 才建 `owner_run_command`。它是后路，不是常用的路。
 4. **要进某台节点？** 用 `scripts/owner-exec/node-run.sh render` 生成命令全文（见 OWNER_EXEC.md「要进某台集群节点」），能用设备档就不用主机档。

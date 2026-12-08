@@ -8,6 +8,7 @@
 #   5. 硬边界 hook（preflight.js）已接到 Claude PreToolUse，会话心跳钩子也接上；本机装了 codex 时查 Codex 闸门
 #   6. 各 repo 本地 HEAD 相对 origin/main 的新鲜度（Agent 认知是否过期）
 #   7. 家目录路径棘轮：各仓库 origin/main 不新增写死的 /Users/<name>/（基线内放行）
+#   9. Skill 话题表、版本号、引用的 MCP 工具名（只提示，不改退出码）
 #
 # 用法: bash scripts/check-governance-consistency.sh [--static-tree <候选工作区>]
 #   --static-tree 只跑第 3 节，只读候选树（ci-infra 的 parity-static 阶段）
@@ -194,6 +195,59 @@ if stale_notes:
         print(f"    ⚠ {n}")
 else:
     print("  认知新鲜度：各 repo 与 origin/main 同步且 fetch 在 24h 内")
+
+# ─────────── 9. Skill 的话题表、版本号、MCP 工具名（只提示，不拦：LAW-17 六 1） ───────────
+# 9a 话题表：根 CLAUDE.md 话题表列出 .claude/skills/ 下每个 skill，表里每个名字都有那一页。
+# 9b 版本号：简介末尾「版本 vN」和正文「版本 vN」一致（正文要求不一致就重调，不一致会反复重调）。
+# 9c MCP 工具名：skill 里反引号引用的、以平台工具动词开头的名字在 bifrost-platform 的 tools.json 里。
+#    NOT_TOOLS 是长得像工具、其实是字段或别处工具的名字；新出现的照加，写明是什么。
+NOT_TOOLS = {
+    'apply_run', 'verify_due', 'wait_cycles',   # 字段名
+    'get_page_text',                            # 浏览器工具，不是平台 MCP
+    'market_self_heal',                         # Dagster 作业名
+}
+skills_dir = ROOT / '.claude' / 'skills'
+skill_names = sorted(p.parent.name for p in skills_dir.glob('*/SKILL.md'))
+skill_notes = []
+claude_md = (ROOT / 'CLAUDE.md').read_text(encoding='utf-8') if (ROOT / 'CLAUDE.md').exists() else ''
+table = '\n'.join(l for l in claude_md.splitlines() if l.startswith('|') and '`' in l)
+listed = set(re.findall(r'`([a-z0-9-]+)`', table))
+for n in skill_names:
+    if n not in listed:
+        skill_notes.append(f'话题表没列 skill {n}（根 CLAUDE.md 开头的表）')
+for n in sorted(listed - set(skill_names)):
+    if re.fullmatch(r'[a-z]+(-[a-z]+)+', n):
+        skill_notes.append(f'话题表里的 {n} 没有对应的 .claude/skills/{n}/SKILL.md')
+for n in skill_names:
+    text = (skills_dir / n / 'SKILL.md').read_text(encoding='utf-8')
+    parts = text.split('---', 2)
+    if len(parts) < 3:
+        continue
+    head = re.findall(r'版本 (v\d+)', parts[1])
+    body = re.findall(r'^版本 (v\d+)', parts[2], re.M)
+    if head and body and head[-1] != body[0]:
+        skill_notes.append(f'{n}: 简介写 {head[-1]}，正文写 {body[0]}')
+tools_json = ROOT / 'bifrost-platform' / 'api' / 'internal' / 'mcp' / 'tools.json'
+if tools_json.exists():
+    tj = json.loads(tools_json.read_text(encoding='utf-8'))
+    tools = set()
+    for srv in tj.get('servers', []):
+        tools |= set(srv.get('tools', []))
+    tools |= set(tj.get('tools', {}) if isinstance(tj.get('tools'), dict) else [])
+    verbs = {t.split('_')[0] for t in tools}
+    for f in sorted(skills_dir.glob('*/*.md')):
+        for i, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
+            for m in re.findall(r'`([a-z]+(?:_[a-z0-9]+)+)`', line):
+                if m.split('_')[0] in verbs and m not in tools and m not in NOT_TOOLS:
+                    skill_notes.append(f'{f.relative_to(skills_dir)}:{i} 引用的 {m} 不在 tools.json')
+else:
+    skill_notes.append('读不到 bifrost-platform/api/internal/mcp/tools.json，MCP 工具名没查')
+if skill_notes:
+    print('  Skill 话题表 / 版本号 / MCP 工具名：')
+    for n in skill_notes:
+        print(f'    ⚠ {n}')
+else:
+    print(f'  Skill 话题表 / 版本号 / MCP 工具名：{len(skill_names)} 个 skill 都对得上')
 
 # ─────────── 结果 ───────────
 for w in warns: print(f"  ⚠ {w}")

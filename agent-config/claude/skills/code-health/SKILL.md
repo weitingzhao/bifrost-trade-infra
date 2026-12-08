@@ -3,32 +3,27 @@ name: code-health
 description: >-
   代码健康度棘轮（duplication / contract coverage）。
   Use when a code-health check fails, when lowering a baseline in baselines.env,
-  when adding a metric to scan.sh, when reading Ops Console → Code Health, or when
-  deciding whether a conclusion rests on verified code or on stale memory.
+  when adding a metric to scan.sh, or when deciding whether a conclusion rests on
+  verified code or on stale memory.
 ---
 
 # 代码健康度棘轮
 
-运行时健康（Control Room / Observability）回答**「它在跑吗」**；
-这套机制回答**「跑着的东西还维护得动吗」**。集群全绿和代码腐烂可以同时成立。
+运行时健康回答**「它在跑吗」**；这套机制回答**「跑着的东西还维护得动吗」**。集群全绿和代码腐烂可以同时成立。
 
 - 采集：`agent-config/scripts/code-health/scan.sh`（工作区根 `scripts/code-health/`）
 - 基线：同目录 `baselines.env`
-- 可视：Ops Console → Mission Control → **Code Health**；Observability 内每域一条汇总 signal（仅 OVER 降级，贴顶不翻舰队）
-- **覆盖（v10）**：11 git repos in multi-root workspace · 4 domain 展示块（无静默死角）
+- 读数只在命令行和 CI 日志里。Console 页、`/api/v1/code-health`、对应的 MCP 工具和 Observability 的 code-health 信号都已于 11-18 删（platform 28e881ed0：从没有人上报过）
+- 覆盖：工作区里的 11 个 git repo
 
-| Domain | Repos | Metrics |
+| 组 | Repos | 指标 |
 |--------|-------|---------|
-| Rocket | `bifrost-platform` · `bifrost-ui` · **`bifrost-trade-infra`** | infra shell/py dup |
+| Rocket | `bifrost-platform` · `bifrost-ui` · `bifrost-trade-infra` | infra shell/py dup |
 | Satellite | `bifrost-trade-frontend` · `bifrost-trade-api` · `bifrost-trade-core` · `bifrost-trade-worker` | dup · FE contract |
 | Research | `bifrost-research` | dup · image tiers |
 | Subcontractors | `bifrost-platform-plugin{,-market-data,-flex-query}` | dup |
 
-**Out of scope（须在 Console Coverage 列出）**：`Research-workspace`（无 `.git`）· `bifrost-trade-socket`（已 Archive/移出）· `bifrost-analytics`（并入 research dbt，不在 multi-root）
-- 规划 lens：`bifrost-platform/console/src/lib/code-health/codeHealthLens.ts`（slack / at ceiling / paydown / **Posture Summary**）
-- Agent 读取：MCP `get_code_health`；Console **Generate Agent Pack** / 侧栏 Sparkles（先 Live Re-scan，再生成可粘贴的 Code Refactor Agent Task Content）
-- **Live Re-scan**：`POST /api/v1/code-health/rescan`（operator）跑本机 `scan.sh`；`GET` 带回 `freshness.stale_vs_head`。**Refresh 只重拉快照**。
-- **不在 UI 生成 Suggested Cuts** — playbook 已退役。切点由 IDE Agent 读 offender 后提出；Console 只提供机械量尺 + Agent Task Content pack。
+不在范围：`Research-workspace`（无 `.git`）· `bifrost-analytics`（并入 research dbt）。
 
 ---
 
@@ -41,20 +36,7 @@ description: >-
 
 **禁止**加权综合健康分 / A–E / 技术债美元。维度（size / duplication / contract / image_spread）只做分组标签。
 
-**Posture Summary**（页顶 + 侧栏 title + Ask pack）：一句 `Gate CLEAR|BLOCKED · Planning AT CEILING|HELD|NOT OBSERVED · headroom`，再加 Dimensions chips / Next / Trend — **仍不是分数**。
-
-**Lower baseline 工作流**（IMPROVED）：页上 **BASELINE LOWERING OWED** / 行内 Lower… → 对话框只允许把 `baselines.env` 常量改成 **scan 打印的 value**（Copy patch / Copy for Agent）。Console **不写** 文件；在 `bifrost-trade-infra` 改并 `scan.sh --report`。禁止抬高基线。
-
-规划灯（页 + 侧栏，**不是** Observability 舰队）：
-
-```
-未上报            → unknown / NOT OBSERVED
-任一 OVER         → fail
-无 OVER 且 minSlack=0 → degraded（AT CEILING）
-有余量            → ok（HELD）
-```
-
-Observability `code-health.*` 仍为 `role: evidence`：只有 OVER → degraded；贴顶保持 healthy（不误伤舰队）。
+降基线：只把 `baselines.env` 常量改成 **scan 打印的 value**，在 `bifrost-trade-infra` 改。禁止抬高基线。
 
 ---
 
@@ -65,12 +47,8 @@ Observability `code-health.*` 仍为 `role: evidence`：只有 OVER → degraded
 | 层 | 无数据时的表现 |
 |----|---------------|
 | `scan.sh` | repo 缺失 → `NOT MEASURED`；`--repo` 名字不认识 → 退出 2；一个指标都没产出 → 退出 2 |
-| `GET /api/v1/code-health` | `reported: false` + note，**不返回空的健康对象**；附带 `freshness`（`stale_vs_head` / `rescan_available`） |
-| `POST /api/v1/code-health/rescan` | operator；本机跑 `scan.sh`，`source=live-rescan`；集群内常无 workspace → `rescan_available: false` |
-| Observability signal | `optionalContract: true` → `NOT OBSERVED` |
-| Code Health 页 / 侧栏 | 琥珀 `NOT OBSERVED` + 产出读数的命令；贴顶用黄灯，不用绿 HELD 假装健康；**STALE VS HEAD** 时先 Live Re-scan / Generate Agent Pack |
 
-改这条链上任何一环时，先问：**没数据会不会被显示成绿的？贴顶会不会被当成「很健康」？** 会，就是 bug。
+改 `scan.sh` 时先问：**没数据会不会被当成干净？贴顶会不会被当成「很健康」？** 会，就是 bug。
 
 ---
 
@@ -96,13 +74,9 @@ value < baseline  → 放行，但要求调低 baseline
 make check-code-health                      # bifrost-trade-infra，全量
 npm run check:code-health                   # bifrost-trade-frontend，只查 satellite
 bash scripts/code-health/scan.sh --json -    # 机器可读（摘要走 stderr）
-bash scripts/code-health/scan.sh --report    # 上报 platform-api（需 PLATFORM_OPERATOR_TOKEN）
-# Console Live Re-scan ≡ POST /api/v1/code-health/rescan（DEV platform-api + workspace）
 ```
 
 `--root <path>` 用于 CI：工作区里只有部分 repo，向上查找找不到工作区根。
-
-Live Re-scan 环境（可选）：`BIFROST_WORKSPACE_ROOT`（stocks 根）、`PLATFORM_CODE_HEALTH_SCAN_SH`（测试替身）。默认：`PLATFORM_PROJECT_ROOT` 的父目录若含 `scan.sh` 即工作区。
 
 ---
 
@@ -125,7 +99,7 @@ Live Re-scan 环境（可选）：`BIFROST_WORKSPACE_ROOT`（stocks 根）、`PL
 3. `scan.sh` 里 `add_metric`（传**基线变量名**，不是值）
 4. 超基线时必须能打印**完整违规清单** —— 只报数字不报位置的检查，人会直接静音它
 5. 两个方向都要实测：造一处回归看是否退出 1；调高基线看是否提示下调
-6. 若指标不是「越低越好」，必须在 `codeHealthLens` 显式声明方向 — 默认全部 lower-is-better
+6. 指标一律越低越好；不是的，先换成越低越好的口径
 
 ---
 
@@ -141,8 +115,7 @@ Live Re-scan 环境（可选）：`BIFROST_WORKSPACE_ROOT`（stocks 根）、`PL
 CI 链：Gitea push → `el-bifrost-ci` → CEL 路由 → PipelineRun → `bifrost-code-health` Task。
 安装：`make k3s-install-ci-triggers` + `make k3s-install-ci-webhooks`；校验 `make k3s-verify-ci-triggers`。
 
-**闸门语言**：只有 OVER 拦合入；贴顶（AT CEILING）放行但规划灯黄。
-**规划语言**：见 Posture Summary / paydown（Console Code Health）。
+**闸门语言**：只有 OVER 拦合入；贴顶（AT CEILING）放行。
 
 ---
 

@@ -4,7 +4,7 @@ description: >-
   共享工作树怎么提交、怎么进 main（ready/、push-main.sh）、发布窗口、人工审批入口、放行规则（STG 发布 A、
   platform PROD、agentrt 迁移、ddl-apply）。Use before git add/commit/push, pushing to main, ready/<name>,
   release.sh, start_pipeline_run, gitops_sync_app, bifrost-deliver-*, PROD DDL, request_action, ask_owner,
-  approval cards, or when asked 「能不能发」「怎么进 main」「要不要 Owner 批」「发布窗口」.
+  approval cards, or when asked 「能不能发」「怎么进 main」「发布窗口」（要不要找 Owner 见 owner-decision-check）.
 ---
 
 > 原文从根 `CLAUDE.md` §5「共享工作树」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
@@ -65,7 +65,7 @@ ready/ 进 main 时会变基成另一个 sha，本地那份就成了只在本机
 **人工审批唯一入口（Work 609；RULE，执行 LAW-6）**：凡需要人批准的请求（C/D 级审批、Owner 签收），无论目标环境是什么，一律在 PROD 平台（`ops.bifrost.lan`）建单并批准；把这类请求放到其他环境平台的设计在评审时直接拒绝。跨环境执行通道未建成时，不能以目标环境本地建单代替。
 
 **Owner 睡觉时不建单（LAW-6）**：单子会推到他手机上。以他亲口说「去睡了」为准，不按钟点猜；他没说之前，该批的直接发。
-他睡着时不调 `request_action`、`ask_owner`、`request_owner`：把要建的单备好，接着做不用单的活。
+他睡着时不调 `request_action`、`ask_owner`：把要建的单备好，接着做不用单的活。
 
 **要 Owner 动手的事，手机上要办得完（LAW-6）**：怎么建执行卡、哪几件现阶段还只能在他电脑上办，只写在 `OWNER_EXEC.md`。
 别处的文档和那一页对不上时，以那一页为准；不要默默给他派一条终端命令。
