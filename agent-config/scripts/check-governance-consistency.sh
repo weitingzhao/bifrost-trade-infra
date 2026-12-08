@@ -227,13 +227,16 @@ for n in skill_names:
     body = re.findall(r'^版本 (v\d+)', parts[2], re.M)
     if head and body and head[-1] != body[0]:
         skill_notes.append(f'{n}: 简介写 {head[-1]}，正文写 {body[0]}')
-tools_json = ROOT / 'bifrost-platform' / 'api' / 'internal' / 'mcp' / 'tools.json'
-if tools_json.exists():
-    tj = json.loads(tools_json.read_text(encoding='utf-8'))
+# 读 origin/main 上的 tools.json，不读共享检出（检出常落后，第 7 节同理）。
+import subprocess as _sp
+_tj = _sp.run(['git', '-C', str(ROOT / 'bifrost-platform'), 'show', 'origin/main:api/internal/mcp/tools.json'],
+              capture_output=True, text=True)
+if _tj.returncode == 0:
+    tj = json.loads(_tj.stdout)
     tools = set()
     for srv in tj.get('servers', []):
         tools |= set(srv.get('tools', []))
-    tools |= set(tj.get('tools', {}) if isinstance(tj.get('tools'), dict) else [])
+    tools |= {t.get('name') for t in tj.get('tools', []) if isinstance(t, dict) and t.get('name')}
     verbs = {t.split('_')[0] for t in tools}
     for f in sorted(skills_dir.glob('*/*.md')):
         for i, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
@@ -241,7 +244,7 @@ if tools_json.exists():
                 if m.split('_')[0] in verbs and m not in tools and m not in NOT_TOOLS:
                     skill_notes.append(f'{f.relative_to(skills_dir)}:{i} 引用的 {m} 不在 tools.json')
 else:
-    skill_notes.append('读不到 bifrost-platform/api/internal/mcp/tools.json，MCP 工具名没查')
+    skill_notes.append('读不到 bifrost-platform origin/main 的 api/internal/mcp/tools.json，MCP 工具名没查')
 if skill_notes:
     print('  Skill 话题表 / 版本号 / MCP 工具名：')
     for n in skill_notes:
