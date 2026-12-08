@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @983b81308 2026-12-08T04:42:23Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f69099311 2026-12-08T04:49:10Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -132,8 +132,11 @@ Every owed row, each with its source, line, due date or how long it is owed, now
 #### `audit-conclusion` · Verified
 Of the items on PROD, how many the audit has not accepted yet: waiting on time, short (past due, or judged partly and not fixed), never asked; the short and the waiting listed, the accepted folded · 问：审计怎么样了；验没验；上了 PROD 的验过没有 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line, state=action | waiting | accepted | all (default), order=due (default) | line · 归 audit
 
+#### `audit-overdue` · Overdue checks
+Items on PROD past their check date with no conclusion (target 0), and beside it what nobody asked to check · 问：过期没验的 V；有没有过期没验的；验收欠多少 · `#brief?b=audit-overdue` · 参数 line=optional: without it every line · 归 audit
+
 #### `audit-verdicts` · Judged, 7 days
-What the audit concluded in the last seven days, each item's newest conclusion: met, partly, not met · 问：审计判了什么；达到几件 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
+What the audit concluded in the last days, each subject's newest conclusion: met, partly, not met; across lines from the reading (whole days), one line from its page · 问：审计判了什么；达到几件；审计结论 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
 
 #### `audit-unasked` · Never asked
 Items on PROD that nobody asked the audit to check and no reading measures · 问：没人请验的；没核的 · `#brief?preset=verify&line=<line>` · 参数 line=optional: without it every line · 归 audit
@@ -143,6 +146,9 @@ Tasks sent to the audit seat that are not delivered yet, and how long · 问：�
 
 #### `audit-refused` · Rules refused, 7 days
 How often the hooks and the walls refused a change in the window, and which wall the most · 问：规则拦了几次 · `#brief?preset=verify&line=<line>` · 参数 days=7 · 归 audit
+
+#### `law-issues` · Issues' destination
+Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law · 问：议题有没有去向；议题归谁了；我提的问题去哪了 · `#brief?b=law-issues` · 归 plan
 
 #### `ci-conclusion` · CI conclusion
 How many changes went main → PROD in the window, how long main → PROD took against the window before, and which CI target is missed · 问：CI 你怎么样了；这周上了多少；main 到 PROD 多久 · `#brief?preset=ci` · 归 coordination
