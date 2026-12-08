@@ -96,25 +96,23 @@ def seat_for(session_id):
         return None
 
 
-SECTIONS = (('我握的', 'owns'), ('对外答应的口子', 'promises'), ('我自己定、不用问', 'decide_alone'),
-            ('别人来问我必须答', 'must_answer'), ('墙', 'walls'))
-
-
 def card_lines(seat, card):
-    """The card in the shape scripts/render-card.py prints, from the platform's seat row and card."""
-    if seat.get('kind') == 'owner':
-        who = '主人席位'
-    else:
-        who = f"临时席位（{seat.get('invited_by') or '-'} 请来）"
-    lines = [f"【{seat.get('seat')}】{who} · 领域 {seat.get('domain') or '-'} · 坐的是 {seat.get('harness') or '-'}"
-             f"（{str(card.get('as_of', ''))[:10]}）",
-             '合约：' + '；'.join(str(x) for x in card.get('laws') or [])]
-    for title, key in SECTIONS:
-        lines.append(f'{title}：')
-        lines += ['  - ' + str(x) for x in card.get(key) or []]
-    lines.append('不是我的：')
-    lines += [f"  - {x.get('what')} → {x.get('to')}" for x in card.get('not_mine') or [] if isinstance(x, dict)]
-    return lines
+    """The card in the shape scripts/render-card.py prints (its render_lines, with charters/card-common.yaml joined
+    in), from the platform's seat row and card. Falls back to the bare sections if that script cannot be loaded."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('render_card', RENDER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.render_lines(seat, card, mod.load_common())
+    except Exception:
+        lines = [f"【{seat.get('seat')}】{seat.get('title') or ''} · 领域 {seat.get('domain') or '-'}"]
+        for key in ('owns', 'promises', 'decide_alone', 'must_answer', 'walls'):
+            lines.append(f'{key}：')
+            lines += ['  - ' + str(x) for x in card.get(key) or []]
+        lines.append('不是我的：')
+        lines += [f"  - {x.get('what')} → {x.get('to')}" for x in card.get('not_mine') or [] if isinstance(x, dict)]
+        return lines
 
 
 SEAT_TITLES = {}

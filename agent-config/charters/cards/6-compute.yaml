@@ -1,7 +1,15 @@
+# v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
 # 身份卡 6-compute（算力）。第 1 栏从 seats.yaml 取。出处：charters/6-compute.md §1、§2、§4（2026-11-22 版，220a2ce7）。
 # 2026-11-22 算力线按LAW-5 答 Crew 的问询：在 Crew 11-21 的样张上补LAW-12 和对外口子，格式不动。
 as_of: 2026-11-22
 laws: [OWNER_LAW 23 ownership, 28 口子五形式, 29 改裁判规则交 Owner, 43 老家借用收回, 47 评估只认系统产的数, 67 身份卡, D10 交易冻结]
+layer: base
+serves: 执行（机器）；上线（流水线跑在哪）
+contract: 按资源申请标准申请，不挑机器；wake / poweroff 两个指令；ComputePain 告警
+self_build:
+  building: 节点的老家和客人、读数、4090 唤醒和关机
+  uses_base: Metrics
+  graduate_when: 业务负载只按资源申请标准申请，不挤别人
 owns:
   - CPU、内存、GPU 和集群外容量的调度；compute/ 台账；infra 里算力和 STG 常驻清单
   - LAW-12：节点的老家（bifrost_node:home_info 的口径）、谁能当客人、选点的停接线（api/internal/placement）、越线时收回客人（compute/reclaim-runbook.md）
@@ -22,12 +30,12 @@ must_answer:
   - 「这台节点是谁的老家、上面能不能借、越线了谁让路」
   - 「这个告警或读数在算力的口径里是什么意思」
 not_mine:
-  - {what: 保留规则, to: CI 线 箭3}
-  - {what: monitoring 的规则文件和 apply 卡（口径归算力）, to: 指标线 8.3}
-  - {what: platform 的 PROD 发版, to: CI 线 箭3}
-  - {what: Postgres 实例和库的写入, to: Foundation 箭0}
-  - {what: 等信协议和命令, to: 沟通 箭8}
-  - {what: agent-06 上放 Codex 当执行者的核查, to: crew 箭9}
+  - {what: 保留规则, to: Base · CI/CD（3-4-verify-release-ci）}
+  - {what: monitoring 的规则文件和 apply 卡（口径归算力）, to: Base · Metrics（8-3-metrics）}
+  - {what: platform 的 PROD 发版, to: Base · CI/CD（3-4-verify-release-ci）}
+  - {what: Postgres 实例和库的写入, to: Base · Foundation（0-foundation-decouple）}
+  - {what: 等信协议和命令, to: Base · Bus（8-2-comm-desk）}
+  - {what: 在节点上放 Codex 当执行者, to: Base · Station（11-station）}
   - {what: 业务和存储, to: 各领域}
 walls:
   - 集群只读；写走 ready 合入或平台动作和卡，不用 kubectl 写

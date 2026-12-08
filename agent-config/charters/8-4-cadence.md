@@ -6,7 +6,7 @@
 
 Owner 12-06 晚方向（owner_said，ui-chief 转 local_716b8924）：台账去掉目标 G 层，线＝一种常做的工作类型，只留一轮一轮迭代；「计划」这类工作（和 Owner 聊定计划 → 进系统 → 落地执行 → 用 MCP/Skill 出页面看进度）端到端只能有一个主人（LAW-2 七：同一件事只做一份）。随后 Owner 进一步定：去目标层后一条线同一时刻只有一个当前轮，10-cockpit 原来同时挂着 Ops 画面（G1/R5）和计划这类工作（G2/R6）两个当前轮，不能再并存，于是拆出本线。
 
-坐席：ui-chief 12-07 另开的子会话（`thread:local_f7f193ef-10d1-43f7-90a9-3916cb8dee4a`，见 seats.yaml），专门打磨计划这件事；上级是 ui-chief（`thread:local_716b8924-70f4-4e1c-9f5c-c791cb993b18`），它退到范围、做法、审计这一层。本线和 10-cockpit 的 Ops 画面分开记账、分开开轮。
+坐席：ui-chief 12-07 另开的子会话（`thread:local_f7f193ef-10d1-43f7-90a9-3916cb8dee4a`，见 seats.yaml），专门打磨计划这件事；12-08 起报主统筹（company-coordinator，`roster:company-coordinator`；v5 组织稿 2.2，主统筹定）：本线是交付轮的「计划」站，名册名 `planning`、标题 Deliver · Planning 计划。原上级 ui-chief（`thread:local_716b8924-70f4-4e1c-9f5c-c791cb993b18`）退到范围、做法、审计这一层。本线和 10-cockpit 的 Ops 画面分开记账、分开开轮。
 
 ## 1. 管哪块
 

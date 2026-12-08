@@ -11,21 +11,21 @@
 
 | 文件 | 线 |
 |---|---|
-| `company-coordinator.md` | 公司层 · 主统筹 |
-| `0-foundation-decouple.md` | Foundation（0 底座领域 owner，地图线除外；当前重点解耦） |
-| `0-2-catalog.md` | 0.2 地图（catalog） |
-| `1-plan.md` | 0 立法（原 1 需求与计划；法的名录、修法票内容规则、闭环、计划树） |
-| `2-lineage.md` | 2 干活登记与血缘（占位） |
-| `3-4-verify-release-ci.md` | 3·4 合入与验证、发布（CI 线） |
-| `5-owner.md` | 5 找你 |
-| `6-compute.md` | 6 算力（Codex 席位） |
-| `7-payload.md` | 7 Payload（原租户接入，占位） |
-| `8-1-duty.md` | 8.1 值班统筹 |
-| `8-2-comm-desk.md` | 8.2 沟通台面 |
-| `8-3-metrics.md` | 8.3 指标线 |
-| `8-4-cadence.md` | 8.4 节奏（计划方法；10-cockpit 的 G2/R6 拆出） |
-| `8-5-ci-brief.md` | 8.5 CI 汇报（怎么汇报 CI：块、页面、Skill 说法） |
-| `8-6-station-brief.md` | 8.6 工坊汇报（services-* 总清单归 ui-chief） |
+| `company-coordinator.md` | Bifrost Software 大秘书（轴心；含原 8.1 值班） |
+| `0-foundation-decouple.md` | Base · Foundation 代码底座（地图线除外） |
+| `0-2-catalog.md` | Base · Map 地图（catalog） |
+| `1-plan.md` | Govern · Legislation 立法（法的名录、修法票内容规则、议题；计划树 11-30 已交 5） |
+| `2-lineage.md` | Base · Lineage 血缘（占位，Foundation 代管） |
+| `3-4-verify-release-ci.md` | Base · CI/CD 发布底座 |
+| `5-approvals.md` | Base · Cards & Ledger 卡与台账（原审批线） |
+| `6-compute.md` | Base · Compute 算力 |
+| `7-payload.md` | Base · Payload 载荷（占位，Foundation 代管） |
+| `8-1-duty.md` | 8.1 值班统筹：12-08 并入大秘书，待删 |
+| `8-2-comm-desk.md` | Base · Bus 总线与信箱 |
+| `8-3-metrics.md` | Base · Metrics 指标 |
+| `8-4-cadence.md` | Deliver · Planning 计划（计划方法；报主统筹） |
+| `8-5-ci-brief.md` | Agent · CI 接口（报 SDK 秘书 ui-chief） |
+| `8-6-station-brief.md` | Agent · Station 接口（报 SDK 秘书 ui-chief） |
 | ~~`9-crew.md`~~ | 9 Crew：2026-11-24 并入 11 工坊（见 `11-station.md` 第 1 节「人」） |
 | `10-cockpit.md` | 10 Cockpit · Ops 游戏化 |
-| `11-station.md` | 11 Station（人和 Agent 干活的台面；原窗 2 · Agent 工坊） |
+| `11-station.md` | Base · Station 工坊（人和 Agent 干活的台面） |

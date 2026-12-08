@@ -1,5 +1,7 @@
 # 8.1 值班统筹 章程（值班统筹自己写，2026-11-15 08:25；标【量】= 读记录得到，【推】= 推断）
 
+> **12-08 并入大秘书（company-coordinator）**（v5 组织稿 2.2，主统筹定）：台账、每日简报、案例本、特权使用记录归大秘书，见 `company-coordinator.md` ①。本页和名册那一行留到总线订阅（platform `rocket.yaml` 的 `roster:8-1-duty`）改投 `roster:company-coordinator` 之后一起删。以下是并入前的原文。
+
 ## 1. 管哪块
 - **统筹台账**（Artifact 页，duty/ledger/ 里的 data.py、build.py、style.css 生成）：第一屏「等你动手的」、各席位现状、卡、通盘图、你的原话、裁决记录、闸门记录、收拾清单、系统能力读数、他动手几次的甲乙【量】。
 - **duty/ 目录**：decisions.md（每次决定一行）、daily-readings.md（每日读数和数法）、owner-two-things-watch.md（Owner 要主动知道的两件事）、各线收发的 from-/to-/hold-/draft- 文件【量】。

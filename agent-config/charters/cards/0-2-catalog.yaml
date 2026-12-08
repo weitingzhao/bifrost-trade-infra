@@ -1,6 +1,14 @@
+# v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
 # 第 1 栏从 seats.yaml 取。
 as_of: 2026-11-21
 laws: [50 一张地图、每样东西只属于一家, 28 对外合约五种形式, 29 改裁判规则交 Owner, D10]
+layer: base
+serves: 计划（这件事归哪条线）；执行（边界）
+contract: /catalog/* 读口；状态只由机器算；每条都能追到出处
+self_build:
+  building: 总目录和真实系统对账（现在是 9/18）
+  uses_base: Foundation
+  graduate_when: 一个业务领域进图，只是加行
 owns:
   - 条目格式和总目录：系统里有哪几类东西、每类唯一出处是哪张表
   - 归属表日常维护：domain-ownership.json、前端清点、模块清单、给指标线的运行时键
@@ -8,7 +16,7 @@ owns:
   - 状态一栏拼装（活着、口子通、边界干净、图是新的），只由机器算；生命周期跟踪；mixed 欠账只量不判
   - 总目录各类和真实系统对账（现 9/18：node、seat 等）；每个包谁在用（生产、测试、事件）；指向不存在东西的行
 promises:
-  - 收信：平台信箱 thread:local_76b564a0-a591-4091-859b-6166a3b37d7f
+  - 收信：roster:0-2-catalog
   - 读口：/api/v1/catalog/{unperceived,owner,index,status,domain,users}；MCP get_unperceived、get_owner、get_catalog_index、get_domain_status、get_domain、get_package_users
   - 事件：catalog.users.changed（一个包的使用方变了才写一条）
   - 每条可追到出处；状态无手填；读口不在请求时列集群（事故 #63）
@@ -21,10 +29,10 @@ must_answer:
 not_mine:
   - {what: 各领域那一栏的内容, to: 各领域}
   - {what: 增减合并领域、删不删要退役的东西, to: Owner}
-  - {what: 越界判不判和过线值, to: CI 线（改它交 Owner）}
-  - {what: 越界引用整改、mixed 包拆分, to: 解耦线}
-  - {what: 节点和老家表, to: 算力线}
-  - {what: 分数怎么算, to: 评估线}
+  - {what: 越界判不判和过线值, to: Base · CI/CD（3-4-verify-release-ci；改它交 Owner）}
+  - {what: 越界引用整改、mixed 包拆分, to: Base · Foundation（0-foundation-decouple）}
+  - {what: 节点和老家表, to: Base · Compute（6-compute）}
+  - {what: 分数怎么算, to: Govern · Audit（12-audit）}
 walls:
   - 不改「没有行的包默认归底座」：动底座领域墙判定，是改裁判规则（LAW-9）
   - 有数据的删改先量、留导出，走 Owner 的卡

@@ -94,6 +94,23 @@ class RenderCardTest(unittest.TestCase):
         self.assertIn('t1', self.mod.seats)
         self.assertEqual([s for s in self.mod.seats if 'no_id' in s], [])
 
+    def test_v5_layer_and_common_part(self):
+        common = {'phase': '自举', 'layer_names': {'base': '底座'},
+                  'all': {'walls': ['w1', 'w2'], 'promises': ['收信：roster:<本席位 id>']},
+                  'base': {'self_in_wheels': 'both wheels', 'walls': ['only provide'],
+                           'not_mine': [{'what': 'plan', 'to': 'Planning'}]}}
+        card = {'as_of': '2026-12-08', 'laws': ['L'], 'layer': 'base', 'serves': 'x', 'contract': 'y',
+                'self_build': {'building': 'b', 'graduate_when': 'g'}, 'owns': ['o'], 'promises': [],
+                'decide_alone': [], 'must_answer': [], 'walls': ['own wall'], 'not_mine': []}
+        L = self.mod.render_lines({'id': 's1', 'title': 'Base · X', 'kind': 'owner', 'domain': '7', 'harness': 'claude'}, card, common)
+        self.assertEqual(L[0], '【s1】Base · X · 主人席位 · 领域 7 · 坐的是 claude（2026-12-08）')
+        self.assertEqual(L[1], '位置：自举期 · 底座')
+        self.assertIn('自举：在造 b；毕业标准 g', L)
+        self.assertIn('服务：x', L)
+        self.assertIn('  - 公共：收信：roster:s1', L)
+        self.assertEqual(L[L.index('墙：') + 1:L.index('墙：') + 4], ['  - own wall', '  - only provide', '  - 公共：w1；w2'])
+        self.assertEqual(L[-1], '  - 公共：plan → Planning')
+
     def test_unknown_seat_raises_keyerror(self):
         with self.assertRaises(KeyError):
             self.mod.card('nope')
