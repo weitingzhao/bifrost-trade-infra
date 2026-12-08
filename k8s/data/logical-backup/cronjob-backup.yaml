@@ -93,6 +93,13 @@ spec:
                   value: bifrost-postgres-rw
                 - name: PGSSLMODE
                   value: require
+                # backup.sh holds each target's snapshot in a psql session that
+                # sits idle in its transaction while pg_dump runs; the app
+                # role's idle_in_transaction_session_timeout killed that session
+                # when the agentrt dump ran long (2026-12-08 04:30Z run, PARTIAL:
+                # bifrost_platform:agentrt). Only this job's sessions lift it.
+                - name: PGOPTIONS
+                  value: "-c idle_in_transaction_session_timeout=0"
                 - name: PGUSER
                   valueFrom:
                     secretKeyRef:
