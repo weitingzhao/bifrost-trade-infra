@@ -305,10 +305,10 @@
     },
     "config/domain-ownership.json": {
       "domains": [
-        "delivery"
+        "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): this table"
+      "basis": "2026-12-08 map line (foundation 0.2): the file is kept by the map line (cards/0-2-catalog.yaml: day-to-day upkeep of domain-ownership.json); each row's content stays its own domain's; the CI line (3-4) checked nothing in CI reads who owns this row (m_01M99VQB89) | was: 2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): this table"
     },
     "config/sessions.yaml.example": {
       "domains": [
