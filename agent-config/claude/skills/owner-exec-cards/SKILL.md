@@ -4,10 +4,12 @@ description: >-
   怎么用平台的卡让 Owner 在手机上批、由集群里的执行口去跑：apply_manifest 的卡、owner_run_command 的执行卡、
   node-run.sh 渲染的节点卡。Use when a step needs a write you cannot do with a tier-B platform action,
   when about to call request_action, when a card failed or went stale, or when you are tempted to ask the
-  Owner in a thread to run, click or "亲口放行" something.
+  Owner in a thread to run, click or "亲口放行" something. 版本 v1 12-07
 ---
 
 # 平台的卡：什么时候建、怎么建、批了之后
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：2026-11-19：要 Owner 跑的脚本应走执行卡，不该让他去终端执行。那两天平台上有 43 张卡，驳回 0 张，多数是手续；还有几条线在线程里请他放行、到终端执行。
 机制本身（执行口在哪里跑、手里有什么、哪些命令会被拒、结果怎么读）只写在 `agent-config/OWNER_EXEC.md`。这一页讲的是判断和做法，两边对不上时以那一页为准。

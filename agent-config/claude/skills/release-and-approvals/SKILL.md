@@ -4,8 +4,10 @@ description: >-
   共享工作树怎么提交、怎么进 main（ready/、push-main.sh）、发布窗口、人工审批入口、放行规则（STG 发布 A、
   platform PROD、agentrt 迁移、ddl-apply）。Use before git add/commit/push, pushing to main, ready/<name>,
   release.sh, start_pipeline_run, gitops_sync_app, bifrost-deliver-*, PROD DDL, request_action, ask_owner,
-  approval cards, or when asked 「能不能发」「怎么进 main」「发布窗口」（要不要找 Owner 见 owner-decision-check）.
+  approval cards, or when asked 「能不能发」「怎么进 main」「发布窗口」（要不要找 Owner 见 owner-decision-check）. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §5「共享工作树」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 
@@ -60,7 +62,7 @@ ready/ 进 main 时会变基成另一个 sha，本地那份就成了只在本机
 - 确认过的随时上 PROD，次数不限；一次发布带上 main 上当时能发的全部提交，不为单个小提交各自反复起发布。目的是压低总次数，不是卡时间点。
 - 12:00、20:00 CT 只做清扫：把 main 上还没发的捎上去。
 - 照上面的窗口规矩：持窗口、一次一个会话发。
-- 带界面的事项定轮时先出示意图包给 Owner 定稿、看不见的部分不等、照定稿修错不过 Owner（I45 的 A–C 段），R6 跑通后写进 `line-owner-loop`「定一轮」。
+- 带界面的事项定轮时先出示意图包给 Owner 定稿、看不见的部分不等、照定稿修错不过 Owner（I45 的 A–C 段），R6 跑通后写进 `line-owner-loop`「一、开一轮」。
 
 **人工审批唯一入口（Work 609；RULE，执行 LAW-6）**：凡需要人批准的请求（C/D 级审批、Owner 签收），无论目标环境是什么，一律在 PROD 平台（`ops.bifrost.lan`）建单并批准；把这类请求放到其他环境平台的设计在评审时直接拒绝。跨环境执行通道未建成时，不能以目标环境本地建单代替。
 
@@ -74,7 +76,7 @@ ready/ 进 main 时会变基成另一个 sha，本地那份就成了只在本机
 
 ### 放行规则只省「复制到终端」（CORE-1、LAW-6）
 
-**不管下面怎么放行，这六类始终是 Owner 的**：交易和钱（§3）、口令和 Secret、有数据的删改、Trade 的 PROD 发布、改签名规则和信任根本身、auto mode 规则。
+**不管下面怎么放行，CORE-1 六类始终是 Owner 的**（清单只在 `owner-decision-check`「第三步」）。
 
 用户级 `permissions` 里的发布类放行规则（`.claude/auto-mode/release-permissions.json`：release.sh、`start_pipeline_run`、`gitops_sync_app`）只让这些命令不被 auto mode 拦下。
 

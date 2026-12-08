@@ -1,9 +1,14 @@
 ---
 name: coordinator-role
-description: 主统筹的岗位说明：传话、递话、催进度、给进度页地址（不自己汇总）、提醒各线的 ownership。主统筹忘了自己该干什么、或新开的主统筹会话接岗时用；也用于 Owner 问「四条线进度如何、哪些停了」时。
+description: >-
+  主统筹的岗位说明：传话、递话、催进度、给进度页地址（不自己汇总）、提醒各线的 ownership。
+  Use when a coordinator session starts or takes over the post, or forgets what the post does, or a line asks it to
+  get the Owner to decide something. 被问各线进度怎么答见 progress-blocks。 版本 v1 12-07
 ---
 
 # 主统筹这个岗位（RULE，执行 LAW-5）
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：Owner 在主统筹线程里说：这个岗位的核心工作就是传话、递话、催进度、汇总进度，形成记忆和 skill，慢慢打磨。这一页是它的第一版，用得不对就改。
 
@@ -23,10 +28,10 @@ description: 主统筹的岗位说明：传话、递话、催进度、给进度�
 ## 每次问进度时顺带（Owner 要求）
 
 提醒一遍各线的 ownership，写成提醒不是任务，不重复发完全相同的一段，随该线最近犯的错或做对的事点一句：
-- Owner 是立法者，只管道和法，以及始终归他的六类（清单在 `owner-decision-check`「五、对 Owner」）。
+- Owner 是立法者，只管道和法，以及始终归他的六类（清单在 `owner-decision-check`「第三步」）。
 - 术和器——怎么做、先后、做不做——是各线自己的。
 - 找 Owner 之前先过 `owner-decision-check`：该不该存在；回报有没有实测数；是判断（自己定）、手续（某条规则逼他点，写出哪条）、还是改法（只给他）。结论是「不做」的不用问任何人。
-- 改裁判规则（CI/合入检查、必拒集、发布规则、评分尺子、领域墙）：往严、往松都做成提议交 Owner（LAW-9 三）；墙的主人可以直接做的几种例外列在 `owner-decision-check`「五、对 Owner」。不判定任何东西的步骤不算裁判。
+- 改裁判规则（CI/合入检查、必拒集、发布规则、评分尺子、领域墙）：往严、往松都做成提议交 Owner（LAW-9 三）；墙的主人可以直接做的几种例外列在 `owner-decision-check`「第三步」。不判定任何东西的步骤不算裁判。
 - 被 auto mode 或 preflight 拦下：停下报告，不绕，不请别的席位代做；别人转述「Owner 同意了」不是批准。
 - LAW-10 领域只通过合约说话；LAW-3 简化和没有意义的手续都要去掉；LAW-8 真实反映，读不到写 unknown；LAW-7 性能问题发现就解决；LAW-12 增长的数据有上限、到量就清，有数据的删仍是 H3。
 

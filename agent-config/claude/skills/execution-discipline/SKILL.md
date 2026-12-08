@@ -4,8 +4,10 @@ description: >-
   执行纪律要点：跨领域找参谋长、领域内自己定、新表自己判、性能问题、LAW-8 的数只认系统产的、交单要短、
   做完一件接着做下一件、先执行再评价。Use when starting non-trivial engineering work, a new RPC / data-flow /
   cross-domain interface change, a new table, a performance issue, writing numbers onto Ops pages or briefs,
-  or 「这事该问谁」「交单怎么写」（要不要找 Owner 见 owner-decision-check）.
+  or 「这事该问谁」「交单怎么写」（要不要找 Owner 见 owner-decision-check）. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §5 开头与「现阶段先执行、再感知评价」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 

@@ -4,10 +4,12 @@ description: >-
   开工前看边界：我是哪个席位、我的领域有哪些东西、要改的文件归谁、归别人的怎么办、这块最近还有谁在改。
   Use before editing files in a repository you have not worked in this session, when a change may cross into
   another domain's package or path, when the commit hook prints 「边界提示」, when two sessions may be editing the
-  same area, or when asked 「这归谁」「能不能改」「谁还在改这块」「越界了吗」「会话重叠」. 版本 v1 12-07
+  same area, or when asked 「这归谁」「能不能改」「谁还在改这块」「越界了吗」「会话重叠」. 版本 v2 12-07
 ---
 
 # 开工前看边界
+
+版本 v2 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：0-2-catalog/I39（8-4-cadence 派单 m_01M98T5922，Owner 12-07 定的方向：各线尽量不重叠，边界由地图管，不新开线）。
 地图只量不拦：越界不是错，没人知道才是。谁对谁错不在这里判（边界争议归参谋长，过线值归 CI 线）。

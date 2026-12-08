@@ -4,12 +4,12 @@ description: >-
   多步骤工程任务（Phase、Wave、一批事项、「批量执行」）怎么做：计划和进度在台账、按块派 subagent、
   在哪几种情况停下、做完怎么交单。Use when executing a numbered Phase or Wave or a batch of ledger items,
   resuming a multi-step job across chats, orchestrating phases through subagents, or when told 继续 /
-  批量执行 / 全量 Review / Phase 完成报告. 版本 v2 12-08
+  批量执行 / 全量 Review / Phase 完成报告. 版本 v3 12-07
 ---
 
 # 多步骤任务怎么做
 
-版本 v2 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v3 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 v2：12-08 和 batch-execution 合成一页，进度从 PROGRESS.md、program 文档搬到台账（LAW-18 一）；
 做完一件接着做下一件，不等「继续」（LAW-5 二、`line-owner-loop` 第 11 条）。mcp-tidy 的 Skill 评审（任务 m_01M99J16SR）。
@@ -44,7 +44,7 @@ v2：12-08 和 batch-execution 合成一页，进度从 PROGRESS.md、program �
 
 ### 只在这几种情况停下
 
-- 碰到 CORE-1 六类或改裁判规则（`owner-decision-check`「五、对 Owner」）
+- 碰到 CORE-1 六类或改裁判规则（`owner-decision-check`「第三步」）
 - 收不回的动作
 - 要 Owner 亲手做的一步（卡、签名、上机器）
 - 被 auto mode 或 preflight 拦下：停下报告，不绕过

@@ -4,10 +4,12 @@ description: >-
   发布 bifrost-research 到 K3s（Research OLAP payload）。Use when releasing
   research-api / research-mcp, bumping the research image version, running
   bifrost-deliver-research, or debugging ImagePullBackOff / mirror-sync /
-  kaniko failures in the research namespace.
+  kaniko failures in the research namespace. 版本 v1 12-07
 ---
 
 # Research 发布流程
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 Research 是**第二 payload**（决策载荷），与 Satellite（执行载荷）平级 —— 不是 subcontractor。
 它走 payload 级完整交付链，不是 plugin 级的 clone+kaniko。

@@ -3,8 +3,10 @@ name: line-comm
 description: >-
   Owner 的话怎么收、议题簿怎么读、线和线之间怎么传话、代码里只写编号、「记下了」写哪。
   Use when reading owner issues, get_owner_issues / get_owner_said, send_message to roster:/thread:,
-  archive_session, write_memory, citing a law or the Owner in code/docs/comments, or 「他说过」「告诉某线」「记下了」「依据怎么写」.
+  archive_session, write_memory, citing a law or the Owner in code/docs/comments, or 「他说过」「告诉某线」「记下了」「依据怎么写」. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §5「Owner 的吐槽、痛点、需求」与「线和线之间的话由线自己传」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 

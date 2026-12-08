@@ -4,10 +4,12 @@ description: >-
   找 Owner 之前的判断：这件事该不该存在、回报是什么、到底需不需要他。
   Use BEFORE asking the Owner anything, offering him options, writing "需要你", drafting
   or creating an approval card, relaying "请 Owner 定", or proposing a new or stricter check,
-  gate, review or step. 也用于别的席位说「这要 Owner 批」的时候。
+  gate, review or step. 也用于别的席位说「这要 Owner 批」的时候。 版本 v1 12-07
 ---
 
 # 找 Owner 之前先过这一页
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：LAW-2、LAW-6。
 这一页只帮你判断，**不授予任何权限**。冲突时以 `CLAUDE.md`、`OWNER_LAW.md` 为准。

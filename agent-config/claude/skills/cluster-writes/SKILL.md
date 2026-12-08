@@ -4,8 +4,10 @@ description: >-
   D10 交易执行冻结的全文和集群写操作的对照表：禁止清单、允许什么、preflight 怎么强制、kubectl 写操作换成哪个平台动作。
   Use when touching daemon replicas, ib:operator:cmd, place_order, Gateway RPC, D10, 实盘下单, or before any
   cluster write (kubectl apply/create/delete, rollout restart, scale, port-forward, exec, Job, probe pod, Argo sync,
-  agentrt migration), or when asked 「这个集群操作怎么做」「对照表」「B/C/D 级」.
+  agentrt migration), or when asked 「这个集群操作怎么做」「对照表」「B/C/D 级」. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §3 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 

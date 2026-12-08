@@ -3,8 +3,10 @@ name: dev-services
 description: >-
   本机开发服务（bdev + tmux session `bifrost`）：服务和端口、禁止的启动方式、怎么重启和读日志。
   Use when starting, restarting or debugging platform-api, platform-console, trade-ui, git-bridge, probe-bridge,
-  prometheus-pf, run_platform.py, start.sh, run-local-ui.sh, port 8780/5180/5173/9090, or 「服务挂了」「重启本机服务」「看日志」.
+  prometheus-pf, run_platform.py, start.sh, run-local-ui.sh, port 8780/5180/5173/9090, or 「服务挂了」「重启本机服务」「看日志」. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §4 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 

@@ -4,8 +4,10 @@ description: >-
   工作区治理细节：双飞轮与领域合约（LAW-10）、一张地图、Agent 模式表全文、各 repo 额外规范、治理文件布局与一致性检查、
   Claude Code 运行配置（auto mode、会话启动位置、席位与章程、Ops 游戏化）。Use when changing bifrost-platform vs Trade
   boundaries, domain contracts, domain-ownership.json, catalog, choosing an Agent mode, editing CLAUDE.md / AGENTS.md /
-  skills / symlinks, running check-governance-consistency.sh, MCP config, auto mode, charters / seats.
+  skills / symlinks, running check-governance-consistency.sh, MCP config, auto mode, charters / seats. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §1「双飞轮」「领域之间只通过合约说话」「系统只有一张地图」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 
@@ -70,6 +72,7 @@ description: >-
 ## 7. 治理文件只有一份
 
 规则只写在 `CLAUDE.md`（本文件）和 `.claude/skills/`；Codex 与其他 Agent 从 `AGENTS.md`（只放指针）找到这里。工作区级的 Cursor 一侧已删（子仓库自己的 `.cursor/` 不在此列）。
+新写、改、退役一个 skill 照 `.claude/skills/README.md`（Skill 写法标准 S1–S7：触发、版本、出处、退役；归 Skill 与钩子线），检查是 `check_skills.py`，第 9 节跑它。
 
 提交治理改动前在工作区根跑 `bash scripts/check-governance-consistency.sh`，以完整工作区布局下 exit 0 为准；链接到共享 checkout 的结果不能证明当前修改通过，检查器没跑完算「验证未完成」，不记 PASS。未提交修改另跑 `check_hardcoded_paths.py --worktree --new-only`。不得跳过检查、放宽基线或移动远端跟踪引用制造通过。
 

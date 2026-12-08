@@ -3,8 +3,10 @@ name: business-first
 description: >-
   页面业务优先（ZONE-1）：有数据就要放、写「没有数据」前先实测、先交付强的、缺数据先分原因。
   Use when designing, trimming or reviewing a Trade frontend or Console page, Dense UI, 删列/藏数据,
-  writing "no data / unmeasured / owed", or 「这页放什么」「设计稿里没有」.
+  writing "no data / unmeasured / owed", or 「这页放什么」「设计稿里没有」. 版本 v1 12-07
 ---
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 > 原文从根 `CLAUDE.md` §5「业务优先（ZONE-1）」 原样搬来（2026-12-06 瘦身）；`CLAUDE.md` 那一节只留摘要和指向本页的指针。
 

@@ -4,10 +4,12 @@ description: >-
   代码健康度棘轮（duplication / contract coverage）。
   Use when a code-health check fails, when lowering a baseline in baselines.env,
   when adding a metric to scan.sh, or when deciding whether a conclusion rests on
-  verified code or on stale memory.
+  verified code or on stale memory. 版本 v1 12-07
 ---
 
 # 代码健康度棘轮
+
+版本 v1 12-07。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 运行时健康回答**「它在跑吗」**；这套机制回答**「跑着的东西还维护得动吗」**。集群全绿和代码腐烂可以同时成立。
 
