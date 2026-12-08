@@ -5,14 +5,15 @@ description: >-
   Use when a line owner has just written a goal or a round (put_ledger_entry kind goal or round), plans the
   next round, hands work to another line or a desk, decides whether a delivery is done, is about to stop
   and wait, or wonders whether something goes to the Owner. 也用于「这一轮怎么定」「派出去的活怎么跟」「收不收」「在等谁」。
-  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v9 12-08
+  台账字段怎么写、被问进度怎么答见 progress-blocks；跨线催进度、汇总是主统筹的事，见 coordinator-role。版本 v10 12-08
 ---
 
 # 线的主人怎么推自己的项目
 
-版本 v9 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v10 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 出处：10-cockpit 12-05 推 G2 一整天的做法和错（任务 m_01M94X9BYEX9G6EG3RRNF3CHJC，素材 line-pm-skill-draft.md）。
+v10：12-08 第 0b 条：目标的结论由审计席位（12-audit）下，参谋长不再代（owner_said d2034a41；任务 m_01M9AAXTVF）。
 v8：12-08 看板式结构（Owner 12-06 晚在本机逐处定；5-approvals/I41、I45，platform a2d9345b、b41dc5d2、f5b910d72；内容由 8-4-cadence 定，单 m_01M97AC5JG、信 m_01M992K0WH）：页面叫 Board，一席一板；不写 parent；目标 G 是独立条目，不挂轮、不卷积，达成与否由审计判；一条线一个当前轮，从 Backlog 拉、只按交付收；打分卡就是线的标准 S，和轮无关，每个指标都要能经 MCP 读到。第一节重写，第 16 条改读 `current_round`，第七节加第 29 条。样本是 8-4-cadence 的台账。
 v7：12-07 加第 7a 条发布节奏（10-cockpit/I45 D 段；同日从「两批」改成随时发、一次带全）；按 Owner 12-06 定的四点（10-cockpit 单 m_01M973K45N，10-cockpit/I44）：事项只有三种位置（第 1a 条）、收轮没做完的去处（第 4 条）、已交付关死（第 25 条）、报进展只给系统的数（第 16 条）。
 v5：12-06 台账分出验证条目 V（5-approvals 的结构，platform 079a4cf2），第 2–4 条跟着改，加第七节「已有台账怎么拆」；样本是 10-cockpit 的逐条拆分。
@@ -29,7 +30,7 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 ### 目标（G，独立条目）
 
 0a. 目标写线想做成的事：`title`、`text`，`noted_in` 写它是在哪一轮定的（只记来历），被换掉写 `superseded_by`，不做了写 `dropped` 或 `archived`（写原因），`refs` 放依据。目标和事项一起逐轮增长，但互不挂靠：事项不挂在目标下，轮不为某个目标服务，目标不卷积，页面不拿目标算任何数。
-0b. 目标里不写「达成没有」：那是审计的结论。每次收轮审一次，至少每三轮一次；本线只写证据（相关标准的 `met`、上次审计以来交付的事项），由别的席位下结论（审计席位建成前由参谋长代），每个目标每次一条：met、partial 或 not met。
+0b. 目标里不写「达成没有」：那是审计的结论。每次收轮审一次，至少每三轮一次；本线只写证据（相关标准的 `met`、上次审计以来交付的事项），由审计席位（12-audit）下结论，每个目标每次一条：met、partial 或 not met。
 
 ### 轮
 
