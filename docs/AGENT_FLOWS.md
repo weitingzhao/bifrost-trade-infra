@@ -8,7 +8,7 @@ Claude、Codex 和其他 Agent 读的是这一份（MCP 计划 E 段，标准 7�
 1. **身份卡**：会话开头由钩子放到面前（Claude 的 SessionStart、Codex 的 SessionStart 或派活进门卡）。没有席位的，照任务书 `BRIEF.md` 做（`docs/AGENT_WORK.md`）。
 2. **本领域的议题**：`get_owner_issues`（`to` 填领域 id）。要看原话：`get_owner_said`。
 3. **本领域的记忆**：`get_memories`（`domain` 填领域 id）。开工钩子会列出标题和条数。
-4. **工具清单旧了**：钩子提示「这个会话开的时候还没有这些工具」或「共享检出落后 origin/main」时，先快进 `bifrost-platform` 的共享检出，再在 Claude 里 `/mcp` 重连 `bifrost-platform`；Codex 重开会话。
+4. **工具清单旧了**：钩子提示「这个会话开的时候还没有这些工具」或「共享检出落后 origin/main」时，先快进 `bifrost-platform` 的共享检出，再在终端的 Claude 里 `/mcp` 重连 `bifrost-platform`；Claude 桌面版对已连着的服务器没有 Reconnect（12-08 实测），要新工具就新开会话；Codex 重开会话。
 5. **信箱**：`wait_for_messages` 收，`read_message`（`message_id`）读全文，`ack_messages`（`message_ids`）确认。
 6. **一直开着的会话挂门铃**（Claude）：用后台任务起
    `npx --prefix bifrost-platform/mcp/platform tsx bifrost-platform/mcp/platform/src/doorbell.ts --minutes 1440 --ring-waiting`，

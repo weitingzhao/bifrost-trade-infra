@@ -213,13 +213,13 @@ def mcp_freshness(payload):
         added = sorted(tool_names(now) - before)
         if added:
             out.append('MCP：这个会话开的时候还没有这些工具：' + '、'.join(added[:12]) + ('…' if len(added) > 12 else '')
-                       + '。要用它们：/mcp 里重连 bifrost-platform，或重开会话。')
+                       + '。要用它们：终端里的 claude 在 /mcp 重连 bifrost-platform；桌面版已连着的服务器没有 Reconnect，新开会话才拿得到（12-08 实测），手上的活不急就不用为它换会话。')
     r = subprocess.run(['git', '-C', str(PLATFORM), 'rev-list', '--count', 'HEAD..origin/main', '--', 'mcp/platform/src'],
                        capture_output=True, text=True, timeout=5)
     behind = r.stdout.strip()
     if r.returncode == 0 and behind not in ('', '0'):
         out.append(f'MCP：共享检出 bifrost-platform 落后 origin/main {behind} 个改 MCP 的提交，新工具这里看不到；'
-                   '快进（git -C bifrost-platform merge --ff-only origin/main）后重连 /mcp。')
+                   '快进（git -C bifrost-platform merge --ff-only origin/main）后重连 /mcp（桌面版：新开会话）。')
     return out
 
 
