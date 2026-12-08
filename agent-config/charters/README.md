@@ -28,3 +28,4 @@
 | ~~`9-crew.md`~~ | 9 Crew：2026-11-24 并入 11 工坊（见 `11-station.md` 第 1 节「人」） |
 | `10-cockpit.md` | 10 Cockpit · Ops 游戏化 |
 | `11-station.md` | Base · Station 工坊（人和 Agent 干活的台面） |
+| `sdk-widget-shell.md` | SDK · Architecture（SDK 横向规范与评审、MCP 服务代码；12-08 并入 Skill 与钩子线和 13-mcp；报 SDK 秘书 ui-chief） |

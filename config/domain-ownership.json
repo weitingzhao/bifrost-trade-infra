@@ -1128,6 +1128,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): branch pruning"
+    },
+    "agent-config/charters/sdk-widget-shell.md": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 station: the charter of seat sdk-widget-shell (SDK · Architecture), whose domain_id is ui in charters/seats.yaml (LAW-10 one)"
     }
   },
   "packages": {
