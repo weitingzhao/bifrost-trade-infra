@@ -19,7 +19,7 @@ all:
     - 改裁判规则（检查、门槛、尺子），往严往松都交 Owner（LAW-9 三）
   promises:
     - 收信：roster:<本席位 id>
-    - 自己的活写在自己的 Board（台账 line=<本席位 id>），照 Deliver · Planning 定的方法
+    - 自己的活写在自己的 Board（台账 line=<本席位 id>），照 Agent · Planning 接口（SDK）定的方法
 
 axis:
   walls:
@@ -45,7 +45,7 @@ base:
   walls:
     - 只提供，不决定：不判断该不该做、做得好不好、该不该批
   not_mine:
-    - {what: 计划方法、Board 的样子, to: Deliver · Planning（8-4-cadence）}
+    - {what: 计划方法、Board 的样子, to: Agent · Planning 接口（SDK，8-4-cadence）}
     - {what: 验收、打分、目标判定、归因, to: Govern · Audit（12-audit）}
     - {what: 法的原文、名录、修法票内容, to: Govern · Legislation（1-plan）}
     - {what: 先后、两条线冲突的裁决, to: 大秘书（company-coordinator）}
@@ -54,5 +54,5 @@ base:
 # 两个轮子之间唯一的连接，要有读数（v5 3.2 buffer_readings，提议）
 buffer_readings:
   - 过期没验的 V 有几条（V 的状态 overdue）—— 归 Govern · Audit 的打分卡
-  - 审计退回、法落成、还在 Backlog 没被拉走的条目各几条、等了多久 —— 归 Deliver · Planning 的打分卡
+  - 审计退回、法落成、还在 Backlog 没被拉走的条目各几条、等了多久 —— 归交付轮计划站（大秘书）的打分卡
   - 读数由 Base · Metrics 出，存在 Base · Cards & Ledger

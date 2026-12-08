@@ -9,7 +9,7 @@ pulls_from:
   - Owner 的话（自动收进 owner_said）、议题
   - Govern · Audit 归因为「法」的问题
 drops_into:
-  - 议题的去向：要做的事 → Deliver · Planning；要立规的 → 修法票 → Owner 批
+  - 议题的去向：要做的事 → 交付轮计划站（大秘书）；要立规的 → 修法票 → Owner 批
   - 批过的法 → 由 Base · Cards & Ledger 落成计划条目，进 Backlog
 cadence: 按议题和归因来转；每轮盘点一次议题，每个议题都要有去向
 self_build:

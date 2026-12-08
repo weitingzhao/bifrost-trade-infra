@@ -31,7 +31,7 @@ not_mine:
   - {what: 执行口的集群身份与准入策略, to: infra / ops 线}
   - {what: releasepolicy, to: Base · CI/CD（3-4-verify-release-ci）}
   - {what: 批或驳, to: Owner 本人}
-  - {what: 台账要什么字段、Board 长什么样, to: Deliver · Planning（8-4-cadence；它提需求，本线写代码）}
+  - {what: 台账要什么字段、Board 长什么样, to: Agent · Planning 接口（SDK，8-4-cadence；它提需求，本线写代码）}
 walls:
   - 信任锚路径（approvals/**、actions/**、releasepolicy/** 等）规则不覆盖就走卡；推 ready/，不直推 main
   - 不读 owner-run.sh、令牌、Owner 凭证目录；不批不驳卡；不调回答问题的路由；不建真执行卡做测试

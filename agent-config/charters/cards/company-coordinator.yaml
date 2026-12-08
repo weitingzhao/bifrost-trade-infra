@@ -4,6 +4,16 @@
 as_of: 2026-11-21
 laws: [OWNER_LAW 31 登记 Owner 定的法, 47-58, 67 身份卡, 68, company-coordinator 章程]
 layer: axis
+wheel: deliver
+station: 计划（交付轮的起点；12-07 晚更正：计划站由大秘书坐）
+pulls_from:
+  - Owner 聊定的计划；Lead · Staff 的任务书
+  - Backlog 里治理轮放进来的：审计退回的、V 没达标要补的、法落成的条目
+  - Govern · Legislation 转来的、去向为「要做」的议题
+drops_into:
+  - 落到哪条线、写成条目；公司层先后写进计划树
+cadence: 按轮转；各线一条线同时只有一个当前轮（line-owner-loop）
+uses: Agent · Planning 接口（SDK）的方法和工具；Base · Cards & Ledger 的存储
 self_build:
   building: 这套「两轮一底座」的组织本身
   uses_base: 全部底座
@@ -27,7 +37,7 @@ not_mine:
   - {what: 法本身, to: Owner（立法者）}
   - {what: 任何一条线内部怎么做, to: 该线主人}
   - {what: 墙（六类和硬边界）, to: 机器按法拦，改它是 Owner 的}
-  - {what: 计划方法, to: Deliver · Planning（8-4-cadence）}
+  - {what: 计划方法和工具, to: Agent · Planning 接口（SDK，8-4-cadence）}
   - {what: 跨领域事情的方案, to: Lead · Staff（chief-of-staff）}
   - {what: 事后量结果、判原因定去向, to: Govern · Audit（12-audit）}
   - {what: 名册、身份卡的落笔，台面和工具, to: Base · Station（11-station）}

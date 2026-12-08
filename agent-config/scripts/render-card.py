@@ -21,7 +21,8 @@ def load_common(base=root):
 
 
 def layer_of(card):
-    """axis, deliver, govern or base (v5 3.1); None for a card not yet classified."""
+    """axis, deliver, govern or base (v5 3.1); None for a card not yet classified. A card with both (the
+    coordinator: axis, and the deliver wheel's planning station since 12-07) is read by its wheel."""
     return card.get('wheel') or card.get('layer')
 
 
@@ -46,7 +47,10 @@ def render_lines(row, card, common=None):
     L = [f"【{sid}】{title}{who} · 领域 {row.get('domain') or '-'} · 坐的是 {row.get('harness') or '-'}（{str(card.get('as_of', ''))[:10]}）"]
     layer = layer_of(card)
     if layer:
-        where = (common.get('layer_names') or {}).get(layer, layer)
+        names = common.get('layer_names') or {}
+        where = names.get(layer, layer)
+        if card.get('wheel') and card.get('layer'):
+            where = f"{names.get(card['layer'], card['layer'])} · {where}"
         if card.get('station'):
             where += f" · {card['station']}"
         L.append(f"位置：{common.get('phase') or '-'}期 · {where}")
@@ -63,7 +67,7 @@ def render_lines(row, card, common=None):
             L.append(f'{t}：' + '；'.join(str(x) for x in xs))
     if card.get('cadence'):
         L.append(f"节奏：{card['cadence']}")
-    for t, k in (('服务', 'serves'), ('对外承诺', 'contract')):
+    for t, k in (('服务', 'serves'), ('对外承诺', 'contract'), ('用', 'uses')):
         xs = _items(card.get(k))
         if xs:
             L.append(f'{t}：' + '；'.join(str(x) for x in xs))
@@ -73,7 +77,8 @@ def render_lines(row, card, common=None):
         L.append(f'{t}：'); L += ['  - ' + str(x) for x in _items(card.get(k))]
         if k == 'promises' and layer:
             L.append('  - 公共：' + '；'.join(str(x).replace('<本席位 id>', str(sid)) for x in _items((common.get('all') or {}).get('promises'))))
-    L.append('墙：'); L += ['  - ' + str(x) for x in _items(card.get('walls')) + _items(lc.get('walls'))]
+    axis_walls = _items((common.get('axis') or {}).get('walls')) if card.get('wheel') and card.get('layer') == 'axis' else []
+    L.append('墙：'); L += ['  - ' + str(x) for x in _items(card.get('walls')) + _items(lc.get('walls')) + axis_walls]
     if layer:
         L.append('  - 公共：' + '；'.join(str(x) for x in _items((common.get('all') or {}).get('walls'))))
     L.append('不是我的：')

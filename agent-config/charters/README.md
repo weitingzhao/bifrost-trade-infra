@@ -23,7 +23,7 @@
 | `8-1-duty.md` | 8.1 值班统筹：12-08 并入大秘书，待删 |
 | `8-2-comm-desk.md` | Base · Bus 总线与信箱 |
 | `8-3-metrics.md` | Base · Metrics 指标 |
-| `8-4-cadence.md` | Deliver · Planning 计划（计划方法；报主统筹） |
+| `8-4-cadence.md` | Agent · Planning 接口（计划工具；报 SDK 秘书 ui-chief） |
 | `8-5-ci-brief.md` | Agent · CI 接口（报 SDK 秘书 ui-chief） |
 | `8-6-station-brief.md` | Agent · Station 接口（报 SDK 秘书 ui-chief） |
 | ~~`9-crew.md`~~ | 9 Crew：2026-11-24 并入 11 工坊（见 `11-station.md` 第 1 节「人」） |
