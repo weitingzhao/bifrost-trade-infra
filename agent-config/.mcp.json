@@ -10,21 +10,6 @@
       "url": "http://127.0.0.1:8802/mcp",
       "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8802"
     },
-    "bifrost-kubernetes": {
-      "type": "http",
-      "url": "http://127.0.0.1:8803/mcp",
-      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8803"
-    },
-    "bifrost-redis": {
-      "type": "http",
-      "url": "http://127.0.0.1:8804/mcp",
-      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8804"
-    },
-    "bifrost-postgres": {
-      "type": "http",
-      "url": "http://127.0.0.1:8805/mcp",
-      "headersHelper": "${BIFROST_WORKSPACE:-.}/bifrost-platform/mcp/platform/shared/headers.sh 8805"
-    },
     "bifrost-prometheus": {
       "type": "http",
       "url": "http://127.0.0.1:8806/mcp",
