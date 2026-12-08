@@ -105,7 +105,7 @@ class ProgressAskHint(unittest.TestCase):
         _, rec = self.run_hook('好的', [('user', '到哪了'), ('tool', ('Skill', {'skill': 'progress-blocks'})),
                                         ('tool', ('mcp__Claude_Browser__navigate', {'url': 'https://ops.bifrost.lan/#brief?b=line-plan&line=x'})),
                                         ('assistant', '右边打开了。')])
-        self.assertEqual(rec, ['progress-reply-brief', 'progress-reply-skill'])
+        self.assertEqual(rec, ['progress-reply-brief', 'progress-reply-skill', 'progress-read-block-first'])
 
     # A host that has written the prompt being submitted before the hook runs must not make it the turn before.
     def test_prompt_being_submitted_is_not_the_turn_before(self):
@@ -116,6 +116,23 @@ class ProgressAskHint(unittest.TestCase):
         _, rec = self.run_hook('好的', [('user', '<system-reminder>现在怎么样了</system-reminder>把这个文件改一下'), ('assistant', '改好了')])
         self.assertEqual(rec, [])
 
+
+    # 2026-12-08, ledger sdk-widget-shell/I4 (Brief spec 1a, used): what a progress turn reached for first.
+    def test_turn_that_read_a_block_before_scanning(self):
+        _, rec = self.run_hook('好的', [('user', '计划呢'), ('tool', ('mcp__bifrost-platform__get_brief', {'b': 'line-plan'})),
+                                        ('tool', ('Grep', {'pattern': 'x'})), ('assistant', '页面：https://ops.bifrost.lan/#brief?b=line-plan')])
+        self.assertEqual(rec, ['progress-reply-brief', 'progress-read-block-first'])
+
+    def test_turn_that_scanned_before_reading_a_block(self):
+        _, rec = self.run_hook('好的', [('user', '有什么进展没？'), ('tool', ('Bash', {'command': 'git -C bifrost-platform log --oneline -5'})),
+                                        ('tool', ('mcp__Claude_Browser__navigate', {'url': 'https://ops.bifrost.lan/#brief?b=line-plan'})),
+                                        ('assistant', '右边打开了。')])
+        self.assertEqual(rec, ['progress-reply-brief', 'progress-read-scan-first'])
+
+    # control: a tool call that is neither (writing a ledger entry) records nothing of what came first.
+    def test_control_a_turn_that_reads_neither(self):
+        _, rec = self.run_hook('好的', [('user', '到哪了'), ('tool', ('Bash', {'command': 'ls'})), ('assistant', '做了九件事……')])
+        self.assertEqual(rec, ['progress-reply-no-brief'])
 
 if __name__ == '__main__':
     unittest.main()

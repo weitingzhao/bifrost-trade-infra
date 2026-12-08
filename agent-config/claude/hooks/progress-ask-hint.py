@@ -12,6 +12,10 @@ instead (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). So:
   for this seat's own plan, and a hint 'progress-asked' is recorded;
 - the turn before, if its prompt matched, is measured: its reply named a #brief
   address ('progress-reply-brief') or did not ('progress-reply-no-brief').
+  The same turn also says what it reached for first: a block ('progress-read-block-first': get_brief,
+  get_ui_blocks or a #brief page) or the repositories ('progress-read-scan-first': Grep, Glob, Read, or a
+  shell grep/rg/find/git log), the hit rate of the Brief spec (BRIEF-SPEC.md 1a, used; ledger
+  sdk-widget-shell/I4): an agent that knows a block reads it before scanning code. Neither, nothing is recorded.
   The last such turn of a session is not measured. A prompt with no reply yet (the
   one being submitted, when the host has already written it) is not a turn.
   Opening the page counts as naming it (a browser tool's URL with #brief?), and a
@@ -39,6 +43,9 @@ PROGRESS = re.compile(
     r'卡在哪|卡住了吗|在做吗|有没有在做|(现在|目前|最近)怎么样了?|'
     r'^\s*怎么样了?\s*[？?！!。]?\s*$')
 BRIEF = re.compile(r'#brief\?')
+BLOCK_TOOLS = ('get_brief', 'get_ui_blocks')
+SCAN_TOOLS = ('Grep', 'Glob', 'Read')
+SCAN_SHELL = re.compile(r'(^|[\s|;&(])(grep|rg|find|ag)\s|git\s+(-C\s+\S+\s+)?(grep|log|show)\b')
 REMINDER = re.compile(r'<system-reminder>.*?</system-reminder>', re.S)
 SKILL = 'progress-blocks'
 
@@ -62,11 +69,12 @@ def user_text(entry):
 
 
 def last_turn(path):
-    """(prompt, reply, loaded the skill) of the last turn that has a reply, or (None, '', False).
+    """(prompt, reply, loaded the skill, read first) of the last turn that has a reply, or (None, '', False, None).
 
     The reply is the turn's text and the URLs its tools opened (a page opened in the browser is a page shown).
+    Read first is 'block' or 'scan', whichever the turn's tools reached for first, or None.
     """
-    done, cur = (None, '', False), None
+    done, cur = (None, '', False, None), None
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             for line in f:
@@ -77,8 +85,8 @@ def last_turn(path):
                 t = user_text(e)
                 if t is not None:
                     if cur and cur[3]:
-                        done = (cur[0], '\n'.join(cur[1]), cur[2])
-                    cur = [t, [], False, False]
+                        done = (cur[0], '\n'.join(cur[1]), cur[2], cur[4])
+                    cur = [t, [], False, False, None]
                 elif e.get('type') == 'assistant' and cur:
                     for x in (e.get('message') or {}).get('content') or []:
                         if not isinstance(x, dict):
@@ -93,11 +101,22 @@ def last_turn(path):
                                 cur[2] = True
                             if isinstance(inp.get('url'), str):
                                 cur[1].append(inp['url'])
+                            if cur[4] is None:
+                                cur[4] = read_kind(x.get('name') or '', inp)
     except OSError:
-        return None, '', False
+        return None, '', False, None
     if cur and cur[3]:
-        done = (cur[0], '\n'.join(cur[1]), cur[2])
+        done = (cur[0], '\n'.join(cur[1]), cur[2], cur[4])
     return done
+
+
+def read_kind(name, inp):
+    """'block' when a tool call reads a block, 'scan' when it reads the repositories, else None."""
+    if name.endswith(BLOCK_TOOLS) or BRIEF.search(str(inp.get('url') or '')):
+        return 'block'
+    if name in SCAN_TOOLS or (name == 'Bash' and SCAN_SHELL.search(str(inp.get('command') or ''))):
+        return 'scan'
+    return None
 
 
 def asks_progress(text):
@@ -120,11 +139,13 @@ def main():
         card = load_card()
     except Exception:
         card = None
-    prev_prompt, prev_reply, prev_skill = last_turn(payload.get('transcript_path') or '')
+    prev_prompt, prev_reply, prev_skill, prev_first = last_turn(payload.get('transcript_path') or '')
     if card and sid and asks_progress(prev_prompt):
         card.record_hint('progress-reply-brief' if BRIEF.search(prev_reply) else 'progress-reply-no-brief', sid)
         if prev_skill:
             card.record_hint('progress-reply-skill', sid)
+        if prev_first:
+            card.record_hint('progress-read-block-first' if prev_first == 'block' else 'progress-read-scan-first', sid)
     if not asks_progress(payload.get('prompt') or ''):
         return
     seat = None
