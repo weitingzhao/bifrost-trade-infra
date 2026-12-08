@@ -380,6 +380,7 @@
 **P3 · plan（auto mode payload）· auto mode 规则的 environment 段节点和写入范围过时**
 
 - **状态**：开（2026-12-03，立法线；主统筹核 #855 时发现）。
+- **领域**：owner
 - **证据**：`agent-config/claude/auto-mode/project.autoMode.json` 的 environment 段：第 10 条 K3s 节点清单没有 ubt-k3s-07（.80）、ubt-k3s-08（.81），仍写 ubt-k3s-06（.79）2026-10-17 离开集群、是 agentd 主机（11-24 已重装重新入群，agentd 已退役）；第 18 条把 PROD 落点写成 mini-pc-a，实际首选 ubt-k3s-07、后备 prod-pool；第 22 条 Research 只写 dw_stock/features，缺 research、journal（D-Journal-Stores）；第 4 条仍写 agentd 推 attempt 分支、main 只经 push-main.sh（infra、platform 已改走 ready/）。对照 AGENT_FACTS 节点表（node_table.py 生成）。分类器拿这段当环境事实，旧内容可能误拦 journal 写入、误判节点。
 - **修法**：照 AGENT_FACTS 节点表和根 CLAUDE.md §2、§5 改这四条，和下一次装规则的执行卡一起装（改这个目录在 auto mode 开着时会被拦，要 Owner 临时切模式；单为这四条不另起一轮）。
 - **认领条件**：下次有 auto mode 规则要改、要装时一并做。
@@ -401,6 +402,7 @@
 **P3 · metrics · 几条告警的窗口和环境混用会误报或漏报，还留着一个过期的演练对象**
 
 - **状态**：开（指标线盘点，2026-12-02）。两条混环境规则已分开（597accd8），cert-expiry 的窗口已收进保存期（9d，带 `rule-tests/maintainer-cert-expiry.test.yaml`）；剩演练对象。
+- **领域**：coordination
 - **证据**：`k8s/monitoring/bifrost-alerting-rules.yaml:1233` `BifrostTraefikNoBackend503` 是 critical、会推手机，没有 `for:`，按原始计数器加 `offset 5m` 算。已核：10 天里响的两段都是真事件（12-01 20:22 芝加哥 trade-stg 6 分钟；12-02 10:18 trade-prod 8 分钟，ubt-k3s-08 掉线），不是抖动，不加 `for:`。`:1088` IB 期权缓存、`:1127` PlatformAuthNotLoaded 不分 STG/PROD 命名空间。`bifrost-maintainer-rules.yaml:235` 用 `absent_over_time[14d]`，长过保存期 10 天。`drills/bus-alert-delivery-drill-2026-11-20.yaml` 的 PrometheusRule `bifrost-bus-alert-delivery-drill` 还在集群里（12-02 查），规则过了 11-21 不再响，但与正式规则重名。`td-d2-postgres-rules.yaml` 不是死文件：它是 TD-134 备好待上的规则，随 TD-134 走。
 - **修法**：两条混环境的规则按 namespace 分开；窗口改到保存期内；演练对象等下一次监控栈 helm 升级的执行卡顺手删（单独为它出 D 级卡不值），删了对象再删仓库里的文件。
 - **防线**：每条改动带 promtool 用例（`rule-tests/`）。
@@ -481,6 +483,7 @@
 **P2 · landing · ready/ 合入不拦「顺带撤掉 main 上别人的提交」**
 
 - **状态**：开（工坊记，归合入流水线的主人，2026-12-01）。
+- **领域**：verification
 - **证据**：infra main 上 a849f1b3（audit 的扫描改动）在自己的两份文件之外，删掉了 b3d602f5 刚加的 `agent-config/scripts/quota-stopped.py`、`test_quota_stopped.py`，并把 `coordinator-role/SKILL.md` 一行改回旧样；合入流水线照样放进 main。起因：提交方用临时索引 `read-tree` 造树、`commit-tree -p origin/main` 造提交，两次取的 origin/main 不同，树里没有父提交新加的东西。工坊在 2adfea2c 原样重落。
 - **影响**：别的线刚进 main 的改动被静默撤掉，作者收不到任何提示；这次是工坊碰巧去核文件才发现。
 - **修法**：合入时对比「这个提交相对它的父提交」改到的路径和「提交说明 / 推送者自报」的范围；或更简单：父提交最近 N 个提交新加的文件，若在这个提交里被删且提交说明没提，就拒并点名被撤的提交。具体做法由合入流水线的主人定。
@@ -575,6 +578,7 @@
 **P2 · 数据层 · NAS 上的物理备份（WAL 归档和每晚基础备份）只有 SSD 一份，没有经过校验的 HDD 副本**
 
 - **状态**：判为暂不开（Foundation，2026-11-26）。TD-444 第 5 步登回来，就是这一条。
+- **领域**：compute
 - **证据**：
   - CNPG 的备份写到 NAS 上的 MinIO，数据目录是 `/volume2/minio-backup/data`（SSD RAID1；`k8s/data/minio/nas/compose.yaml:41`）。
   - 每周汇总到 RAID5 HDD 并校验的 `scripts/nas/backup-rollup`（NAS systemd 定时器）从没上线：Prometheus 自 11-15 起没有 `bifrost_nas_backup_rollup_*`，NAS textfile 目录里也没有 .prom 文件（算力线核，临时读数 11-26）。
@@ -678,6 +682,7 @@
 **P1 · governance · Owner 定的法还有 8 条没落进规则文件**
 
 - **状态**：在做（2026-11-15 落了 11 条；剩下的见下）。
+- **领域**：owner
 - **Claim**：`agent-config/OWNER_LAW.md` 里标「未落」的行，规则文件还是旧文字。Agent 只读仓库时，会照旧文字办（递收得回的卡、等 Owner 点头）。
 - **证据**：2026-11-14 夜各线照 `agent-config/CLAUDE.md` §5 的旧文字递了十来张卡（#557–#567），Owner 几秒一张地批；盘点在统筹共享笔记 `brain/direction-vs-repo-gaps-2026-11-14.md`。
 - **剩下的**：
@@ -714,6 +719,7 @@
 **P2 · initiator identity · 放行和提交的「谁发起」不能可靠区分 Agent 与线程**
 
 - **状态**：未开始；统筹 2026-11-13 定只记债。
+- **领域**：lineage
 - **Claim**：每次放行和每个提交的「谁发起」不能可靠分出是哪家 Agent、哪个执行线程。提交钩子按环境里的 Claude 会话变量写尾注，Codex 继承派活的 Claude 环境时会写成父会话的号；平台认证到的是共用 operator 身份，线程号与 who 是调用方自报，落地运行没有发起 Agent / 线程注解。
 - **证据（2026-11-13 main 复核）**：infra `agent-config/scripts/git-hooks/lineage.sh:39–46` 只取 `CLAUDE_CODE_HOST_SESSION_ID` / `CLAUDE_CODE_SESSION_ID`，不识别 `CODEX_THREAD_ID` / `RUN_KEY`；platform `mcp/platform/src/sessionId.ts:10–20` 优先 Claude、其次 Cursor、最后机器名。platform `api/internal/actuation/auth.go:445–459` 按令牌取 principal，`api/internal/actuation/audit.go:73–78` 将 principal.Name 记作 Actor；`api/internal/server/release_policy_wire.go:303–310` 优先用调用方的 `X-Bifrost-Session` 作 requester。`api/internal/delivery/types.go:132–135` 的 who 是请求字段，`handler.go:88,93–95,110–116` 传入 who、记录审计并把认证 principal 与自报 `X-Agent-Session-ID` 传给回调。`delivery/service.go:323–340` 只加运行标签和可选审批身份注解；`actions/identity.go:14–18,42–59` 的注解是审批号、尝试号和参数摘要，不是 Agent 厂商 / 发起线程。两份出处报告中的落地运行样本无发起线程注解，不能把审批注解等同于执行者身份。
 - **今日提交实例（git 实查）**：platform `1677a6af5055657c9377022ae37989057d8d29ae`、`43fa6a00498d6079535731903c7dda6a93b15967` 的 Claude-Session 是 `local_7dd39a39-1e0e-4878-b829-2e3f44d5589e`；`a87553747d461e9965d40d916866a9b98f1be4b6`、`2daf47fb6e9cfdc004ba68e5707117505810f1ac` 实际是 `local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a`（前者不是 brief 举例分组中的 7dd39a39）。按统筹提供的执行背景，这些是 Codex 所写、却挂到派活 / 统筹 Claude 线程；尾注本身不能认证厂商或真正执行者。
@@ -1079,6 +1085,7 @@
 **P1 · ops-control · ops-autopilot acts on the shared cluster's data layer from the Owner's laptop (local bdev platform-api, role all); the in-cluster STG/PROD autopilots idle on an empty checklist, and each of the three keeps its own throttle**
 
 - **状态**：观察中（到 10-12，看 PROD platform-workers 的只报告 autopilot：每 15 分钟一轮，它写「REPORT-ONLY: would …」的每一项是不是真该做、有没有漏掉该做的）
+- **领域**：compute
 - **现在**：10-07 第 4 步上线。本机 `PLATFORM_ROLE=api`（background_loops=false）；STG 只观测、不挂技能；PROD platform-workers 挂 PROD 专用技能（ops-autopilot、fleet-drift-scan、cert-expiry-check），`PATROL_MODE=report`、`PATROL_DISPATCH=local`、`CHECKLIST_PROBER=on`（infra 5d1c208，platform 2727eb0 起）。第一轮 06:00Z：22 个信号、2 红（argo-apps 是 rollout 中的假红，已由 d8833e5 修掉、10-07 06:17 起 PROD 生效；hermes-tooling 只观测），0 动作。补备份交还 CNPG + backup-retry（TD-254），漂移扫描不再删失败现场（TD-255），信号自带时间、过期读 unknown（TD-253）
 - **下一步**：观察到 10-12 后，把只报告记录整理给 Owner，逐项放开（每放开一项改 `check_platform_maintenance.py` 的 REPORT_ONLY 规则与 overlay 同一提交）；防线 `make check-platform-maintenance` 已在
 - **Claim**: Three platform-api processes run the patrol autopilot loop against the one k3s cluster: platform-workers in bifrost-platform-stg and bifrost-platform-prod (PLATFORM_ROLE=workers) and the Owner's local bdev platform-api, where PLATFORM_ROLE is unset and therefore `all`. Only the local one reads the real checklist; the in-cluster ones idle on an empty checklist (决定 2026-09-22: leave as is). So the actions on data/minio and the backups came from a dev laptop: repair_cnpg_wal_store every 15 minutes from 10-05 19:30 to 10-06 02:00 (all failed), a rollout restart of deploy/minio plus an on-demand Backup at 10-06 04:45, another restart at 05:15. The "same target not twice in 24h" throttle is kept per process.
@@ -1098,6 +1105,7 @@
 **P3 · data · Leftovers of the in-cluster MinIO after the move to the NAS (deploy/minio at 0, its PVC/PV, an empty EndpointSlice, the backup-retry CronJob)**
 
 - **状态**：观察中（到 10-13，看每天 03:00 的备份都 completed、BifrostMinIONas* 没有告警）
+- **领域**：compute
 - **Claim**: Kept for a week as the rollback path: deploy/minio (replicas 0 on purpose), PVC data/minio-data and PV pvc-871b4689-… (nfs-hot; its directory is the live data directory of the NAS MinIO), the controller's empty EndpointSlice minio-wv44q, the CronJob data/backup-retry (only needed while backups failed on NFS), and the data directory still under the provisioner's /volume1/k3s-hot path.
 - **Evidence**:
   - `bifrost-trade-infra/k8s/data/minio/deployment.yaml` — replicas 0
@@ -1113,6 +1121,7 @@
 **P2 · data · WAL is ~19.5 GiB/day (4.2 GiB compressed) because checkpoints run every 5 minutes without wal_compression**
 
 - **状态**：观察中（决定 2026-10-07 批第一组；已 apply 到 data/bifrost-postgres，reload 生效、两个 pod 未重启；到 10-14 看一周 WAL 量（apply 前约 18 GiB/天））
+- **领域**：compute
 - **验收结果**：PASS（生效）2026-10-07：pg_settings checkpoint_timeout=900s、max_wal_size=4096MB、wal_compression=lz4；bifrost-postgres-1/-3 restartCount 未变
 - **Claim**: bifrost-postgres runs with checkpoint_timeout 300 s, max_wal_size 1024 MB and wal_compression off. Each checkpoint makes the next change to every page write a full page image, so WAL is dominated by full pages. Archived WAL is 129 of the 272 GiB backup bucket.
 - **Measured**: MEASURED 2026-10-06: cnpg_collector_wal_bytes 7-day average 19.48 GiB/day; 1,986 timed checkpoints in 7 days; full-page-image byte share upper bound 0.98 (8 KiB per FPI).
@@ -1226,6 +1235,7 @@
 **P2 · ops-platform · promtail drops log lines (ingester_error) around 02:00–03:15 and 22:xx UTC, so every Loki-based release gate can come out INCONCLUSIVE**
 
 - **状态**：观察中（到 10-07 03:30 UTC，看夜间 dagster 批次不再丢日志）
+- **领域**：delivery
   - 2026-11-13 核：infra main 已含 677beb26，scripts/k3s/values-promtail.yaml:24-25 截断到 250KB；原 gate 读数现位于 scripts/release/loki_gate.py:361。尚缺本次对已加载配置及指定观察窗 dropped/mutated 指标的核验，保留；需监控维护者核 Prometheus 与 promtail 运行配置，不能由源码推定日志不再丢。
 - **验收**：10-07 03:30 UTC 之后经 Prometheus：`sum(increase(promtail_dropped_entries_total[12h]))` = 0，且 `sum(increase(promtail_mutated_entries_total{reason="line_too_long"}[12h]))` ≥ 1（超长行被截断而不是整批丢）
 - **下一步**：那一行超长日志本身记为 TD-170
@@ -1514,6 +1524,7 @@
 **P1 · data · The nightly logical backup of hand-entered data failed on its first scheduled run: it connects before the new pod's NetworkPolicy is programmed and gets Connection refused**
 
 - **状态**：观察中（授权与修复都已生效；到连续三个夜间定时 Job 都 S=1）
+- **领域**：compute
 - **验收结果**：部分 PASS 2026-10-07：Owner 批准后本会话执行 GS 授权（2 个 research 序列 + analytics_writer 默认权限）；手动 Job logical-backup-manual-202610070314 成功，7 个目标全 ok（research 25 表 1.9M）；README Prerequisite 补上 research
 - **下一步**：你以 postgres 身份在 Golden Source 跑授权（命令见线程）→ 我起一次手动 Job 复验 → 观察三个夜间定时 Job 都 S=1；README 的 Prerequisite 补上 research。旧的两个 logical-backup-scripts ConfigMap（g48f6c8k6b、tf98d5m6g7）无人引用，删不删由你定
 - **现在**：道 FF：10-06 04:30Z 定时那次两次尝试前 6 个目标都 `Connection refused`（新 pod 与 NetworkPolicy 的竞态，同 memory probe-pod-networkpolicy-race），10-05 手动「成功」靠的是第二次尝试。修复：CronJob 加 `wait-pg` initContainer（同一 postgres 镜像），backup.sh 首个目标前 pg_isready 最多等 60 s；内容与写入位置不变；该目录不归 Argo，apply 前 diff 为空、apply 后只剩本改动。手动复验 `logical-backup-manual-20261007`：wait-pg 打印 `wait 1 → ready`（竞态确认被挡住），prod / stg / dev public、journal、ops_feedback、raw_broker 都 ok，**只有 `bifrost_golden_source:research` 失败：`permission denied for sequence suggestion_adoption_suggestion_adoption_id_seq`**（建议账本新表，10-05 时还没有），所以仍 PARTIAL，BifrostLogicalBackupMissing 仍 firing。防线 `scripts/check_pg_wait.py`（连 CNPG 的 Job / CronJob 必须有 wait-pg 或带理由注解；`make check-pg-wait`，并接进 run-deliver-stg / prod 发布前检查）
@@ -1534,6 +1545,7 @@
 **P2 · data · Every backup copy (Barman base+WAL, logical dumps hot and cold, the W3 archive) is on the one NAS 192.168.10.20:/volume1, and the open offsite decision is not in the ledger**
 
 - **状态**：未开始（决定 2026-10-07 暂缓）
+- **领域**：compute
 - **Claim**: Every backup copy sits on the one NAS: the Barman bucket on the NAS-native MinIO (since 10-06), the logical dumps in k3s-hot and k3s-cold, and the W3 market-data archive. The weekly 'cold' tier is on the same /volume1 as 'hot'. An offsite copy is an open W5 item in PLAN-phase0 (Owner to choose the target), and the logical-backup README notes it, but TECH_DEBT.md has no entry.
 - **Measured**: MEASURED 2026-10-07. Every NFS PV (logical-backup-hot/cold, market-data-archive, both provisioner PVs, the retired minio-data PV) points at server 192.168.10.20 under /volume1/k3s-hot or /volume1/k3s-cold. NAS MinIO usage is 284.2 GiB on the same 22.3 TiB volume. No CronJob in any namespace matches offsite, mirror, rclone or sync. PLAN-phase0-foundation-2026-10-05.md lines 42/101/135 record the pending decision.
 - **Evidence**:
@@ -1550,6 +1562,7 @@
 **P3 · ops-console · Every scheduled Hermes skill run on .52 fails with 'No such file or directory', while /health returns status ok and the checklist counts the gateway healthy**
 
 - **状态**：观察中（platform STG 1791346065 + PROD 1791346310 已上 22863e2（10-07）；.52 网关 10-07 04:12 UTC 重部署为 v0.2.0、scripts_dir=~/bifrost-agent/hermes-scripts；到 10-07 06:00 UTC 看 stale-pipeline-triage 05:55 那次是否 success）
+- **领域**：compute
 - **验收结果**：部分 PASS 2026-10-07：.52 /health ok、failing_skills []、v0.2.0、4 skills；PROD platform 读到 hermes_mcp ok v0.2.0。待首个排程运行。注：deploy 脚本里 `npm install` 在远端非交互 shell 找不到 npm（旧依赖仍在，服务正常）
 - **Claim**: skills.yaml points at ../../scripts/agent/*.sh, resolved with cwd = the skills.yaml directory. deploy_hermes_gateway.sh rsyncs only agent/hermes-gateway to ~/bifrost-agent/hermes-gateway, so the scripts path (~/scripts/agent) never exists on the host. The deployed copy is also stale: 3 skills versus 4 in the repo. /health hard-codes status 'ok', and the hermes-tooling checklist item is healthy when hermes_mcp.status=ok. Runner failover is still covered, because a separate launchd peer_watchdog is deployed by deploy_mac_mini.sh.
 - **Measured**: MEASURED 2026-10-07 01:00 UTC: .52:8782/executions?limit=50 shows 50/50 peer-watchdog failures ('bash: ../../scripts/agent/peer_watchdog.sh: No such file or directory'). /health returns ok, skill_count 3, uptime ~4.74M s (~55 days). The local bdev ring shows 500/500 failures since 10-05, including nightly-drift-scan daily at 11:00Z.
@@ -1732,6 +1745,7 @@
 **P2 · infra · ubt-k3s-01, the sole control plane and etcd member, went down at 2026-10-10 01:18Z without a shutdown, and none of its boots since June recorded a clean shutdown; nothing alerts on an unplanned node reboot**
 
 - **状态**：待你签收
+- **领域**：coordination
   - 2026-11-13 核：infra main 的 c5c5f36b 已增加告警，当前 k8s/monitoring/bifrost-node-unexpected-reboot-rules.yaml:35 与 rule-tests/node-unexpected-reboot.test.yaml:30 有规则及测试。原 11-09 PASS 为历史验收记录，本次未独立核其运行时规则和 30 天观察证据，保留待签收状态；需监控维护者核 node_boot_time_seconds 与已部署规则，不能把源码存在记为本次现场 PASS。
 - **验收结果**：PASS 2026-11-09 e8768d63（观察 30 天收口，15:00Z 只读核查：`node_boot_time_seconds{instance="192.168.10.73:9100"}` = 1791610563 = 2026-10-10 05:36:03Z，就是 10-10 计划内滚动重启（审批 `appr_49d505d827db8b4a`，05:17Z–05:53Z）那次开机，之后 30 天零 9 小时没有再开机；`changes(...[30d])` = 0，计划内重启 0 次，计划外 0 次。阳性对照：`count(up offset 29d)` 和 `offset 20d` 为空、`offset 10d` 有 85，`prometheus_tsdb_lowest_timestamp_seconds` = 2026-10-30 06:00Z（retention 10d），所以 `changes()` 只覆盖 10-30 以后；10-10 到 10-30 这段由「当前开机时间仍是 10-10 05:36Z」直接证明。`min_over_time(up{instance="192.168.10.73:9100"}[10d])` = 1。平台审批记录只回溯到 10-30，其中没有 `rolling_reboot` 单；infra 10-10 以后带 rolling 的提交只改脚本（`be05ffbb`），没有新的滚动重启。告警 `BifrostNodeUnexpectedReboot` 在 kustomization 里，`make check-alert-rules` 退出 0（4 个规则文件、6 个 promtool 测试文件），当前没有触发）
 - **观察记录**：原状态「观察中（到 11-09，看 01 在两次计划内重启之外有没有再重启）」；10-10 01:18Z 那次的原因仍未知，决定 2026-10-10：查过 UPS，不追硬件。再出现时由告警呼 Owner，读日志步骤在 Fix 里
@@ -1747,6 +1761,7 @@
 **P2 · infra · Prometheus, Alertmanager and Grafana keep their data in emptyDir: a node drain erases the metric history (10 days), the silences and Grafana's own database**
 
 - **状态**：待你签收
+- **领域**：compute
 - **验收结果**：PASS 2026-10-10 c6fa1c1（Owner 06:04Z helm upgrade，revision 17；`check_monitoring_persistence.py --live` 退出 0，两个卷 Bound 在 `nfs-hot`；06:09:34Z 用 `delete_pod` 删掉 Prometheus Pod，新 Pod 在 ubt-k3s-04 起来，WAL 重放 0.9 秒，`count(up offset 4m)` 仍返回 75，最早样本仍是 06:04:28Z）；观察期收口 PASS 2026-10-11 1d69669（14:01Z 只读核查：Pod 自 10-10 06:09:43Z 起运行 31 小时，重启 0 次；`logs --since=30h` 读到 114 行，全部 `level=INFO`，WARN / ERROR 0 行，`corrupt` / `stale file handle` / `no space` 0 命中，compaction 与 WAL checkpoint 记录 50 行；`prometheus_tsdb_compactions_total` 20，`compactions_failed_total`、`wal_corruptions_total`、`head_truncations_failed_total`、`wal_truncations_failed_total` 均为 0；`count(up offset 20h)` 75；`check_monitoring_persistence.py --live` 退出 0）
 - **Claim**: `values-kube-prometheus.yaml` sets `retention: 10d` and no `storageSpec`, so the operator gives Prometheus an emptyDir. That survives a node reboot (same pod) but not an eviction. The rolling reboot of 2026-10-10 drained ubt-k3s-01 with `--delete-emptydir-data`; the new Prometheus pod started 05:32:13Z on ubt-k3s-06 with an empty TSDB: at 05:54Z `count(up offset 30m)` returned nothing, while 36-hour windows had answered at 04:41Z. Alertmanager (`alertmanager-db`) and Grafana (`storage`) are emptyDir too. Same class as TD-282 (registry). The check before the run read PodDisruptionBudgets and did not look at emptyDir state.
 - **Evidence**: `bifrost-trade-infra/scripts/k3s/values-kube-prometheus.yaml:41` — `retention: 10d`, no `storageSpec`; pod `prometheus-kube-prometheus-stack-prometheus-0` volume `prometheus-kube-prometheus-stack-prometheus-db emptyDir {}`
@@ -1981,6 +1996,7 @@
 **P1 · research-control · Daily data failure visibility and accepted long-row retention await deployment**
 
 - **状态**：在做（isolated implementation/test/DEV PASS; no release approval or deployment）
+- **领域**：payload
 - **Evidence**: Research `orchestration/plugin_http.py:211`, `market_self_heal.py:73`, `api/orchestration.py:342`, `engines/volatility/atm_iv.py:505`; malformed enqueue/queue responses, critical without prescriptions and successful runs with failed checks could appear green; invalid long input could delete a valid repair. Frontend `pages/research/stocks/method/QueueFace.tsx:298` conflated check caution and run failure.
 - **Fix**: Research `cc575bf`, Frontend `c57283ae`: strict measured acknowledgments, visible critical/delivery failure, calendar/coverage semantics, valid replacement keys and actual evaluations; CHECKS CAUTION retains valid queue rows. Existing API fields, legal zero/dedup/holiday and short expiry semantics retained. Production deployment requires Owner approval.
 - **验收**：Research `make lint && make test`; affected continuity tests; Frontend `npm run lint && npm run build && npm run check:legacy-css`, `npx vitest run src/pages/research/stocks/method/labTodayModel.test.ts`; DEV queue caution/detail/30 candidates, real data read-only.
@@ -1994,6 +2010,7 @@
 **P1 · research-control / alert-delivery · Failed or missing Research work has no verified durable Owner notification**
 
 - **状态 2026-12-03**：PROD 已切换。research 0.205.2（`8b96fa8`、钉版本 `79b8695`）：`bifrost_alert_delivery` 默认 RUNNING，旧两个 sensor 默认 STOPPED（保留注册，回退 = revert 钉版本提交）。切换前 24h 对账（agent_reader 只读）：96 SUCCESS／0 failure／0 failed ERROR check。切换时修了两处：deadline 改读 `raw_market.us_market_holiday`（原读的 dim 由被监视的批次自己重建，批次失败时报 calendar incomplete 而不是 missed）；探针把 DECLARED_IN_CODE 算作运行。路由不改：Research 告警是 warning，只经 ops-agent webhook 进 Console，手机只推 critical（审批线口径 2026-12-03），所以原 Change B 的手机送达测试不再适用。剩：第一条真实告警进 Console 时核 producer → Alertmanager → Console 同一身份；看到就删这条。
+- **领域**：payload
 - **Evidence**: Old run-status callback cursors advance on failed POST; warning RunFailed/AssetCheckFailed reaches audit only. A missing daily batch has no failure event; sender self-monitoring fails with its daemon. Latest bounded READ ONLY preflight: 72 SUCCESS/0 failure events and 0 failed ERROR evaluations in SUCCESS over 24h; new delivery sensor is absent from runtime. Relay heartbeat is not Research receipt.
 - **Fix implemented (isolated)**: independent regular sensor, versioned outbox in existing Dagster cursor (no DDL), discovery committed before send, stable identity dedup, capped exponential intervals without dropping retries, capacity/checkpoint and invalid cursor guards. Canonical trading-calendar/session +2h main-batch deadlines, recovery resolution and long-gap/truncation unverified. Existing API detail and metrics probe observe disabled/stale/pending/error state from outside daemon; no false notification green. Default STOPPED and explicit old/new sender handover required; no blanket WARN escalation.
 - **验收**：Actual local Dagster persistence reopen/replay and mock transport/crash tests; calendar/DST/holiday/manual/stuck/recovery/queue/state faults. After separate Owner confirmation, two synthetic named failure alerts with one test id, ten-minute expiry and at most four firing/resolved submissions; same id at producer, Alertmanager, PROD audit, relay and Owner; receipt within five minutes or stop.
@@ -2032,6 +2049,7 @@
 **P2 · infra · the platform's apply pipeline cannot plan or apply a Tekton Pipeline that was last applied by hand: server-side apply conflicts with the client-side field manager on `.spec.tasks`**
 
 - **状态**：在做（2026-10-11 13:25 统筹方按推荐定了做法：由 Owner 用服务端方式把这 13 条流水线重新应用一次，字段管理者换成 apply 流水线用的那个，之后的改动走平台。放弃的做法：让 apply 流水线对 `cicd` 里的 `tekton.dev` 对象一律 `--force-conflicts`——那是让流水线可以从人手里拿走字段，属于放宽规则，要 Owner 签。依据：一次性、可重做、不改任何规则。怎么推翻：Owner 说「改 apply 流水线」。命令和 TD-310 要他生成签名密钥的那一条放在同一次办，在本机看板「需要你做的」里排着，还没轮到）
+- **领域**：delivery
 - **合并自 TD-285**（2026-11-05 台账清理）：The applier cannot take over a field that `kubectl-client-side-apply` owns: plan and apply fail with a server-side apply conflict。理由：同一机制：client-side-apply 字段归属与 applier SSA 冲突（TD-309 在做，限 Tekton；本条是通用对象）；11-01 TD-473 又撞。原文在 git 历史（infra `e68e94b` 及以前的本文件）。 注意：TD-285 记的修法是对 `cicd` 的 `tekton.dev` 对象一律 `--force-conflicts`，与本条状态里定的一次性重新应用相反；以哪个为准待定。
 - **Claim**: the thirteen pipelines in `cicd` were installed on 2026-10-11 by the Owner with client-side `kubectl apply` (the documented way for that install). `bifrost-apply-manifest` uses server-side apply; its `kubectl diff` on one of them fails: `Apply failed with 1 conflict: conflict with "kubectl-client-side-apply" using tekton.dev/v1: .spec.tasks`. So a later change to any of these Pipeline objects cannot go through `plan_manifest` / `apply_manifest` (which the actuation policy allows for Pipeline and Task in `cicd`) until ownership of the fields is moved.
 - **Measured**: MEASURED 2026-10-11 12:50 CDT: `plan_manifest` of `k8s/cicd/tekton/pipeline-deliver-platform.yaml` at infra `0cc8c19` — `freeze-check` Succeeded, `run` Failed with the conflict above (PipelineRun `plan-0cc8c195-1791740994`). Whether the same conflict existed before today's install for these objects is NOT MEASURED.
@@ -2064,6 +2082,7 @@
 **P2 · ops-platform · after the admin token is rotated, the request page still says a token is saved in this browser, and the decision button fails with "admin token required" — nothing on the page says the saved token is the stale one or what to do**
 
 - **状态**：观察中（到 Owner 在他用的每个浏览器的右上角各登录过一次、并各批过一张单）。缩小后的四件 2026-10-13 13:08 上正式环境（审批单 #14，提交 `bf39f96`；三轮实现、三次独立复核）。已有的一次真实使用：#15 在 18:10 从新版页面批上，页面加载后 4 秒批准到达，没有再输令牌。原来写的验收（在测试环境存一个错的令牌看页面怎么说）要在浏览器里用令牌做，Agent 不碰，没有做；页面上的字句由 996 条自动测试守着。以下是开工时的记录：（2026-10-12 22:22 护栏第 ⑥ 项，目标按 10-11 留下的话缩小后重开，统筹方定、留痕：决定 2026-10-11 不变——三级令牌不变，Console 只在右上角登录一处，页面不再另要令牌。**这一轮只做四件**：① 决定（批准 / 驳回）用右上角登录的那一个会话；请求页上单独的令牌格和它的存储去掉，页面加载时把旧的那一格存的值清掉。② 页面任何地方都不显示、不记录令牌。③ 会话不是管理员（没登录、令牌被换掉了、只是操作员）时，决定按钮是灰的，旁边写明原因和去哪办（「右上角用管理员令牌登录」）；右上角的角色以服务器的回答为准。④ 决定被服务器拒绝时，页面用 Owner 看得懂的话说明，并指向右上角。安全边界仍然只在服务器（批准要管理员令牌，不变）；页面上的灰按钮是给人看的，不是防线。**不做**：前四稿想保证的「任何会改东西的请求都不许绕过某个模块」——四次复核都卡在这个目标上，它不是这条债要的。次序：排在 TD-325 之后（两条改的是同一批文件），先写任务书、定死形状，一轮实现加一次复核。推翻：「⑥ 的目标恢复原样」。）之前：在做（2026-10-11 18:29 令牌模型的设计第 4 稿（Owner 重开后的一轮）按条件再次停线：复核 98 仍有 1 处必须改的（原生表单和 Worker 也能发请求）；四稿 2 → 1 → 1 → 1。按推荐定了先放着，等主线和 TD-313 的门禁落地后重开；重开时先把目标改小——保的是「带着登录令牌的请求只能从那个模块发出」，不是「任何会改东西的请求都不许绕过」（教训第 91 行）。之前：2026-10-11 16:54 令牌模型的设计第 3 稿按条件停线：三稿三次复核（85、89、90），必须改的 2 → 1 → 1，每一稿把上一稿的关掉，新的在别处；第 3 稿剩的一处是 lint 规则对几个文件整份豁免。重开要 Owner 一句话（建议重开，只改这一处）。设计稿在 `work/multi-agent/DESIGN-console-auth-2026-10-11.md`，标了「停线，不可照着实现」。前提 TD-313 照常做。之前：2026-10-11 16:00。Owner 15:05 定了做法：三级令牌不变，Console 只在右上角登录一处，页面不再另要令牌。实现分支 `w31/td-312`（`56e7300`、`22b9358`）两轮、两次复核（80、83），各找到同两类里的一处——非管理员的决定能过页面的闸；令牌可能被显示；按事先写下的条件停线，分支不合并。目标不变，先出令牌模型的设计 `work/multi-agent/DESIGN-console-auth-2026-10-11.md`（在写），过复核再实现。在那之前 PROD 上照旧：批单用页面上那一格，Owner 已在他用的浏览器里存了新令牌；别的浏览器和手机第一次批单前要各存一次）
+- **领域**：approvals
   - 2026-11-13 核：platform main 已含 bf39f966 与 9dae39f2；console/src/pages/decisionSignIn.ts:14-26 已分别说明未登录、旧会话、不具管理员角色及服务器拒绝。旧双令牌表单描述不再代表当前实现；仍缺 Owner 各浏览器真实使用与原验收条件的完整核验，保留，不读取或操作浏览器令牌。
 - **Claim**: the Console keeps the Owner's decision token per browser. When the token is rotated on the server, each browser still holds the old value. The request page shows the reassuring line that a token is saved in this browser and the role badge OPERATOR; pressing the decision button returns the server's "admin token required". The Owner had rotated the token at 13:15 the same day (the old one had been exposed in a conversation) and did not connect the error with it; he had to ask in the thread. The rotation steps the coordinator gave him said to paste it into the Console once, not "in every browser you decide from".
 - **Measured**: MEASURED 2026-10-11 14:56 CDT from the Owner's own screenshot of request #9's page on PROD (platform `6524330`): the three texts above appear together. Which status code the server answers for a stale token is NOT MEASURED (agents do not call that route and do not hold the token).
@@ -2080,6 +2099,7 @@
 **P2 · infra / ops-platform · the PROD platform's service account can rewrite the Pod template of any Deployment in `cicd` and `monitoring` — including `argocd-server` — so whoever holds that account is one patch away from a cluster-admin-level identity**
 
 - **状态**：在做——修法 (b) 已上线，差验收（2026-11-01 只读核对）：准入策略 `bifrost-platform-deployment-restart-scale`（`k8s/platform-rbac/47-platform-deployments.yaml`）集群里 2026-10-24T14:30:43Z 建、绑定 `Deny`，规则与 main 一致（差别只在服务端默认字段）。RBAC 没收窄，所以原验收的 `can-i` 仍会答 yes，验收改为准入层（见下）。之前：未开始（2026-10-11 17:10 写解冻协议的设计时量出来的。Agent 经平台接口够不着这条路：平台自己的代码只改重启注解和副本数）
+- **领域**：owner
 - **Claim**: ClusterRole `bifrost-platform-workload-actuator` grants `apps/deployments` `update` / `patch` (plus `deployments/scale` and `pods` `delete`) with no `resourceNames`. It is bound to `bifrost-platform-prod/bifrost-platform` in eleven namespaces, among them `cicd` and `monitoring`. `cicd` holds the Argo CD Deployments (`argocd-server`, `argocd-repo-server`, …), whose service accounts can change ClusterRoleBindings, admission policies and CRDs. None of the six ValidatingAdmissionPolicies constrains what this account may change in a Deployment (they cover Jobs, Pods, PipelineRuns, TaskRuns, Applications and the applier's workloads). The platform's own code patches only the restart annotation (`rollout_restart_deployment`) and the replica count (`scale_deployment`); the permission is far wider than that use.
 - **Measured**: MEASURED 2026-10-11 17:10 CDT, read-only with the agent identity: `kubectl get clusterrole bifrost-platform-workload-actuator -o json` (rules as above, `resourceNames` absent); `kubectl get rolebindings -A` filtered on that role (eleven namespaces: `bifrost-dev`, `bifrost-platform-prod`, `bifrost-platform-stg`, `bifrost-prod`, `bifrost-stg`, `cicd`, `data`, `monitoring`, `plugin-flex-query`, `plugin-market-data`, `research`; one subject); `kubectl get deploy -n cicd` (`argocd-server` runs as service account `argocd-server`); `kubectl get validatingadmissionpolicy` (six names, none for Deployments). NOT MEASURED: that such a patch would be admitted — it was not tried and must not be; whether a webhook would stop it (the agent identity cannot read webhook configurations).
 - **Evidence**: the commands above; `work/multi-agent/DESIGN-release-freeze-protocol-2026-10-11.md` §1.2 item 2 and §1.3 — the reason that design does not claim "a replaced platform process cannot lift a freeze".
@@ -2094,6 +2114,7 @@
 **P2 · governance · two documents say a Mac mini thread needs the same three MCP token keys as the laptop — one of them is the admin key — while the host design puts no admin credential on an agent host**
 
 - **状态**：未开始
+- **领域**：coordination
 - **Claim**: `agent-config/.mcp.json.README.md:108` (「Mac mini 上的线程以后同样需要这份文件：同样三个键」) and the token-tier paragraph at `agent-config/AGENT_FACTS.md:337` describe one token file with viewer, operator and admin keys; `work/multi-agent/DESIGN-host-minimal-2026-10-12.md` section 5 and `RUNTIME-PLACEMENT-2026-10-11.md` section 7 say an agent host holds no admin credential. No agent runs on a mini yet.
 - **Measured**: the two passages read on 2026-10-12. NOT MEASURED: which token files exist on the minis (agents do not read token files).
 - **Impact**: someone setting up a mini from the README would copy the admin key onto an agent host; "an agent cannot approve" would then rest on convention.
@@ -2107,6 +2128,7 @@
 **P3 · infra · a freeze-gate socket test fails under load: `test_clear_returns_without_waiting_for_the_peer_to_read` failed once in a whole-suite run and passes alone**
 
 - **状态**：未开始（2026-10-12 18:32 合并护栏 ② 之前跑整套时撞上的）
+- **领域**：delivery
 - **Claim**: `scripts/release/test_freeze_gate.py::ReadTests::test_clear_returns_without_waiting_for_the_peer_to_read` depends on timing between two local sockets. With the machine at load 10–20 it failed once inside `python3 -m pytest scripts/release -q`; the same test passed three times in a row when run alone, and passed in the whole-suite run twenty minutes earlier on the same code. The merge under test did not touch the freeze gate.
 - **Measured**: MEASURED 2026-10-12 18:28–18:33 CDT on the coordinator's machine (10 cores, load average about 10): whole suite `1 failed, 262 passed, 2 skipped`; the single test `1 passed` ×3. NOT MEASURED: how often it fails, and whether it fails in a quiet machine.
 - **Evidence**: `scripts/release/test_freeze_gate.py` (class `ReadTests`).
@@ -2153,6 +2175,7 @@
 **P2 · ops-platform · after a platform restart an open Console page stops reading approvals, and clicking Approve sends nothing and says nothing**
 
 - **状态**：观察中（到 TD-336 查清为止：看 Owner 的批准是否一次就到）。修复 2026-10-13 11:55 上正式环境（审批单 #13，提交 `becfb2e`；三轮实现、四次独立复核）：页面发现平台换了版本会提示刷新并暂时不让批准；读审批有 15 秒截止；批准的请求页面不再自己中止，第 30 秒起写明还在等；每张单子各管各的状态。验收里那一步（重启平台后不刷新页面去批）要用管理员令牌在浏览器里做，Agent 不碰，没有做。同一天 Owner 的三张单子仍各要点几次才到服务器，那是「请求没发出去而页面不说」，另记 TD-336（2026-10-13 18:35 记）
+- **领域**：approvals
   - 2026-11-13 核：platform main 已含 becfb2e8，当前 console/src/pages/__tests__/approvalsStaleBuild.test.tsx 与 approvalsRecovery.test.tsx 保留版本变化及读取恢复测试。仍缺原要求的发布后不刷新页面交互验收及 TD-336 根因闭环，需 Owner 提供该浏览器现场与访问日志对照；保留，不把测试文件存在当作现场通过。
 - **Claim**: after the production platform was restarted by a delivery (pods replaced at 20:32 CDT), the Console page that had been open in the Owner's browser kept polling the self-health and auth-capabilities endpoints but made no request for the approvals list and no approval request. The Owner approved request #12 twice on that page; nothing reached the API and the page showed no error. After a reload of the page the third click produced the approval request (a POST for that request's id, answered 200) and the request was executed.
 - **Measured**: MEASURED 2026-10-12 21:36 CDT from the production platform-api log (request lines only): in 25 minutes, requests addressed to `ops.bifrost.lan` were 75 reads of self-health, 25 of auth capabilities, 5 of code-health; no read of the approvals list, no approval request, no 401 or 403. At 21:39:38 after the reload: 6 reads of the approvals list, 4 of the one request, one approval POST answered 200, and the audit line `approval.approve channel=console`. NOT MEASURED: what the stale page showed, whether it is the restart or the new Console bundle that breaks it, and whether the same happens on a phone.
@@ -2169,6 +2192,7 @@
 **P2 · infra · the daily logical database dumps on the NAS are unencrypted; whoever can mount the share can read production data**
 
 - **状态**：未开始（2026-10-12 23:58 从 TD-326 分出来；Owner 当晚定：先推出共享、加闸门，加密排在多 Agent 架构做完之后）
+- **领域**：compute
 - **Claim**: `k8s/data/logical-backup` writes its daily dumps of `bifrost_prod` and of four Golden Source schemas to the NAS in the clear (`k8s/data/logical-backup/README.md`). The cluster-state backup and the Gitea backup are encrypted to the Owner's public key before they reach the NAS; the logical dumps are not. TD-326 took the share off the development Mac and put a text tripwire in the agent guard; neither changes what is on the NAS.
 - **Measured**: NOT MEASURED beyond what TD-326 recorded (the share was mounted on the Mac until 2026-10-12 23:07; nothing under it was listed or read).
 - **Evidence**: `k8s/data/logical-backup/README.md`; `k8s/data/cluster-state-backup/README.md` and `k8s/cicd/gitea-backup/README.md` (the encrypted ones, and how they do it).
@@ -2183,6 +2207,7 @@
 **P3 · agent-governance · the NAS rule of the agent guard is a text tripwire: several ordinary spellings get past it, and two native file tools are not gated at all**
 
 - **状态**：未开始（2026-10-12 23:58 TD-326 的复核列出来的，不挡合并；排在多 Agent 架构做完之后）
+- **领域**：station
 - **Claim**: the rule added for TD-326 matches text. The reviewer's table: a glob in the share's name, quotes or a backslash inside the path, a different letter case, `cd` to the mount root first, a shell variable for the root, and a recursive command on the bare mount root are all allowed today. Claude's native Grep and Glob are not in the hook's matcher, and Cursor's native file tools do not pass the guard. A terminal tool's working-directory field is not checked. The same gaps exist for the Owner-credential rule.
 - **Measured**: MEASURED 2026-10-12 by the reviewing subagent against commit `de9348e` with all three callers' payload shapes (10 named bypasses: 1 refused, 9 allowed); a prototype of three small rules (normalise quotes, backslashes and case before matching; refuse a glob in the first path segment under the mount root; refuse the bare mount root with a recursive command) closed 7 of the 9 with every existing test green and no ordinary command refused.
 - **Evidence**: `agent-config/scripts/agent-guard/preflight.js` (`nasPathRule`, `nasGuard`); `agent-config/scripts/agent-guard/README.md` (the rule and what it does not cover); `agent-config/claude/settings.json` (the matcher).
@@ -2197,6 +2222,7 @@
 **P3 · ops-platform · production pods of the platform are deployed by a movable tag: after a promotion, a restart pulls whatever `:prod` points to then**
 
 - **状态**：观察中（到 10-23，看 PROD 的 platform Pod 重启后跑的仍是 #85 那一对摘要；10-22 起三个 Deployment 按 `@sha256` 部署，Argo 应用由发布流水线按摘要钉住，W-31 3.4 ①）。 之前：未开始（2026-10-13 13:05 Owner 定：护栏 ⑤ 收口，标签那一片不做；正式环境照旧重新构建后推 `:prod`。这一条照旧成立：Pod 按可改写的标签部署。下面 Claim 里「with the tag route」的前半句不再适用，见 TD-335）
+- **领域**：delivery
 - **部分核对（2026-11-01，只读，不是验收）**：2026-11-01 infra 8291857（只读）：PROD 的 platform-api、platform-console、platform-workers 三个 Deployment 都按 `@sha256` 部署，Pod 的 imageID 与规格逐一相同，Argo 应用 `bifrost-platform-prod` 的 kustomize images 钉的是同一对摘要；11-01 05:28Z 的模板变更（`99ed546` 内存上限）换出的新 Pod、以及 Pod `platform-api-5f46d5dfdd` 的 5 次 OOM 重启，跑的都是 04:12Z 那次交付钉住的摘要。注意两点：字面上的「交付一天以后重启」没有出现（PROD 平台一天发几次）；交付记录 ConfigMap（`release-bifrost-deliver-platform-prod-*`）里没有摘要，比对的是 Argo 应用钉住的那一对。按摘要部署之后，重启只能拉到钉住的那一个，与隔多久无关。之前：观察中（到 10-23，看 PROD 的 platform Pod 重启后跑的仍是 #85 那一对摘要；10-22 起三个 Deployment 按 `@sha256` 部署，Argo 应用由发布流水线按摘要钉住，W-31 3.4 ①）。 之前：未开始（2026-10-13 13:05 Owner 定：护栏 ⑤ 收口，标签那一片不做；正式环境照旧重新构建后推 `:prod`。这一条照旧成立：Pod 按可改写的标签部署。下面 Claim 里「with the tag route」的前半句不再适用，见 TD-335） 验收命令要求的「交付一天以后重启」没有出现，所以不进待你签收。
 - **Claim**: with the tag route, a production delivery puts the pair of images verified on STG under `:prod` and checks that the pods run that pair when the delivery ends. The Deployments still name the tag and pull `Always`; the registry has no authentication. A later push to `:prod`, or the developer script that pushes it by default, changes what the next restart runs.
 - **Measured**: NOT MEASURED (read from the manifests and the registry Deployment during the design of guardrail 5).
@@ -2250,6 +2276,7 @@
 **P1 · rbac · tekton · the platform may start any pipeline or task with any of the service accounts the admission policy lists, so a run of candidate code can carry write rights**
 
 - **状态**：在做（2026-10-24 统筹线程记；Codex 复核 542 A3；与 TD-432、TD-434 一起是 4.1 自动落地的前提。`k8s/platform-rbac/40-admission.yaml` 的新规则已写，`47-platform-deployments.yaml` 同批，等 Owner apply，见 TD-432 操作单第 2b 节）
+- **领域**：owner
 - **Claim**: the admission rules for PipelineRuns the platform creates allow the `tekton-deliver` service account without tying it to particular pipelines or steps (`bifrost-trade-infra` `k8s/platform-rbac/40-admission.yaml:67,76`); the TaskRun rules only require a Task reference and a listed service account, `bifrost-applier` included, without limiting it to the apply task (`:123-135`). `tekton-deliver` may create, update and patch any ConfigMap in `cicd` (`k8s/cicd/tekton/rbac-deliver-stg.yaml:18`); the applier may change Tasks and Pipelines (`30-applier.yaml:47`). The CI pipeline runs the candidate commit's tests (`pipeline-ci-platform.yaml:169-176`).
 - **Evidence**: review 542 A3 (`agent-config/work/multi-agent/reviews/`, to be archived with the TD-432 cut); manifests at infra main 175d364.
 - **Impact**: the ConfigMap allowlist of TD-434 matches the platform's own service accounts only; a run the platform starts under a broader identity is outside it.
@@ -2263,6 +2290,7 @@
 **P1 · rbac · cicd · both platform service accounts can rewrite any ConfigMap in `cicd`, including the script a job runs every 15 minutes with the Gitea admin token**
 
 - **状态**：在做——已应用，差验收（2026-11-01 只读核对）：`bifrost-cicd-configmap-writers` 集群里 2026-10-24T14:30:43Z 建、绑定 `Deny`，规则与 main `k8s/platform-rbac/46-cicd-configmaps.yaml` 一致（差别只在服务端默认字段）。验收要冒充两个平台 SA 做服务端 dry-run，只有 Owner 身份能跑（`python3 scripts/check_admission_guards.py --live`，看 `*-writes-github-sync-scripts` 各例被拒）；Agent 身份跑会跳过（退出 3），本次没跑。之前：在做（2026-10-24 统筹线程记；TD-432 切法的子代理发现，统筹线程读清单核实；与 TD-432 一起修，4.1 自动落地开工前必须先修。准入策略 `k8s/platform-rbac/46-cicd-configmaps.yaml` 已写，等 Owner 服务器端 dry-run 后 apply，见 TD-432 操作单第 2b 节）
+- **领域**：owner
 - **Claim**: ClusterRole `bifrost-platform-state` grants `get, list, watch, create, update, patch` on every ConfigMap (no `resourceNames`) (`bifrost-trade-infra` `k8s/platform-rbac/00-clusterroles.yaml:84-93`) and is bound in `cicd` to the `bifrost-platform` service account of STG (RoleBinding `bifrost-platform-state-stg`, `k8s/platform-rbac/10-stg.yaml`) and of PROD. CronJob `cicd/github-sync-reconcile` (`k8s/cicd/github-sync/cronjob-reconcile.yaml`, schedule `*/15 * * * *`) mounts ConfigMap `github-sync-scripts` and runs it with the `gitea-bootstrap` token in its environment. No ValidatingAdmissionPolicy in `k8s/platform-rbac/40-admission.yaml` limits ConfigMap writes by the platform. So code released to STG (by an Agent, without the Owner) can replace that script and act with Gitea admin within 15 minutes, even after TD-432 removes its direct read of the Secret.
 - **Evidence**: infra main 175d364 read 2026-10-24 01:4x CDT; first written up in `work/multi-agent/CUT-td432-gitea-credentials-2026-10-24.md` (branch w31/td432-cut 4d669f3e) as its S3b. Live bindings were compared with the manifests by that cut (142/142 equal).
 - **Impact**: the same as TD-432, reachable even when TD-432 is fixed; any other privileged job in `cicd` that executes a ConfigMap the platform can write is the same hole.
@@ -2292,6 +2320,7 @@
 **P2 · hosts · Mac mini · the out-of-band plane and the Claude app share the only (admin) account, and its config is readable by any staff user**
 
 - **状态**：未开始（2026-10-24 统筹线程记；修法并进 4.4 S2、S5）
+- **领域**：station
 - **Claim**: both minis (.50, .52) have one account, `vision`, an administrator. The operator plane (`com.bifrost.operator-plane`), the peer watchdog and Claude.app all run in it, which is the "out-of-band and Agent share an account" ADR §3 rules out. `/Users/vision` is `drwxr-x---` group `staff`; `bifrost-agent/config` is 755 and several env files (backups included) are 644, so any new standard account (also in `staff`) could read them. `.52` has `autorestart 0` (does not power back on after an outage).
 - **Evidence**: read-only SSH 2026-10-23 23:45 CDT, `work/multi-agent/DESIGN-coordinator-placement-2026-10-24.md` §1.2 (branch w31/r4-coordinator-placement b995eef6).
   - 2026-11-13 核：历史主机测量仍在 agent-config/work/multi-agent/DESIGN-coordinator-placement-2026-10-24.md:39-48；本次未读取两台 Mini 的账户、权限或运行配置，当前账号隔离、模式和 autorestart 是否达标查不到；需主机维护者按该文档与 W-68 B4 的非秘密检查结果确认。
@@ -2334,6 +2363,7 @@
 **P3 · release · two overlapping platform deliver runs can each roll out the other's image; only the release window keeps them apart**
 
 - **状态**：在做（2026-10-22 3.4 ① 上线后每次发布按摘要钉自己的 Argo 应用，结构上不会再互相覆盖；验收要求的「STG 背靠背跑两次」还没做）。 之前：未开始（2026-10-21 TD-411 复核 503 提出三个选项：1 清单按 digest 钉镜像、2 流水线加带租约的锁、3 保持现状。统筹线程按推荐取 3（ISSUE-12），本条跟进 1；Owner 可改）
+- **领域**：delivery
   - 2026-11-13 核：infra main 已含 b63fa49e；k8s/cicd/tekton/pipeline-deliver-platform.yaml:182-209 用本 run 的构建摘要钉应用并核 rollout，scripts/release/test_platform_pin_sync.py:262 有对应防线。原可变 tag 前提已改变；尚缺本条要求的 STG 背靠背两次发布验收记录，需发布维护者提供两 run 与实际摘要对照，保留。
 - **Claim**: after TD-411 the STG deliver pipeline moves the running tag (`:stg`) only after the migration gate, then syncs and restarts. If two runs overlap between the tag move and the rollout, each rollout picks up whichever digest the tag points at, so run A can roll out run B's build. Both builds passed their own migration gate, so no unmigrated code gets through; what breaks is "this run rolled out this build". Today one release window per repository is the only thing that prevents the overlap.
 - **Evidence**: TD-411 lane notes (Gate A lane local_6f3ef5b9, review 503); infra `edcf5ab` STG deliver pipeline.
@@ -2348,6 +2378,7 @@
 **P1 · agent tooling · agents' work fills the development Mac's disk: every review and every lane keeps its own caches and nothing removes them; 06's disk is not watched at all**
 
 - **状态**：在做（2026-11-02 统筹线程：本机只剩 75 GB，查出清扫的漏洞。10-24 至 10-30 经 `~/agent-work/dispatch.sh` 派给 Codex 的 206 个工作目录各自建了 Go 编译缓存 `.gocache`（102 份、211 GB），`/private/tmp` 另有 `codex-*-go-cache` / `codex-*-go-build` 约 14 GB；旧清扫只认 `gocache` 和 `/private/tmp/review*`，每小时都报删除 0；新版（下面 10-24 那条）只报告，派活目录没登记，报「unregistered 249，保留」。当天改了本机两处（不在仓库，原件留 `.bak-20261102`）：`dispatch.sh` 把 GOCACHE、GOMODCACHE、npm_config_cache 指到共享的 `~/agent-work/.cache` 并给 codex `--add-dir`；旧 `disk-guard.sh` 认 `.gocache`，并清 `/private/tmp` 里 2 天未动、没有进程打开的 `codex-*go-cache*` / `codex-*go-build*` / `codex-*gocache*` 目录（日志文件不动）；新增 `paths` 子命令只跑路径规则，`~/agent-work/bin/test-disk-guard-paths.sh` 用临时目录测 7 删 8 留，去掉修复的对照 3 处失败。换成新版之前，它的登记表要收进派活工作目录（以 `.dispatch-*` 判定结束）和 `/private/tmp` 的 Codex 缓存，否则同样漏。Cursor 的 globalStorage 已到 61 GB（`state.vscdb` 51 GB）。） 此前：在做（2026-10-24 统筹线程：本机的清扫程序进了仓库 `scripts/agent-host/disk-guard.sh`（W-31 4.6 S1，Codex 复核 543–550 六轮），以 `install-disk-guard.sh --alongside` 装成只报告的 `com.bifrost.disk-guard.next`，与旧的 `~/agent-work/bin/disk-guard.sh` 并行；旧脚本照常清理。看一周报告（`~/agent-work/status/disk-guard-next/lifecycle.json`）再换成新版并开删除，换之前再复核一次。首轮报告：101 项全部保留、0 可删（缓存登记是 S3 的事），并查出 Cursor 的 `state.vscdb` 55 GB，空闲页只有约 14 MB，压缩无用）。 此前：在做（决定 2026-10-21 18:4x，第二层：agentd 心跳带剩余磁盘，低于下限不派新活并告警，尝试结束后清工作目录；交 S5 线 local_4847e277；第一层本机已在用）。 此前：在做（2026-10-21 14:2x：第一层（本机）由统筹线程做：`~/agent-work/bin/disk-guard.sh` 已写并试过 check；共享缓存与定时清扫在做；第二层（06）的选项待定）。 2026-10-21 14:0x 统筹线程记：本机磁盘被 Agent 的任务占满
+- **领域**：station
 - **Claim**: 2026-10-21 the Mac's data volume had 10 GB free, then 4.8 GB. `~/agent-work` held 94 GB: 423 `codex-review-<n>` dirs of about 1 GB each, because Codex's sandbox cannot write the default Go cache, so every review set `GOCACHE` inside its own dir (`$TMPDIR/gocache`, `.tmp/gocache`, `.check-tmp/gocache`) and nothing removed it after `run.done`; dozens of lane worktrees each with its own `npm ci` node_modules (68 of them, 10.3 GB) left after their branches merged; session scratchpads with 5.5 GB and 6.3 GB of benchmark and experiment work dirs; 31 SysV shared memory segments leaked by killed test Postgres instances (all 32 slots), which made agentd's test-database tests fail with no space. A Time Machine local snapshot then held the deleted blocks, so `df` showed less free space right after the cleanup. Nothing watches 06's disk: agentd reports no free space and the platform would keep dispatching to a full host.
 - **Evidence**: `du` of `~/agent-work` 94 GB → 58 GB after removing finished reviews' caches (361 dirs); `df -h /System/Volumes/Data` 10 GB → 4.8 GB → 62 GB once the snapshot was thinned; `ipcs -ma` 32/32 segments, 31 with no process attached and their creators gone; review logs: `GOCACHE=$TMPDIR/gocache` 32 times among reviews 400–499.
   - 2026-11-13 核：原证据为主机磁盘、缓存目录及清扫安装状态，不是两仓 main 能证明的运行时事实；本次未扫描会话目录或运行清扫。现行 janitor 是否覆盖 .gocache 与临时目录、原问题是否仍存在查不到；需主机维护者提供当前清扫版本、安装状态和空闲目录探针结果。
@@ -2367,6 +2398,7 @@
 **P3 · platform · the board's two routes and their clients outlive the board: delete them after a week side by side (2026-10-28)**
 
 - **状态**：观察中（到 2026-10-28 17:19Z 之后，看三件：T24 在 STG 上过了；platform `w31/25-slice5` 已上 PROD；那天 PROD `GET /api/v1/agent/progress` 的 `received_at` 仍停在 2026-10-20T04:04:07Z）。 2026-10-21 13:1x 统筹线程记；2.5 第 ⑤ 片线 local_3a23080e 给的正文
+- **领域**：verification
 - **Claim**: the local board stopped publishing 2026-10-21 17:19Z (W-31 2.5 slice 5); no page reads `GET /api/v1/agent/progress` and no host posts `/api/v1/agent/hosts/heartbeat`, but both routes, `agentprogress`, the Console's board client and infra's `progress-publish.js` / `host-heartbeat.js` remain. The board's pushes had been refused since 2026-10-20 04:04Z anyway (the document grew to 337 KB, over the 256 KiB limit, every push answered 413), and its "STG" target was PROD's port `.73:30876`.
 - **Evidence**: PROD `received_at` 2026-10-20T04:04:07Z; Console bundle `index-DjesOPkz.js` 0 hits for `api/v1/agent/progress` (positive control `agentrt/progress` 1); PROD `/agent/threads` hosts `[]`; `~/agent-work/status/publish-result.js` writes only a "retired" line since 17:19Z.
 - **Impact**: dead public routes and clients to maintain and to be mistaken for live sources.
@@ -2409,6 +2441,7 @@
 **P2 · agentrt · security · the chief exam's grading points sit in infra main, which Agent hosts check out and GitHub publishes**
 
 - **状态**：在做（2026-10-21 03:2x：判分要点挪出 infra，原文在本机 ~/agent-work/chief-exam-2026-10-19/；`scripts/agentrt/test_no_exam_keys.py` 按内容拦题集规则、正则指纹、子题行，pre-commit 查暂存区（只在 infra）；复核 468→469→470 收线；合进 infra `27357ae` 一批。剩：git 历史里的旧要点不改写，下一次考试出新子题）。 此前：未开始（2026-10-20 16:5x 统筹线程记；chief-exam-s5 线 S5 交回时报出）
+- **领域**：coordination
 - **Claim**: `agent-config/work/multi-agent/CUT-chief-exam-2026-10-19.md` §10「题一览」gives each sub-question's hard rules and traps. infra can be checked out by agentd on 06 since 10-19, and every repository is public on GitHub, so an executor sitting a later exam, or anyone, can read what the grader looks for. agentd's snapshot check refuses only a directory entry named chief-exam, not `CUT-chief-exam-*.md`. This sitting is unaffected: its snapshot 792a5ac predates §10.
 - **Evidence**: CUT-chief-exam-2026-10-19.md §10; the S5 hand-back (shared note chief-exam-s5-2026-10-20.md); memory rule 「考题要点不进可派活的仓库」(10-19).
   - 2026-11-13 核：infra cff9eb41 已移出题目要点并接入 scripts/agentrt/test_no_exam_keys.py；platform 776f4295 又删除 api/internal/agentrt/exam/ 与旧考试入口。原未来考试复用要点的前提已变，但历史公开内容风险是否仍需处置查不到；需考试退役负责人确认历史风险和后续题集是否仍在使用，不读取旧题目要点，不据退役自动删除此安全项。
@@ -2453,6 +2486,7 @@
 **P3 · agentd · security · the agent units put the agent user's own `~/.local/bin` ahead of node and the system directories on PATH**
 
 - **状态**：在做（2026-10-19 18:4x 夜班统筹：七处 PATH 都把 `~/.local/bin` 挪到最后（三个单元、`confine-probe.sh`、`codex-sandbox-probe.sh`、`check-agent-06.sh`、`prepare-agent-06.sh`、`agent-06-owner.sh`），防线 `scripts/agent-host/test_agent_path.py` 已上 infra main；剩 06：T26 之后你跑一次 `update-agentd` 装新单元，再跑 `confine-probe stg` 和 `confine-probe prod`。Mac 上 launchd 的 agentd（`api/cmd/agentd` install，Mac 已不当 Agent 主机）仍把 `~/.local/bin` 放第一，不在这一项里）（2026-10-19 11:3x 记；codex A 交回时指出，T26 之后改，免得开窗前动 06 的单元）
+- **领域**：station
 - **Claim**: `bifrost-agentd.service`, `bifrost-agentd-stg.service` and `bifrost-agentd-bench@.service` set `PATH=/opt/bifrost/codex/bin:/home/<user>/.local/bin:/usr/local/go/bin:/usr/local/lib/nodejs/current/bin:…`. Since TD-371 option A (platform `b40867a`) the codex process itself runs outside agentd's write wall, held only by its vendor code; if it ever wrote `~/.local/bin/node` (or `go`), a later attempt's executor would run it.
 - **Evidence**: `bifrost-trade-infra/scripts/agent-host/bifrost-agentd*.service` PATH lines; the same order in `confine-probe.sh`, `codex-sandbox-probe.sh`, `check-agent-06.sh:38`, `prepare-agent-06.sh:148`, `agent-06-owner.sh:474`; `agent-config/work/multi-agent/CUT-agentd-confine-2026-10-19.md` §10.
 - **Impact**: one of the residuals Owner accepted with option A (「codex 进程本身靠厂商代码」); a vendor bug or a hostile model output that escapes codex's own checks could plant a program every later attempt runs.
@@ -2466,6 +2500,7 @@
 **P3 · agentd · the benchmark on 06 cannot run every question of the set**
 
 - **状态**：待你签收（2026-10-19 01:5x；记于 2026-10-18 20:4x，复核 288 第 15 项与其检查限制、290 第 2 项；10-19 题集换新、agentd 带旁边仓库与接口，复核 292–294 收线）
+- **领域**：station
   - 2026-11-13 核：platform main 已含 d7882963；api/internal/agentd/benchrun.go:237 准备 sibling，benchreplay_test.go 仍在。台账的 10-19 20/20 为历史主机验收，本次未读取 06 当前安装或该轮 capability_scored 原始事件，缺独立的主机上线/验收核对；需基准维护者提供结果与安装版本，保留待签收状态。
 - **Claim**: the 20 questions were picked and checked on the Mac, where the test database, the sibling repositories and each repository's Python dependencies are at hand. On 06 a check runs in a fresh snapshot with only the question's own repository, its lockfile's dependencies and pytest. The first run (`bench-20261019T021441-codex`, 10-18 21:14–21:39) had 11 runnable of 20: the TypeScript questions had no `../bifrost-ui` beside them (npm ci refused, or the UI import failed), Q01's store tests skip without `AGENTRT_TEST_PG` (the code before the fix passes too), Q09 imports `bifrost_api` that nothing installs. And some runnable ones measured a guess: hidden tests calling names or comparing texts the fix introduced (Q02 `pathRewrite.rewrite`, Q07 `refuseMail`, Q19 `VENDOR_CREDS_DIR` and "<file> did not reach <user>").
 - **Done (10-19)**: agentd (platform `cf550fc`, `46f8fa8`, `d788296`; 06 build `agentd-d788296`): a question's `siblings` (repo + commit) are cloned, built (locked dependencies without install scripts, then the build in the check sandbox, offline) beside the trees before the controls and read only by the checks; a lockfile npm ci refuses as out of step (EUSAGE) is resolved once a question by a whole `npm install --ignore-scripts`, kept in agentd's memory, and every tree of the question installs that one resolution with npm ci (review 292 B6); `npm-shrinkwrap.json`, `.pytest.ini`, `pytest.toml` are protected too (292 A1, 293 A1); the question's `interface` (what its tests call that the code before the fix lacks: declarations without bodies or values, the names of new environment variables, new options, the texts the tests compare that the fix wrote inside a string literal) goes into the executor's prompt. Question set (`agent-config/work/multi-agent/benchmark/questions.json`, sha256 `2ad883e8`): Go 10, TS 7, Python 2, shell 1. Replaced (the first set's ids): Q01 and Q07 (every selected test skips without a test database: Q07 passed on compiling alone), Q09 (dependencies), Q11 (tests import a new non-test helper, `harness.py`, of a whole new feature), Q17–Q20 (tests compare texts or a return field the commit message does not give). Python and shell are short because no other fix of the last 150 days stands on 06 and is fair: `2583cc691` skips without dagster, `f783e8e89` adds only fixtures, `2aadf5d90` needs a format it does not state; seven shell candidates compare composed messages. Each of the 20 checked on this Mac through agentd bench's own judgement with nothing but its repository and siblings, no test database, no network (`api/internal/agentd/benchreplay_test.go`, the executor applying the fix's own change): the fix passes, the code before it with the fix's tests fails, the fix's change passes the judgement; fairness read twice by an independent reviewer.
@@ -2497,6 +2532,7 @@
 **P2 · security · nothing scans the whole history of the twelve public repositories for secrets; the Gitea admin token sat in infra's for four months (TD-365)**
 
 - **状态**：未开始（2026-10-18 00:1x 记，TD-365 签收时从它的防线里拆出来；Owner 签收 TD-365 时说「签收 TD-365」）
+- **领域**：delivery
 - **Claim**: TD-365's token was committed on 2026-06-17 (`d30ef90`), untracked on 08-19 (`aee67ba`) and found only on 10-17, by a broad grep that hit the ignored local file. No check reads the history of the public repositories; `check-agent-config-parity.sh` and the code-health scan look at the current tree only.
 - **Evidence**: `git log -p --all -- k8s/cicd/gitea/secret.yaml` in bifrost-trade-infra (two hits); TD-365 (closed 2026-10-18, its entry in git history at `a981959`).
   - 2026-11-13 核：原证据涉及十二仓全历史及已撤下的秘密文件，本次未读取秘密值或执行全历史扫描；两仓当前代码不能证明全部历史已查清或旧值已轮换，原风险是否消除查不到。需安全维护者提供不含秘密值的十二仓扫描摘要、allowlist 审核与轮换回执。
@@ -2511,6 +2547,7 @@
 **P2 · security · two older Gitea scripts send the admin token to whatever answers on a fixed local port, and put it on curl's command line**
 
 - **状态**：未开始（2026-10-17 14:3x 记，复核 246 在 `scripts/gitea/lib.sh` 里找到 A2 后，统筹方查同类时看到；Gitea 为主的切法里它们只在回退时用）。10-17 23:5x：装推送钩子的事已有按 lib.sh 写的 `scripts/gitea/ensure-push-webhooks.sh`，`install-ci-webhooks.sh` 可以退役，只剩 `bootstrap-gitea-mirrors.sh`（回退用）。2026-10-23：`bifrost-agents` 删了、第 A 批的回退不再可能，`bootstrap-gitea-mirrors.sh` 随 Gitea 做主第 D 批第 8 步删除（防线 `scripts/release/test_w33c_static.py` 的 `test_no_pull_mirror_from_github_comes_back`）；剩 `install-ci-webhooks.sh` 一个
+- **领域**：delivery
 - **Claim**: `scripts/k3s/install-ci-webhooks.sh` and `scripts/k3s/bootstrap-gitea-mirrors.sh` port-forward `svc/gitea` to a fixed local port (3999, 13000) with the forward's output and exit thrown away, then send admin calls to that port: when something else already holds it, the forward fails silently and that service gets the token. Both pass the token to curl as `-H "Authorization: token …"`, so it is in the process list while curl runs.
 - **Evidence**: `scripts/k3s/install-ci-webhooks.sh:19`, `:40-48` (the other one, `scripts/k3s/bootstrap-gitea-mirrors.sh:18`, `:63-69`, is deleted, 2026-10-23). The same defect in `scripts/gitea/lib.sh` was review 246 A2, fixed in `927820b`.
 - **Impact**: the Owner runs them from his Mac with the admin kubeconfig; in the Gitea-primary cut only the rollback path runs them (the cut doc §4 「回退」), so they are rare, but the token they carry is the one that guards every repository's branch rules.
@@ -2554,6 +2591,7 @@
 **P2 · release · the release CI gate reads only live `ci-*` PipelineRuns and the TTL janitor deletes them after 7 days, so a release that ships a repo unchanged for a week is refused until the Owner passes `--allow-red`**
 
 - **状态**：未开始（2026-10-15 22:35 记；发 api 0a5053b / 前端 7985cf38 到 STG 时撞上，Owner 在线程里批了这一次的 `--allow-red`，只为 core 与 worker）
+- **领域**：delivery
 - **Claim**: `release.sh stg|prod` requires a Succeeded `ci-*` PipelineRun in `cicd` for each SHA it ships — core, api, worker and frontend at origin/main (`wait_for_ci` → `ci_gate.py`). CI runs only on a push, and the hourly CronJob `cicd/tekton-pipelinerun-ttl` deletes finished PipelineRuns older than 7 days. A repo that has not changed for a week therefore has no run left and reads `ci=missing` until someone pushes to it. An agent cannot run its CI again either: `bifrost-ci-python` needs `repo`, which `start_pipeline_run` does not accept (it takes revisions only).
 - **Measured**: MEASURED 2026-10-15 03:30Z (read-only kubectl): 4 `bifrost-ci-python` runs left in `cicd`, none for core or worker. Core 385b0f8 and worker 2b3e344 are what STG run `bifrost-deliver-stg-1791603671` (10-10) cloned and are still main; `release.sh stg` printed `ci=missing` for both, would have refused after 900 s, and shipped with `--allow-red` (reason in the run's log).
 - **Evidence**: `bifrost-trade-infra/scripts/release/release.sh:380` (`wait_for_ci`, reads live PipelineRuns only); `scripts/release/ci_gate.py` (exit 2 = no terminal run); `k8s/cicd/tekton/pipelinerun-ttl.yaml:3` (`MAX_AGE_SECONDS`, 7 d); `k8s/cicd/tekton/pipeline-ci-python.yaml:18` (`repo`, no default).
@@ -2677,6 +2715,7 @@
 **P2 · dev-services · bdev reports started while macOS refuses to execute the supervisor**
 
 - **状态**：在做（2026-10-21：修复已合 main `9706cda`，待 Owner 签收；Owner authorized rebuilding bdev session, trade-ui and all local health endpoints recovered. Shared infra checkout has unrelated tracked edits and was not fast-forwarded, so the installed bdev symlink still uses its earlier script until that checkout is updated）。
+- **领域**：compute
 - **Measured**：`bdev start trade-ui` reports started, then `bdev status` reports stopped and localhost:5173 refuses connections. Retained tmux pane reports `bdev-supervise: Operation not permitted`, exit 126. No supervisor-start event is recorded. Reproduces with the original cwd too.
 - **Evidence**：`scripts/bdev:606` reports success after creating the tmux window without checking its process; `scripts/bdev:340` directly executes the supervisor. A read-only head probe inside the old tmux server reproduces file-read-data denial in the kernel System Policy log. Earlier Claude Code TCC logs were unrelated and do not establish tmux attribution. Rebuilding bdev session resolves the denial without changing permissions.
 - **Fix**：Owner-approved `bdev stop` then `bdev start` rebuilt the old server context (2026-10-21); all health endpoints recovered. Startup reporting now checks early pane exit and surfaces failures. No OS permission was changed.
@@ -2688,6 +2727,7 @@
 **P2 · infra monitoring · Work 558 alert corrections await controlled application**
 
 - **状态**：在做。2026-10-28 11:3x CDT Owner 用管理员 kubeconfig 应用了三项：PrometheusRule `bifrost-alerting-rules`（集群原是 10-17 版，`8a360da` 的两条改动一直没上；平台 `plan_manifest` 走不通——服务端 apply 与旧 client-side 字段属主冲突、maintainer-reconcile 含 Role、role-matrix 不在允许路径）、`k8s/data/role-matrix`（新 ConfigMap + CronJob 引用）、`k8s/monitoring/maintainer-reconcile`（只 ConfigMap 变，RBAC 全部 unchanged，与事前逐对象比对一致）。手动 Job `db-role-matrix-td437`：`role-matrix: 0 difference(s)`；三个失败的 db-role-matrix Job 已经 `delete_finished_jobs` 删除。新延迟表达式实测 PROD 0.24 s / STG 0.10 s。**剩**：Grafana ServiceMonitor（Helm upgrade）；maintainer-reconcile 下一次运行恢复 clean 标记；两条改过的告警在 Prometheus 重载后消失；`finance-backup-20261021211516` 与 `logical-backup-drill-manual-1` 两个失败 Job 保留证据后再删。之前：在做（2026-10-24；source edits prepared in the w31/alerts-1024 worktree; commit blocked by sandbox index.lock creation, no push or cluster write authorized by this brief）。
+- **领域**：coordination
 - **2026-11-01 核对（只读）**：Grafana 那一项仍没上。Prometheus `TargetDown{job="kube-prometheus-stack-grafana"}` 自 2026-10-24T21:28:48Z 一直在响，`up=0`；抓取错误 `Get "https://ops.bifrost.lan/grafana/metrics": … lookup ops.bifrost.lan on 10.43.0.10:53: no such host`（`/metrics` 跳转到 root_url，集群内解析不了）。集群里的 ServiceMonitor `monitoring/kube-prometheus-stack-grafana` 的 endpoint path 仍是 `/metrics`，main 的值已是 `/grafana/metrics`（`scripts/k3s/values-kube-prometheus.yaml:75-78`）。剩 Owner 的 Helm upgrade；这条 TargetDown 也是 TD-292 里「grafana not yet tied to the node」那一条。
 - **Measured**: The deployed role matrix reports 20 unexpected Finance login roles; the checkout already covers 12, and adding the eight restore/prod-validation logins with no Trade CONNECT/CREATE/DML yields zero differences via agent_reader. Maintainer reconcile removes its clean marker for four unregistered Finance CronJobs. platform-api claim averages 25 seconds by design; excluding long polls makes the 17:08Z PROD/STG P99 0.449/0.099 seconds. 66 idle data_writer backends equal 11 workers times their six-connection pools, against max_connections=200. Grafana /metrics redirects to external HTTPS and fails private-CA verification; /grafana/metrics returns metrics directly.
 - **Evidence**: `k8s/data/role-matrix/expected.yaml:49`; `k8s/monitoring/maintainer-reconcile/MAINTAINERS.yaml:76`; `k8s/monitoring/bifrost-alerting-rules.yaml:60`; `scripts/k3s/values-kube-prometheus.yaml:77`. Live commands and bounded observations are in Work 558 REPORT.md, outside the public repo.
@@ -2727,6 +2767,7 @@
 **P1 · 本机 Git 身份 · 管理员凭证缓存与历史推送身份待逐事件核定**
 
 - **状态**：在做（2026-10-25，Work 565；Owner 已清缓存，新 metadata 检查已准备，历史血缘追溯和 Owner 验收未完成）。
+- **领域**：delivery
 - **证据**：Owner 报告（按 Work 567 BRIEF 校正）：Mac Keychain 在 2026-07-30 至 2026-10-25 存在 Gitea 管理员 `weitingzhao` 的缓存凭证，2026-10-25 已删除，本地 Git 改用仅能推分支的 `bifrost-mbp`。哪些推送实际使用了管理员凭证，必须依据 Gitea activity 逐事件核定，不能从缓存存在推断整段推送身份。已知反向证据：2026-10-25 03:36Z 的 platform main 推送及 03:40Z 的 infra main 推送者均为 `bifrost-mbp`（Work 567 BRIEF）。仓库保留说明：`agent-config/work/multi-agent/OWNER-STEPS-s8-bootstrap-move-2026-10-25.md:178`「本机身份事件」。本片未读取凭证值，未重做 push 探针。
   - 2026-11-13 核：历史身份记录现见 agent-config/work/multi-agent/OWNER-STEPS-s8-bootstrap-move-2026-10-25.md:176；本次不读 Keychain、credential helper 配置或凭据，不能判定逐事件推送身份已追溯。需 Owner 与 Gitea 维护者提供非秘密接收事件和授权关联结果；原问题是否闭合查不到，保留。
 - **影响**：2026-07-30 至删除时的 Gitea 推送者身份不能单独证明 Owner 亲自操作或批准；Git author/committer、Claude-Session、Work、Change-Id 仍是来源线索，但不能补成授权证据。需将 Gitea 接收事件与会话/审批/提交逐一关联，不能批量把这段历史标成 Owner 签收，也不能据此认定所有提交恶意或未经授权。
@@ -2757,6 +2798,7 @@
 **P2 · 治理验收 · Review 613 的完整 parity 尚未通过**
 
 - **状态**：在做（2026-10-26，Work 616；infra 工作树修复已准备，未提交；完整验收仍 exit 1）。
+- **领域**：station
   - 2026-11-13 核：infra a61f8eed 与 platform 7f6e8315 均已在 main；scripts/benchmark/pick.py:32-42、api/internal/agentd/benchreplay_test.go:33-38 已改工作区定位，agent-config/codex/check-codex-guard.py:44 起保留启动错误。旧「未提交」已不准确；本次按任务边界不跑完整治理，仍缺既有受信环境实际 hooks/list 与完整 exit 0 证据，需该环境维护者核验，保留。
 - **证据**：Review 613 B1；`agent-config/codex/check-codex-guard.py:42` 的 app-server 在当前沙箱内启动即 exit 1，stderr `Operation not permitted`；旧检查器丢弃 stderr 并抛异常。`origin/main` 的 `scripts/benchmark/pick.py:24` 和 platform `api/internal/agentd/benchreplay_test.go:35` 各有一处硬编码家目录路径，均超过基线 0。
 - **影响**：无法确认实际 Codex 接线，完整 parity 不满足验收；未提交的 infra 路径修复不会改变对 `origin/main` 的检查结果。
@@ -2771,6 +2813,7 @@
 （platform `3aa76022` 和 Work 631/632 的任务书里写作 TD-443；与 NAS 的 TD-443/444 撞号后改为 TD-445。）
 
 - **状态**：在做（2026-10-27 夜班：第 2、3 项代码在 platform 分支 `w31/td445-binding-root` `72a72369`（集成分支 `w31/night-1027-r3` `64adc934`），Work 636 实现、夜班复核；真库回归 14 个场景通过且旧代码上失败（overlay 阴性对照）；未上线。第 1、4、5、6 项没动）。
+- **领域**：verification
 - **证据**：
   1. `api/internal/agentrt/store/planfactssnapshot.go` `readPlanFacts`：views、observations、external、landings 四段都按 `event_type='note'` 加 `body_json ? 'key'` 扫全部 note，只有 `event_type_at_idx` 可用。每条带新原子的规则求值读一次，Console 每次轮询 PlanView 也读一次。观测改为只在答案变化时写、每个 root 每 10 分钟最多一条 pass 之后，增长主要来自其他 note。
   2. `planobservations.go` `readPlanSource` 的 verification 分支按 verification ID 钉住。同一 attempt 之后又出了 fail 结论，这条绑定仍按旧的 pass 算 true。
@@ -2789,6 +2832,7 @@
 **P2 · 计划视图 · Claude 会话的活在 Work → Plan 上看不见**
 
 - **状态**：在做（2026-10-27 夜班：infra 分支 `w31/td446-claude-work` `843764d` 加 `scripts/agent-host/register-claude-work.py`（register / heartbeat / submit / abandon，复用 Codex 包装器的客户端与事件重放），Work 637 实现、夜班复核；离线测试 37 项通过；平台源码核对 executor=claude 可接受，未在线试；没做 Stop hook 自动化、没把 Claude 会话纳入 Coverage 计数）。
+- **领域**：station
 - **证据**：NAS 分层会话（`local_74933fb2`）想给 `R4:4.9-9` 记进展，`post_plan_note` 返回 422 `R4:4.9-9 is a step: only an architecture row takes a note`。派活包装器 `scripts/agent-host/dispatch-codex.py` 只会启动 `codex exec`，Claude 会话没有对应的登记入口；本线程的 MCP 工具表是开线程时定格的，没有 `register_external_work`。
   - 2026-11-13 核：infra main 已含 843764df、f79784dc；scripts/agent-host/register-claude-work.py:278-291 已提供 event/bind，collector_work.py:6-9 说明逐事件登记与重放。原「没有登记入口」及仅手工 register 的状态已过时；实际会话一分钟内可见、结束转入 Finished today 与 Coverage 是否全闭合查不到，需会话采集维护者核实际会话生命周期，保留。
 - **影响**：统筹开出去的 Claude 会话（设计、调查、修复）不出现在 Live work 和 Finished today，Owner 只能来统筹线程问。
@@ -2822,6 +2866,7 @@
 **P2 · 集群安全 · 退货的旧 07 盘上留着 k3s 加入凭据，主令牌没轮换**
 
 - **状态**：**观察中（到 2026-11-04 之后，只剩 `forget-old`）**。**gpu-server 10-28 下午完成**：Owner 在它本机手打 node key 公钥（Mac 上 `node-key-ok` 验证），`agent gpu-server` → `k3s-agent now starts with: agent token`、`Ready after = True`；`finish` 六台全部 `cleaned`。下面「剩两件」的 ① 已结。2026-10-28 上午 Owner 按操作单执行完（10:40–10:55 CDT）：01 轮换 server 令牌，探针「旧令牌 401、新令牌 200」（轮换前 200 为阳性对照）；01 `agent-token: separate file`；05 → 04 → 07 → 02 逐台换成 agent 令牌，每台 `Ready after = True`，01 重启后与各 agent 重启期间无新异常 Pod；`finish` 清掉四台的 `.bak-td450` 与 04、02 的 `~/.join-env`，01 无有效 bootstrap 令牌；复跑 `check` 四台都是 `k3s-agent starts with: agent token`；MacBook 的 `~/.bifrost-k3s-node-token` 已删。**剩两件**：① gpu-server 没换：10-28 11:0x 从 MacBook 发 WOL 唤醒（平台 `wake_compute_node` 502「ssh not found」，即 TD-287），它带着旧 server 令牌照样 Ready（已有证书够连回，开机不需令牌通过）；但远程进不去——node key、口令、01 的 vision 钥匙都被 `Permission denied (publickey)`（同 TD-287 的关机失败）。旧令牌已 401，留在它盘上不再能加节点；剩下的风险是以后证书续期或重新注册时连不回。要在 gpu-server 本机把 node key 公钥加进 `~vision/.ssh/authorized_keys`，再跑 `td450-rotate-token.sh agent gpu-server 192.168.10.60` 和 `finish`（脚本 `~/agent-work/night-1028/td450-gpu-key.sh` 是经 01 中转的版本，01 进不去时无效）；② 11-04 之后跑 `forget-old` 删 01 上旧令牌副本与 `pre-td450` 快照。两件都完成后进「待你签收」。执行中发现：07 当初没装 node key（`ssh-copy-id` 用默认配置试登录误报「已存在」，需 `-f`），已补；脚本输出重定向进文件会把节点 sudo 提示藏起来，操作单改用 `| tee`。之前：**2026-10-28 夜班**：操作单与脚本在 infra 分支 `w31/night-1028-infra`（`agent-config/work/multi-agent/OWNER-STEPS-td450-2026-10-28.md`、`scripts/k3s/td450-*.sh`）；`install-agent.sh` 已拒收 server 令牌，防线 `scripts/k3s/test_install_agent_token.sh`（新 6/6，旧 3 项红）。节点上什么都没执行；等 Owner 按操作单跑。之前：未开始（2026-10-27 登记）。
+- **领域**：compute
   - 2026-11-13 核：infra main 已含 c0aa49b6，scripts/k3s/install-agent.sh:24-33 已拒 server 令牌并限定 bootstrap/agent 格式，scripts/k3s/test_install_agent_token.sh 保留防线。尚缺本条最后 forget-old 的执行回执；本次不读节点凭据或快照，需 Owner 按原操作单确认旧副本清除，保留。
 - **证据**：旧 ubt-k3s-07 在 10-24 按 `scripts/k3s/install-agent.sh:6`（`K3S_TOKEN — from bootstrap: sudo cat /var/lib/rancher/k3s/server/node-token`）加入集群；k3s agent 把 `K3S_TOKEN` 写进本机的 `/etc/systemd/system/k3s-agent.service.env`。这台机器 10-25 因 NVMe 写超时整机退回 Amazon，盘没擦。拿到这个令牌、又能连到 `192.168.10.73:6443` 的人，可以把一台机器作为 agent 加入集群，并被调度上工作负载。新 07（10-27）改用 1 小时有效的 bootstrap 令牌（`k3s token create --ttl 1h`），不受影响。
 - **影响**：只限内网（6443 不对外）；但集群里有 PROD 数据库和交易读面，加入的节点能拿到调度到它上面的 Pod 的 Secret。
@@ -2834,6 +2879,7 @@
 **P3 · Agent 工具 · `bifrost-trade-api` MCP 用 HTTP 打网关，被重定向后全部 404**
 
 - **状态**：待 Owner 改配置（2026-10-27 晚）。实测：Node 的 fetch 会丢掉手设的 `Host` 头，所以请求实际打到裸 IP（404）；把 `TRADE_API_GATEWAY` 写成 `https://stg.trader.bifrost.lan`、删掉 `TRADE_API_GATEWAY_HOST` 后，客户端 `tradeGet` 四个健康端点都 200（Node 认这张证书，不用跳过校验）。Agent 改自己的 MCP 配置被 auto mode 拦下，改由 Owner 跑一条命令。
+- **领域**：coordination
 - **证据**：工作区 `.mcp.json` 的 `bifrost-trade-api` 用 `TRADE_API_GATEWAY=http://192.168.10.73`、`TRADE_API_GATEWAY_HOST=stg.trader.bifrost.lan`。2026-10-27 四个健康工具（`get_account_health` 等）都返回 `HTTP 404`；同一路径 `curl -H 'Host: stg.trader.bifrost.lan' http://192.168.10.73/api/account/health` 得 301（网关把 HTTP 转到 HTTPS），`https://192.168.10.100` 带同一 Host 得 200。另：这组工具名字看不出查的是 STG，不是 PROD。
 - **影响**：Agent 的 Trade 只读健康检查不可用，只能退回 curl；读到 404 容易误判成服务坏了。
 - **修法**：`agent-config/.mcp.json` 把网关改成 `https://192.168.10.100`，客户端接受集群自签证书或带 CA；按环境分 STG / PROD 两组，或在工具描述里写明环境。Cursor 侧 `agent-config/cursor/mcp.servers.json` 同步。
@@ -2845,6 +2891,7 @@
 **P1 · 包工队运行 · 「看不见的卡住」：统筹被确认框挂住、执行者无输出拖到时限，Owner 都看不到**
 
 - **状态**：未开始（2026-10-29 Owner 定「先记下，后面做」，过渡期结束之后）。
+- **领域**：station
 - **证据**：2026-10-29 03:40:49 统筹线程（`local_accccb4e`）一条拼了 `git push` + 派活的 Bash 被 auto mode 改为弹确认框，10:00:00 Owner 醒来确认才返回，停 6 小时 20 分；框只在 Claude Desktop 里，ops.bifrost.lan 与手机都看不到。同类：10-28 Codex 674（输出管道断）、678（等标准输入）各挂约 2 小时，直到人工发现。运行时尝试有租约与 `hard_limit_s`，执行者挂住会拖到时限才失败，期间无告警。
   - 2026-11-13 核：原证据是 Desktop 确认框和执行者停顿的历史会话，当前心跳实现不能证明两条无进展告警及送达已完成；本次未重放挂住场景。原问题是否仍存在查不到；需会话采集/运行时维护者提供模拟停顿到 For you 与通知送达的时间线，保留。
 - **影响**：「Owner 只在 Console 批单、答卡」的前提是卡住能被看见；过渡期结束后统筹仍从 Desktop 用 `handin.sh` 交付，同样会被确认框挂住。
@@ -2857,6 +2904,7 @@
 **P1 · platform 授权材料 · 每次请求重算约 50 秒（Owner 的批准按钮因此时灰时亮），Console 对已执行的单持续轮询，把 api 占满，新单取材料 503**
 
 - **状态**：在做（2026-10-29，codex-work-736）。
+- **领域**：approvals
 - **证据**：2026-10-29 21:57–21:59 CDT PROD platform-api 访问日志：来自 Console（`10.42.6.34`，host ops.bifrost.lan）的 `GET /api/v1/agentrt/landing/<op>/material?stg_release=false` 对四个**已落地、单已执行**的操作（#191–#194 对应的 `land:t_01M64V09…:1`、`land:t_01M64XRF…:1`、`land:t_01M650MW…:1`）每几秒一次，每次 33–58 秒（S6-6 的 102 KB）；同期统筹为 B5-e（`land:t_01M658DP…:1`，42 文件）取材料连续 503（40 秒服务端上限），`handin.sh material` 三次 `HTTP 000`。
 - **Owner 侧症状**（2026-10-29 22:0x，#195）：审批页的 Approve（Review approval）按钮时灰时亮——`console/src/pages/ApprovalsPage.tsx:304` `landingReady` 要材料读到且 `main_is_M0`、`latest`；`LandingApprovalSummary.tsx:10` / `LandingGrantPage.tsx:31` 每 15 秒重取（`refetchInterval: 15_000`），而一次要 33–58 秒或 503，页面反复回到「Reading landing approval material…」。
 - **影响**：只要 Console 开着审批 / 授权页，新的软底线 / 核心级单就建不出来；api 的 Git 读取与 CPU 被已结束的单白白占用。
@@ -2901,6 +2949,7 @@
 **P2 · 落地 · 接受了的任务因自己的提交让落地 CI 变红时，没有往前修的路；按改动范围跑的验证也漏了扫全仓的测试**
 
 - **状态**：未开始（2026-11-02 21:1xZ 记，两次）。
+- **领域**：verification
 - **证据**：
   - 第一次：R5:5.8-3a 的导入器（`t_01M6EYXFTB6HC8T92TAG58TRTP`）。落地 CI `landing-ci-96924b2c…` 红在全仓扫描的防线 `TestRemovedPrimarySQLHelperStaysGone`，命中新加的 `debtimport/testdata/fields.md`。「再试」重跑同一个 R，照样红；只能「不合」再开新任务。被拒的 root 还挡着 `step_landed`：认它的提交要同一个 patch-id，而修法改了 patch-id。
   - 第二次：同一下午，额度修复 `4178a222` 过了平台的验证和复核，也过了本机测试，落地 CI 红在 `internal/agentrt/agentrtapi` 的 `TestPools`。那里是 `store/pools.go` 的使用方，没在按范围选的测试里。
@@ -2915,6 +2964,7 @@
 **P3 · Console · STG 发布和 main 的 CI 不挂在任务上，Work 页在它们跑着、甚至失败时写「Nothing running now」；B5 的阻断卡还说了一件没发生的部署**
 
 - **状态**：未开始（2026-11-03 01:1xZ 记）。
+- **领域**：approvals
 - **证据**：
   - B5 给 `0865f2c0` 的 STG 发布 `stgrel-17` 在 build-platform-api 失败：取 Go 依赖时 proxy 流出错。main 的 CI 也在跑。这时 Work 页的 Now 写的是「Nothing running now」。原因是 STG 发布的各阶段和 main CI 都不带任务，哪一步都显示不出它们。
   - 阻断卡 Q85 的正文说「P 已经在 STG 上……STG 继续跑 P」，其实那次发布失败了，STG 仍是 `f40121a5`。卡片读的是这批发送，不是发布运行的结果。
@@ -2929,6 +2979,7 @@
 **P3 · CI · ci-frontend 不跑测试，各条 CI 也不出逐个测试的结果**
 
 - **状态**：未开始（2026-11-01，R5:5.8 设计第 3 轮复核记）。
+- **领域**：verification
 - **证据**：`k8s/cicd/tekton/pipeline-ci-frontend.yaml:2`、`:13`（clone → npm ci → lint → type-check → build）；lint 失败不挡（`:106-107`），没有调 vitest 的步骤，所以 ci-frontend 变绿证明不了任何测试。ci-python、ci-platform、ci-frontend 都不输出 JUnit，跳过和取消选择的测试也算绿。
 - **影响**：前端的测试只在本机跑；CI 上看不出哪个测试没跑。
 - **修法**：ci-frontend 加一个会挡的 vitest 步骤；三条 CI 输出 JUnit 并留作运行结果。改 `k8s/**`，由你推。
@@ -2940,6 +2991,7 @@
 **P2 · 落地 · 步骤求值和落地流的写入不串行：读完折叠、提交 done 之前进来的撤销看不见**
 
 - **状态**：未开始（2026-11-03 11:5x CST，R5:5.5-18 设计复核第 2 轮 M1 记）。
+- **领域**：verification
 - **证据**（platform main `bb6af68b`）：
   - `api/internal/agentrt/store/facts.go:379` 的 `EvaluateStep` 在一个 READ COMMITTED 事务里（`store/write.go:24`）只锁步骤这一行（`facts.go:393-394` `FOR UPDATE`）。`step_landed` 在这个事务里读仓库的落地折叠（`store/stepevidence.go:117-119` `landingFold` → `store/landing.go:15` `LandingState`），不取流锁。
   - 撤销那一侧，`store/landing_reconcile.go:200` 的 `reconcileMainOne` 只锁仓库的落地流（`:211` `lockStream`，`store/event.go:251`），不碰步骤行。
@@ -2955,6 +3007,7 @@
 **P2 · NAS 备份 · NAS 重启后，备份用的 MinIO 不会自己回来，WAL 归档跟着停（第二次）**
 
 - **状态**：未开始（2026-11-03 13:4x CST，TD-444 关机装第二块 SSD 之后记）。
+- **领域**：compute
 - **证据**：
   - 11-03 为装第二块 SSD，NAS 13:29 CST 关机，13:36 回来。minio-backup 没有自己起来；13:39 Owner 手动启动后它也只听本机回环：容器没有网络（UGOS Docker 的网络页是空的；`minio-backup_default` 网络还在，但没有容器接在上面），NAS 的 9000/9001 端口拒绝连接，Prometheus 读到 `up{job="scrapeConfig/monitoring/bifrost-minio-nas"}=0`。CNPG 的 WAL 归档约从 13:25 CST 起停了。上一次 NAS 升级之后也出过同样的事（Owner 告知）。
   - 容器是在 NAS 命令行起的 docker compose 项目（`k8s/data/minio/nas/compose.yaml:42` `restart: unless-stopped`），所以 UGOS 的「项目」列表是空的；从 UGOS 的容器页启动或编辑它，会丢掉 compose 的网络。`compose.yaml:16-17` 写了只从命令行起，`k8s/data/minio/nas/README.md` 没写。关机时容器被停下、开机后 `unless-stopped` 不再拉起，可能是原因（推断，未核实）。
@@ -3033,6 +3086,7 @@
 **P2 · platform console · Work → Sign-offs 的「Ready for your sign-off now」把计划导入时直接标成进行中的步骤也算成「已开始」**
 
 - **状态**：未开始（2026-11-05 记）。
+- **领域**：approvals
 - **证据**：`console/src/api/agentRuntimePlan.ts:363-372`（`signoffWaits`：`state` 不是 `planned` 就算已开始）。PROD R5 在 2026-11-05 19:2xZ 只读：R5:5.4-1、R5:5.4-2 的 `state` 是 `active`，来自 2026-11-01 04:42Z 的 `plan_node_state_changed`（`cause: legacy_imported`），两步都没有任务（`task_counts` 为空）；它们的交付（platform `8850296`、`7ec82e27`）都不在 main 上，`bifrost-build-s5-checker` 一次也没跑过。页面把这两步和真在等 owner_signoff 的 R5:5.5-15 并列在 Ready 里。
 - **影响**：Ready 的意思是「工作开始了、只差你点一下」，这两条看上去可以点；两步的完成规则只有 owner_signoff，点了就把没交付的一步记成完成。现在只能逐条提醒。
 - **修法**：「已开始」只认运行时的证据：这一步有过租约的任务，或有登记的外部工作。导入时置为 active 而没有任务的步骤列在 Not started，行上写明「导入时标为进行中，没有任务」。
@@ -3044,6 +3098,7 @@
 **P2 · agent 流程 · 一片改动交上去之前要来回复核多轮：每轮整份重审，同一份代码先做独立设计复核、交付时平台再复核一次**
 
 - **状态**：未开始（2026-11-05 记；R5 计划冻结，排 R6）。
+- **领域**：station
 - **证据**（2026-11-05 实测，CST）：
   - R5:5.7-5 的 B5 覆盖修复：独立设计复核三轮，16:29 → 16:58。每轮复核 5–7 分钟，两轮之间改稿 4–7 分钟。前两轮都卡在第一稿多加的可选「预读」上，最后交付的是去掉预读的最小改法（platform `29a229c8`）。
   - 同一工作的方案 A：两轮，14:30 → 15:50，两轮都 FAIL，暂缓。
@@ -3124,6 +3179,7 @@
 **P2 · ops-platform · 有几类卡和进度消息还要靠 Agent 模型来建、来转述：每张卡、每次状态变化都要花 token，等的时间也取决于线程什么时候被唤醒。要逐类核对是不是真的需要模型**
 
 - **状态**：未开始（2026-11-11 Owner 要求先记下，第 0 组之后排）。
+- **领域**：approvals
 - **证据**（第 0 组 2026-11-10/11 实测）：
   - 系统自己建的、不用模型：platform 落地卡 #438、#439、#440、#442（requester `controller`，CI 绿后按模板生成）；提问卡 Q254、Q255、Q256（requester `agentrt`）。
   - 要 Agent 手工 `request_action` 的：
@@ -3169,6 +3225,7 @@
 **P1 · ops-platform · PROD 批次落地推不上 main：推送闸门持着落地流锁，逐个成员读 Git、CI 和发布窗口；领头的时间片又按待处理个数平分，只有约 27.7 秒。7 个成员的批次每 10 分钟试一次，每次被截断，不留记录**
 
 - **状态**：在做（2026-11-11 记，第 0 组 M-b2 实测）。份额那一半：M-393 第二版任务 t_01M75SB42460005XA64HEGD8PQ（基于 9ed87c74，只改领头份额的除数，不改访问顺序；第一版改了顺序、跳过访问，10 个带库的批次测试红，已取消）。锁内外部读那一半未开始。
+- **领域**：verification
 - **证据**（platform `be881ed`，芝加哥时间）：
   - #442 是 7 个成员的批次（R `88b25c2`，M0 `be881ed`），09:11:51 授权生效。三次推送尝试 09:12:40 / 09:22:46 / 09:32:57 分别用了 27.702 / 27.723 / 27.726 秒，然后被切。
     - workers 日志：`agentrt-landing-drill: bifrost-platform land:t_01M74VCJDC6F02HJH7A53FHNVP:1 took …`。
@@ -3211,6 +3268,7 @@
 **P2 · ops-platform · `landing:bifrost-platform` 这条流越长，全平台越慢：对账每轮给每个已落地操作追加一条「observed」证据（不去重）；B5 每 15 秒在流锁内把整条流重读一遍**
 
 - **状态**：未开始（2026-11-11 记）。
+- **领域**：assembly
 - **证据**：
   - **流的规模**：09:49 共 21,658 个事件、12 MB。最近一小时 442 个事件，其中 367 个是 `Main reconciled: evidence (observed)`。
   - **按操作看**：
@@ -3243,6 +3301,7 @@
 **P1 · ops-platform · 收紧落地记录的校验时，没有用 PROD 的历史记录回放：M-b 去掉 `size` 之后，PROD 整条落地流折叠失败，落地、B5、对账、出卡全停**
 
 - **状态**：在做（2026-11-11 记；修复 9ed87c74 走手推、STG、PROD）。
+- **领域**：verification
   - 2026-11-13 核：platform main 已含 9ed87c74；landing/waiting.go:43、store/landing_grant.go:280、store/landing_refusal.go:109 已恢复历史 size，waiting_test.go 与 landing_size_history_internal_test.go 有回归。当前 PROD 发布 revision 88c0ab27 包含修复且 Pod 摘要与发布结果一致；尚未找到本条要求的定期脱敏 PROD 全流回放 CI 防线及一小时观察闭环，需落地维护者核回放产物与运行记录，保留。
 - **证据**（芝加哥时间）：
   - 10:35 #444 把 platform 88b25c2 发上 PROD 之后，workers 不停报 `invalid landing soft`。报错的有 STG release、coverage、external、landing-reconcile、landing-requests（已告警 controller_failing）、facts-rules（M-340、M-341、M-345…）和 plan-observations。
@@ -3264,6 +3323,7 @@
 **P2 · ops-platform · 同一批落地被手推上 main 后，每个成员各出一张「Already in main」提问卡（M-b2 出了 7 张），Owner 要逐张点**
 
 - **状态**：未开始（2026-11-11 记，第 0 组卡点 #45）。
+- **领域**：verification
 - **证据**：
   - 09:49 M-b2 批（7 个成员，R 88b25c2）由 Owner 手推上 main。09:50 平台以 main_changed 放掉整批，7 个任务的 :2 操作在认领时记 `failed{in_main}`。
   - 之后每个任务各出一张提问卡 "Already in main: … Count it as delivered, or as not delivered"（Q257 起），都要 Owner 选 a。
@@ -3394,6 +3454,7 @@
 **P3 · dev · 没有受认可的办法在本机起一套一次性的平台做页面走查**
 
 - **状态**：未开始（2026-11-13 记）。
+- **领域**：station
 - **证据**：owner-exec 线想在本机另起一套一次性的 platform-api + 执行程序 + Console（别的端口、现场生成的令牌、临时状态目录）走完整页面流程，被闸门拦下：`agent-config/scripts/agent-guard/preflight.js:221`「直接长跑 `start.sh` / `run-local-ui.sh` —— 用 `bdev restart <name>`」。规则的本意（不在 bdev 之外长跑平台服务）成立，没有绕。结果：新页面在合入前只有组件测试，第一个在真浏览器里看到它的人是你（PROD 验收卡 #495）。
 - **影响**：改审批页这类要登录、要真后端的页面时，Agent 没法在合入前自己走一遍。STG 也替代不了：STG 平台建不了 C / D 级卡（人批的单只在 PROD）。
 - **修法**：给 bdev 加一种一次性的会话组（独立端口、临时状态目录、现场生成的本机令牌、会话结束自动清掉），`sessions.yaml` 里声明，闸门认它。不放宽现有规则。
@@ -3418,6 +3479,7 @@
 **P2 · cicd · 落地流水线第一次读「这次改动有哪些提交」用的是合并请求的分页列表，页与页之间分支可以被换过**
 
 - **状态**：未开始（2026-11-13 记；出处：独立复核二（Codex，2026-11-13，离线替身，不是真 Gitea）第 2 条，读代码核实成立，线上没发生过）。
+- **领域**：verification
 - **证据**：`k8s/cicd/tekton/pipeline-land.yaml` 的 `listed`：按页读 `/pulls/<n>/commits`，只要求列表里有这次运行的提交。51 个提交以上、两页之间分支换成另一版再换回，可以让前 50 个祖先没被查过。变基之后已经改成顺着父提交读（`walked`），第一次进来还没有。
 - **影响**：需要有人在几百毫秒里把分支换走再换回，且分支超过 50 个提交。能绕过的是路径和尾注检查，CI 仍然跑的是真提交。
 - **修法**：第一次也顺着父提交从这次的提交走到合并请求的分叉点，不读列表。要先确认分支里带合并提交时怎么走。
@@ -3429,6 +3491,7 @@
 **P3 · cicd · 落地流水线的 50 分钟上限不是全程的；「CI 判得不对」的计数跨提交累加**
 
 - **状态**：未开始（2026-11-13 记；出处：独立复核二（Codex，2026-11-13，离线替身，不是真 Gitea）第 5 条，读代码核实成立）。
+- **领域**：verification
 - **证据**：`pipeline-land.yaml` 的 `land`：上限在第一次检查之后才开始算；每次等 CI 各有自己的 45 分钟；等完不再看总上限就去合；`stale` 计数不随提交号重置。外层任务超时 55 分钟是更硬的那道。
 - **影响**：被顶很多次的分支，实际结束的时间和原因可能不是说明里写的那样；变基后的新提交第一次碰到 `stale` 就可能被拒。
 - **修法**：等 CI 时传剩余时间；合之前看一次总上限；`stale` 按提交号计。
@@ -3440,6 +3503,7 @@
 **P2 · cicd · 落地运行失败或被取消不等于没进 main：合并请求已经发出、回答丢了的情况没有对账**
 
 - **状态**：未开始（2026-11-13 记；出处：独立复核二（Codex，2026-11-13，离线替身，不是真 Gitea）第 7 条和第一份复核第 5 条，读代码核实成立，线上没发生过）。
+- **领域**：verification
 - **证据**：`pipeline-land.yaml` 的 `call` 只接 HTTP 错误，超时和断连直接抛出；合并或变基的请求已被 Gitea 执行、回答没收到时，运行以失败结束。重新推时流水线只找开着的合并请求，认不出已经合掉的。
 - **影响**：极少见。碰上时运行是红的，改动其实在 main 上；按 `docs/RELEASE.md` 现在的写法（已改成「一般是没进，先看合并请求」）去核对。
 - **修法**：失败退出前按编号读一次合并请求，已合就照常报结果；重新进来时认已合并的合并请求。
@@ -3451,6 +3515,7 @@
 **P3 · cicd · 落地流水线找已有的合并请求只读第一页（50 个）**
 
 - **状态**：未开始（2026-11-13 记；出处：两份独立复核都列了，读代码核实成立）。
+- **领域**：verification
 - **证据**：`pipeline-land.yaml` 的 `pull_request`：建合并请求得到 409 后只读 `/pulls?state=open&limit=50`。
 - **影响**：同一个仓库开着的合并请求超过 50 个、这条分支的排在后面时，运行报「exists but could not be read」。现在两个仓库开着的都远不到这个数（被拒的分支留下的合并请求没人清，会慢慢涨，见 land-all 的 gaps）。
 - **修法**：翻页，或者先清被拒留下的合并请求。
@@ -3462,6 +3527,7 @@
 **P3 · cicd · 落地流水线的三处小不一致：结果里的 Change-Id 超过 40 个被悄悄截断；同一次推送的通知重发会起两次运行；说明里几句话不准**
 
 - **状态**：未开始（2026-11-13 记；出处：独立复核二（Codex，2026-11-13，离线替身，不是真 Gitea）第 9、10、11 条，读代码核实成立）。
+- **领域**：verification
 - **证据**：`pipeline-land.yaml` 的 `','.join(ids[:40])`（Tekton 结果有长度上限，所以截了，但没标）；触发器模板 `generateName: land-`，没有按提交号去重；`docs/RELEASE.md`「怎么进 main」里「CI 绿了才开合并请求」不对（一进来就开）、同一个提交有红有绿时按绿算没写、加仓库那句没提 CI 要先认 `ready/`。
 - **影响**：超过 40 个提交的分支按结果找不到最后几个 Change-Id；通知重发时多一条失败的运行；读说明的人对时机有误解。
 - **修法**：截断时在结果里标出来；说明改准；去重先不做（没出过）。
@@ -3486,6 +3552,7 @@
 **P3 · cicd · platform 的 `ready/` 另有一个专门的 CI 触发器，可以并进普通触发器**
 
 - **状态**：未开始（2026-11-13 记）。
+- **领域**：delivery
 - **证据**：`k8s/cicd/tekton/trigger-trade-ci.yaml` 的 `platform-ci-ready`：它存在只为了让 `ready/` 的运行不带 `base`（跑整套）。infra 11-13 的做法是 CI 自己认出「这个提交是某条 `ready/` 分支的头」（`task-ci-infra-clone.yaml`），不需要单独的触发器。
 - **影响**：每接一个有自己 CI 流水线的仓库，都可能再加一个这样的触发器。
 - **修法**：platform 的 CI 照 infra 的办法自己认 `ready/`，删掉 `platform-ci-ready`，`platform-ci` 不再排除 `ready/`。要等：动的是 `pipeline-ci-platform.yaml`，和 CI 根治那条线（ci-w1）排先后；平台的运行参数契约测试只比平台自己传的参数（TD-559，2026-12-06 关），改 `pipeline-ci-platform.yaml` 不再要两个仓库同时动。
@@ -3546,6 +3613,7 @@
 **P3 · infra 测试 · test_probe_gitea_protection 的 never_echo 用例在夹具坏掉时 writer 模式仍然通过**
 
 - **状态**：未开始（2026-11-01，复核 infra b1c139f 时发现，早已存在）。
+- **领域**：station
 - **证据**：`scripts/agent-host/test_probe_gitea_protection.py:394-405` `test_review618_protocol_errors_never_echo_credentials`：返回的假 API 被丢掉（`result, _ = ...`），只断言退出码非 0、输出里没有令牌、没有 Traceback、有 `VERDICT FAIL`。复核时的阳性对照：把 FAST_SLEEP 链指向不存在的文件，writer 模式 4 个子用例照样通过——Python 以 97 退出，bash 的 EXIT trap 打印 `VERDICT FAIL`，正好满足断言，探针根本没走到假 API。
 - **影响**：「协议错误不回显凭据」这条只在 reader、protection 两种模式上真正被测；writer 模式的回归会被放过。
 - **修法**：writer 分支断言 `api.calls` 非空，并断言请求到了注入故障的那个路径；三种模式统一。
@@ -3557,6 +3625,7 @@
 **P3 · Console 计划视图 · 「过期」用服务端 as_of 对本机时钟，设备时钟快 45 秒以上就永远判过期**
 
 - **状态**：未开始（2026-11-01，R5:5.5 复核时记；原有规则）。
+- **领域**：coordination
 - **证据**：`console/src/pages/shell/agents/readAge.ts:38-39`（`now - Date.parse(view.as_of) > 60_000`），同样写法在 `WorkPlanView.tsx:125,137`、`WorkSummaryCard.tsx:77`、`SignoffWaiting.tsx:89`；`PlanLiveWork.tsx:29`、`needsCleanupModel.ts:41` 也拿本机 `now` 减 `as_of`。计划视图每 15 秒取一次（`console/src/api/agentProgress.ts:16`），所以 as_of 最多旧 15 秒；设备时钟比服务端快 45 秒以上时，60 秒门槛恒成立。
 - **影响**：这样的设备上整页一直说「Stale」，过期提示失去意义。
 - **修法**：用 TanStack Query 的 `dataUpdatedAt`（本机时钟取、本机时钟比）判断读数年龄；或在响应里带服务端 `now`，记下时差后再比 `as_of`。
@@ -3661,6 +3730,7 @@
 **P3 · STG agentrt · 统筹主机在 STG 领不到自己钉的任务（no_lease：no tool of the host is on the task's route）**
 
 - **状态**：未开始（2026-10-31）。根因未查。
+- **领域**：verification
 - **证据**：2026-10-31 01:3x S6 T80（STG 演练，统筹本机 `handin.sh run` 日志第 1 行）：`handin.sh run` 的 claim/pinned 得 HTTP 409 `no_lease: store: no_lease: no tool of the host is on the task's route now`；同一套令牌、同一台主机在 PROD 上领取正常（T81、卡片修复）。判定点在 platform `api/internal/agentrt/store/claim.go:322,392`。T80 因此跳过（决定 2026-10-31），S6 的 STG 演练没有做。
   - 2026-11-13 核：platform api/internal/agentrt/store/claim.go:343、:413 仍有 no tool of the host is on the task's route now 的合法拒绝分支；这只能定位判定点，不能证明 STG 登记/路由为何不匹配。原问题是否仍存在查不到；需运行时维护者对照 T80 主机 tools 与生效路由并重新核领取结果，保留。
 - **影响**：STG 上无法用 handin 演练落地；S6 之后 infra 的 STG drill（`AGENTRT_LANDING_DRILL=on`）只能靠 PROD 真落地验证。
@@ -3673,6 +3743,7 @@
 **P3 · scripts/gitea/protect-repo.sh · Gitea 对 glob 规则回空 branch_name，--apply 中途停在 invalid protection metadata**
 
 - **状态**：未开始（2026-10-31）。
+- **领域**：delivery
 - **证据**：2026-10-31 01:1x `protect-repo.sh --apply --owner weitingzhao bifrost-trade-infra`：第一步写入后回读，`scripts/gitea/protection_state.py:46-47` 要求每条规则的 `branch_name` 等于规则名，而 Gitea 1.21 对 `land/prod/**` 这类 glob 规则回的 `branch_name` 是空串，于是 `StateError("invalid protection metadata")`，脚本按设计 `stop_partial`。Owner 随后在 Gitea 页面上手工完成（team landing-prod 加 infra Write、main 白名单加 agentrt-lander）。
 - **附带（未核实）**：统筹 11-01 记：infra main 的推送白名单在 10-31 12:16 到 23:5x 之间少了 `bifrost-mbp`，2026-11-01 00:1x 由 Owner 加回。原因没查清（是否与当天手工改白名单有关不知道）；Agent 身份读不到 Gitea 的保护设置，本次没有核实。没有定时跑 `protect-repo.sh --check`，所以这种漂移只在推送被拒时才被发现。
 - **影响**：S6 加白名单这一步脚本做不完，要人手补；下次任何仓库的 glob 规则都会撞上。
