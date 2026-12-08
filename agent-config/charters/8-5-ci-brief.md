@@ -51,4 +51,4 @@ Owner 12-06 晚定的结构（owner_said，会话 local_716b8924）：线＝一�
 
 - 3-4-verify-release-ci：见第 2 节。
 - 8-4-cadence：页面结构（当前这一批、Backlog、打分卡）对齐；CI 页和计划页的「节」是同一种积木。
-- 10-cockpit / ui-console：`console/src/pages/brief/` 是共用目录，本线只改 CI 相关文件；动共用的 `BriefPage.tsx`、`briefSpec.ts` 先告诉对方。
+- 10-cockpit / ui-console：`console/src/pages/brief/` 是共用目录。CI 块文件（`CiDrawing.tsx`、`ci*.ts`、`__tests__/ci*.test.ts`）由本线自己写、自己测、自己发（Owner 12-08，owner_said 26c903d4：各线写自己的页面代码，免得 ui-console 成为瓶颈）；公用外壳（`BriefPage.tsx`、`BriefHead.tsx`、`cards/`、`briefSpec.ts`）由 ui-console 管，要改先找 roster:ui-console。
