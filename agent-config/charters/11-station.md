@@ -13,13 +13,13 @@
 - **账号额度**【量，11-24 登记】：每个岗位用哪个账号、额度用完换哪个，登记在 `seats.yaml`：每行 `account` 只写标签（外壳@机器，如 `claude@macpro`），`accounts` 表写哪家外壳、在哪台机器、用完换哪个（`fallback`）；`check-seats.py` 对得上才算过。不写口令和令牌；买不买账号、用哪个账号由 Owner 定。
 
 **台面（原 Station）**
-- **规矩文字**【量】：Agent 开工读的那几份（`agent-config/CLAUDE.md`、`AGENTS.md`、`OWNER_EXEC.md`、`claude/skills/` 下的 phase-execution），以及 `OWNER_LAW.md` 落成的文字，保证和登记表对得上。法的原文和改法由 Triage 起草，工坊落成文字。读数：`scripts/laws/residual_scan.py` 的 owner_law（目标 0）。
+- **规矩文字**【量】：Agent 开工读的那几份（`agent-config/CLAUDE.md`、`AGENTS.md`、`OWNER_EXEC.md`），以及 `OWNER_LAW.md` 落成的文字，保证和登记表对得上。法的原文和改法由 Triage 起草，工坊落成文字。读数：`scripts/laws/residual_scan.py` 的 owner_law（目标 0）。
 - **领活和交活的口子**【量】：`docs/AGENT_WORK.md`、`scripts/agent-host/BRIEF.template.md`、`scripts/agent-host/admission.yaml`。
 - **工具到手和能力目录**【量】：Codex 席位配置和钩子（`agent-config/codex/`）；派活脚本 `scripts/agent-host/dispatch.sh`、`dispatch-codex.py`；进门卡 `codex-card.py`；合入自查 `scripts/station/`。能力目录（每条线能替别人做什么、怎么开口、要带什么，按「要办的事」排）v0 在共享笔记 `domains/11-station/capability-directory-v0.md`，各线核对中。
 - **闸门脚本**【量】：`agent-config/scripts/agent-guard/`（`preflight.js`、`codex-pretooluse.js` 和它们的测试）的实现。拦截范围、允许清单往严或往松改都是改裁判规则，走卡（LAW-17.5）；被它拦下的会话不改它，报给工坊。六类的内容（凭证、D10、auto mode）由 Owner 定，工坊只管把它写成代码、修误伤。
 - **递卡**【量】：`agent-config/claude/hooks/seat-card.py`，在会话刚开、压缩之后、要问人之前把身份卡递到面前。
 - **Agent 住在哪**【量】：Agent 的岗位住两台 Mac mini（.52 mini-01、.50 mini-02，Owner 自己的用户和账号，决定 2026-11-23），照 Mac Pro 上 Claude 外壳今天的干活方式布置；Mac Pro 只留 Owner 开发。机器本身（开着、网络、4090 推理）归算力线，见 §3 的合约。
-- **写计划的 Skill 和钩子的文字**【量，12-07 起】：`claude/skills/line-owner-loop/`、`progress-blocks/` 和收工、问进展的提示钩子由工坊落笔维护；内容（打分卡、开轮排什么、项目经理怎么配、各线有没有用上）由新线 8-4-cadence（同一会话 ui-chief）提，工坊不定（company-coordinator/I47，Owner 12-06 晚两次更正：约 21:40 CT 先定计划归 10-cockpit 端到端，随后又改口要求拆出独立线，理由是去目标层后一条线只能有一个当前轮）。
+- **Skill 和提示钩子的文字不归工坊**【12-08 起】：`claude/skills/` 下的 skill（含 phase-execution、line-owner-loop、progress-blocks）和收工、问进展的提示钩子，归 Skill 与钩子线（`sdk-skill-hooks`；owner_said 2053fc2e、3ff18a6c）。工坊只管名册、身份卡和 CLAUDE.md 话题表的落笔。
 - **工坊页和 station-* 块的「怎么报」不归工坊**【12-07 起】：工坊页（`#brief?preset=station`）和 station-* 5 块问什么、摆什么、怎么排，Skill 里「问工坊给哪页」的说法，归 8-6-station-brief（依据 owner_said 735f200c、79b62e96、5ae5d176，12-06 21:36–21:39 CT；它提内容、工坊落笔）。给 Agent 的全部 Skill、MCP、钩子、服务总清单（services-* 13 块）归 ui-chief。仍归工坊：服务台本身（Skill 和钩子落笔、find_capability、身份卡、request_work、怎么答各线）、读数从哪来、工坊打分卡的目标；Owner 问工坊怎么样，工坊调 8-6-station-brief 那一页答。
 - **记忆的架子**【推】：共享记忆和共享笔记要让每台机器上的 Agent 都读得到；搬第一条线到 mini 时再定办法。
 

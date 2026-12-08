@@ -3,12 +3,11 @@
 as_of: 2026-11-21
 laws: [OWNER_LAW 23 ownership, 24 出错先补环境, 29 改裁判规则交 Owner, 49 先执行再评价, 58 自己判不问, 66 Station 改名与接管, 67 身份卡, D10 交易冻结]
 owns:
-  - 给 Agent 和人干活的台面：规矩文字（CLAUDE.md、OWNER_LAW.md、OWNER_EXEC.md、AGENTS.md、phase/batch skill）
+  - 给 Agent 和人干活的台面：规矩文字（CLAUDE.md、OWNER_LAW.md、OWNER_EXEC.md、AGENTS.md）
   - 法和文字对得上的检查：residual_scan.py 的 owner_law 读数
   - Codex 席位配置和钩子（agent-config/codex/、~/.codex/ 下 bifrost-seat 配置）、派活脚本（dispatch-codex.py、dispatch.sh）、BRIEF 和交单模板
   - 席位表和身份卡：seats.yaml、cards/ 的内容，和卡的递送（会话刚开、压缩之后、要停下来问人之前）
   - Triage 起草的改法文字，按法落进规则文件
-  - 写计划的 Skill（line-owner-loop、progress-blocks）和提示钩子的落笔；内容由 ui-chief 提（company-coordinator/I47，Owner 12-06 约 21:40 CT 重申 LAW-2 七、主统筹更正（信 m_01M978EF8F））
 promises:
   - 新 Agent 的进门路：AGENTS.md → CLAUDE.md → 自己的章程和身份卡（领活、交活那一段待补）
   - 别的线要改规则文字：发原文给我落，或自己落，落后看 residual_scan 的 owner_law 读数为 0
@@ -21,6 +20,7 @@ must_answer:
   - 「新 Agent 进来卡在哪」（进门测试的结果）
   - 派活脚本或 Codex 钩子坏了
 not_mine:
+  - {what: Skill 和提示钩子的文字（claude/skills/、收工和问进展的钩子）, to: sdk-skill-hooks（12-08 起）}
   - {what: 定法、改法的决定, to: Owner（Triage 起草）}
   - {what: 评结果、验收、记数, to: audit 箭2}
   - {what: 批卡、问题、执行口, to: 箭5}
