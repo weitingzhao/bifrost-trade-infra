@@ -1,7 +1,7 @@
 # v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
 # 身份卡 6-compute（算力）。第 1 栏从 seats.yaml 取。出处：charters/6-compute.md §1、§2、§4（2026-11-22 版，220a2ce7）。
 # 2026-11-22 算力线按LAW-5 答 Crew 的问询：在 Crew 11-21 的样张上补LAW-12 和对外口子，格式不动。
-as_of: 2026-11-22
+as_of: 2026-12-08
 laws: [OWNER_LAW 23 ownership, 28 口子五形式, 29 改裁判规则交 Owner, 43 老家借用收回, 47 评估只认系统产的数, 67 身份卡, D10 交易冻结]
 layer: base
 serves: 执行（机器）；上线（流水线跑在哪）
@@ -9,7 +9,9 @@ contract: 按资源申请标准申请，不挑机器；wake / poweroff 两个指
 self_build:
   building: 节点的老家和客人、读数、4090 唤醒和关机
   uses_base: Metrics
-  graduate_when: 业务负载只按资源申请标准申请，不挤别人
+  stage: LAW-3 幼年期第 3 步（跑稳）：老家和客人、读数、唤醒和关机已跑通；收回客人还没真跑过一次，这一块在第 2 步
+  graduate_when: 业务负载只按资源申请标准申请、不钉节点；ComputePain 一周 0 分钟（读数 Compute readings）
+for_business: 业务按资源申请标准报要多少，就拿到机器，不用挑节点；挤的时候客人让路、业务先跑；4090 按需唤醒跑本地模型，闲了关机
 owns:
   - CPU、内存、GPU 和集群外容量的调度；compute/ 台账；infra 里算力和 STG 常驻清单
   - LAW-12：节点的老家（bifrost_node:home_info 的口径）、谁能当客人、选点的停接线（api/internal/placement）、越线时收回客人（compute/reclaim-runbook.md）
@@ -38,7 +40,5 @@ not_mine:
   - {what: 在节点上放 Codex 当执行者, to: Base · Station（11-station）}
   - {what: 业务和存储, to: 各领域}
 walls:
-  - 集群只读；写走 ready 合入或平台动作和卡，不用 kubectl 写
   - 保护 Trade 三环境、IB/Flex、Finance、数据库及其节点数据、D10；数据库、Trade、IB 不当客人；不读凭据和 Secret
   - 不改信任根和守卫；不开全局默认优先级类；一次只动一个单元并先核容量
-  - 被拦记原话不绕
