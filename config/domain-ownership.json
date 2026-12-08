@@ -212,6 +212,13 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): auto mode rules are the Owner's (one of the six classes)"
     },
+    "agent-config/claude/skills/map-readings": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the skill that tells how to read the map's readings (written by the Map interface line, sdk-map-ui, infra 3c44dc76); what it explains is foundation's catalog, so it follows the readings, not the harness configuration row"
+    },
     "agent-config/codex": {
       "domains": [
         "station"
