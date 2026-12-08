@@ -77,18 +77,23 @@ def first_commit(workspace, sid, started, deadline):
 def hints(doc, seat, first, now):
     # The endpoint folds completed items; handed-in items belong to another line.
     done = doc.get('done') or {}
-    items = doc['items'] + (done.get('recent') or []) + (doc.get('handed_out') or []) + (doc.get('decided') or [])
+    # ?done=all returns every completed item in done.all; recent alone is the newest few.
+    every = done.get('all')
+    items = doc['items'] + (every if isinstance(every, list) else done.get('recent') or []) + \
+        (doc.get('handed_out') or []) + (doc.get('decided') or [])
     items = [i for i in items if i.get('kind') == 'item']
     fresh = any(at is not None and at > first
                 for i in items
                 for at in [timestamp(i.get('changed_at'))] +
                 [timestamp(e.get('at')) for e in i.get('evidence') or []]) if first is not None else True
     lines = []
-    # Done.Recent is sorted by evidence time, but a hidden item's update may be
-    # newer. LastLedgerAt bounds every update; if that bound is also newer we
-    # cannot prove absence from this read and leave the commit hint silent.
+    # With done.all every completed item is read, so the read is complete. Without it (an older
+    # server) Done.Recent is the newest few and a hidden item's update may be newer: LastLedgerAt
+    # bounds every update; if that bound is also newer we cannot prove absence and stay silent.
+    # 12-audit (12-08, 11-station/I52): on that fallback alone the hint fired 0 times in three days,
+    # since another session of the same line writing the ledger moves LastLedgerAt past first.
     last_update = timestamp((doc.get('liveness') or {}).get('last_ledger_at'))
-    complete = (done.get('count', 0) <= len(done.get('recent') or []) or
+    complete = (isinstance(every, list) or done.get('count', 0) <= len(done.get('recent') or []) or
                 (first is not None and last_update is not None and last_update <= first))
     if first is not None and not fresh and complete:
         lines.append(f'台账提示 [{seat}]：本会话有提交，但台账里没有比第一个提交更晚的条目更新或证据；该写就写一笔（put_ledger_entry），不该写就不用理。')
@@ -137,7 +142,7 @@ def probe(payload, deadline):
     if not token:
         return []
     path = urllib.parse.quote(seat, safe='')
-    req = urllib.request.Request(f'{card.PLATFORM_URL}/api/v1/agentrt/ledger/lines/{path}',
+    req = urllib.request.Request(f'{card.PLATFORM_URL}/api/v1/agentrt/ledger/lines/{path}?done=all',
                                  headers={'Authorization': f'Bearer {token}', 'X-Bifrost-Session': sid})
     with urllib.request.urlopen(req, timeout=min(3, max(.01, deadline - time.monotonic()))) as response:
         doc = json.loads(response.read())

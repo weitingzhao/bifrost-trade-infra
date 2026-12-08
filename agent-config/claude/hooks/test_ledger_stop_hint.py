@@ -123,7 +123,7 @@ class LedgerStopHint(unittest.TestCase):
         self.commit('one', self.started + 10)
         self.doc['items'] = [self.item()]
         self.assertIn('本会话有提交', self.run_hook())
-        self.assertEqual(self.requests, [('/api/v1/agentrt/ledger/lines/t1', 'Bearer fake-viewer', SID)])
+        self.assertEqual(self.requests, [('/api/v1/agentrt/ledger/lines/t1?done=all', 'Bearer fake-viewer', SID)])
 
     def test_earliest_commit_across_repos_and_completed_or_handed_out_updates_count(self):
         self.commit('a-later', self.started + 90)
@@ -256,6 +256,15 @@ class LedgerStopHint(unittest.TestCase):
         self.doc['liveness'] = {'last_ledger_at': self.iso(self.started + 30)}
         self.assertEqual(self.run_hook(), '')
         self.doc['liveness']['last_ledger_at'] = self.iso(self.started)
+        self.assertIn('本会话有提交', self.run_hook())
+
+    def test_full_done_list_proves_no_updates_despite_other_ledger_writes(self):
+        # 12-audit 12-08 (11-station/I52): another session of the line moved last_ledger_at past the
+        # first commit, so the truncated read stayed silent; done.all lets the hint speak.
+        self.commit('one', self.started + 10)
+        old = self.item()
+        self.doc['done'] = {'count': 6, 'recent': [old] * 5, 'all': [old] * 6}
+        self.doc['liveness'] = {'last_ledger_at': self.iso(self.started + 30)}
         self.assertIn('本会话有提交', self.run_hook())
 
     def test_timeout_and_trickling_response_exit_zero_without_hints(self):
