@@ -1,16 +1,21 @@
-# NAS folders for the logical backup: one dynamic claim per share, the same
-# way W3's market-data archive does it (plugin-market-data/market-data-archive).
-# nfs-subdir puts each claim at /volume1/<share>/data-<claim>-<pv name>, and
-# both StorageClasses Retain, so deleting a claim never deletes a backup.
-#   logical-backup-hot   (nfs-hot)   daily runs, 14 kept
-#   logical-backup-cold  (nfs-cold)  weekly copies, kept
+# NAS folders for the logical backup. Both volumes Retain, so deleting a claim
+# never deletes a backup.
+#   logical-backup-hot   (nfs-fast)  daily runs, 14 kept. Since 2026-11-04 it
+#     binds the static PV fast-data-logical-backup-hot
+#     (192.168.10.20:/volume2/k3s-fast/data-logical-backup-hot, made by hand;
+#     a PV is cluster-scoped, so the applier does not write it). Written here
+#     as it runs: a manifest that said nfs-hot made every apply of this
+#     directory conflict on spec.storageClassName (I65, 2026-12-08).
+#   logical-backup-cold  (nfs-cold)  weekly copies, kept; a dynamic claim
+#     (nfs-subdir: /volume1/k3s-cold/data-<claim>-<pv name>).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: logical-backup-hot
 spec:
   accessModes: [ReadWriteMany]
-  storageClassName: nfs-hot
+  storageClassName: nfs-fast
+  volumeName: fast-data-logical-backup-hot
   resources:
     requests:
       storage: 10Gi

@@ -8,7 +8,7 @@ people typed in, stored outside PostgreSQL and MinIO, that restores with
 |------|-------|
 | `bifrost_{prod,stg,dev}` schema `public` (strategy, trade, review, settings, watchlist …) | one dump per database |
 | Golden Source `journal`, `research`, `ops_feedback`, `raw_broker` | one dump per schema |
-| Daily runs, newest 14 kept | claim `data/logical-backup-hot` (nfs-hot) → NAS `/volume1/k3s-hot/data-logical-backup-hot-<pv>/daily/<UTC stamp>/` |
+| Daily runs, newest 14 kept | claim `data/logical-backup-hot` (nfs-fast, static PV `fast-data-logical-backup-hot`) → NAS `/volume2/k3s-fast/data-logical-backup-hot/daily/<UTC stamp>/` |
 | Weekly copies, kept | claim `data/logical-backup-cold` (nfs-cold) → NAS `/volume1/k3s-cold/data-logical-backup-cold-<pv>/weekly/<UTC stamp>/` |
 | Restore drill reports | `drills/` in the hot folder |
 
@@ -26,12 +26,12 @@ the Barman WAL archive, which lives on the same NAS; an offsite copy is open.
 
 ## Apply
 
-Not under Argo, like the rest of `k8s/data`:
-
-```bash
-kubectl apply -k k8s/data/logical-backup
-kubectl apply -f k8s/monitoring/bifrost-alerting-rules.yaml
-```
+Not under Argo, like the rest of `k8s/data`. The platform applier writes it:
+`plan_manifest` with the directory `k8s/data/logical-backup` (never a single
+file: only the directory's kustomization sets `namespace: data` and the hashed
+`logical-backup-scripts-<hash>` ConfigMap), then `apply_manifest`. The data
+namespace is tier C, so the apply is a card. The static PV of the hot claim is
+not in this directory (cluster scope).
 
 Prerequisite in Golden Source (run once as `postgres`): the app role `bifrost`
 cannot read two `journal` sequences owned by `analytics_writer`, and pg_dump
