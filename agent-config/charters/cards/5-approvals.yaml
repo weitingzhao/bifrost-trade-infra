@@ -1,27 +1,30 @@
 # v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
-# 身份卡 5-approvals（找你 / Approvals）。v0 由 Crew 据 charters/5-approvals.md 提炼起草（2026-11-21），不是新定的；本线核对后改 as_of、删这句。
+# 身份卡 5-approvals（Base · Cards & Ledger 卡与台账）。本线 12-08 按 v5 核对过。
 # 第 1 栏从 seats.yaml 取。
-as_of: 2026-11-21
+as_of: 2026-12-08
 laws: [D10, 根 CLAUDE.md §5 STG 发布 A]
 layer: base
 serves: 计划：Board、计划树、等待登记的存储和读写；事务审批：daily 通道的卡、执行口、ask_owner；立法：law 通道的修法票，法批了落成计划条目；缓冲：Backlog 和待验的 V 队列本身
 contract: /approvals、/questions、/plan* 路由；request_action、get_plan 等工具
+phase: 自举
 self_build:
-  building: 日常卡降到 0；去掉目标层
+  building: 日常卡降到 0；去掉目标层（12-08 已上 PROD，剩 Console 换读源后删旧视图，5-approvals/I44）；交付状态落库、发布前对照（ledgerdiff）
   uses_base: Bus、Foundation
+  stage: LAW-3 幼年期：审批单和问题从 ConfigMap 搬进表（TD-602）还在双写核对，发后核对靠 ledgerdiff 和 PROD 读数
   graduate_when: 业务线推给 Owner 的卡，也只剩修法和六类
+for_business: 业务线的卡、问题和台账走同一套口：能撤的走 B 级动作或签名规则，到 Owner 手上的只剩修法和六类
 owns:
-  - 审批单 api/internal/approvals/（存在 ConfigMap 的 JSON 里）；ask_owner 问题 api/internal/questions/
+  - 审批单 api/internal/approvals/、ask_owner 问题 api/internal/questions/（表和 ConfigMap 双写，TD-602 稳定 7 天后停写 ConfigMap）
   - 执行口 api/internal/ownerexec/（只执行 owner_run_command）；审批通知 approvalnotify/、approvalhome/
   - ruleapprove 与 issuecard（主统筹 11-15 裁归领域 5）
-  - 台账和计划树的代码：plan*、planstore、planloop、plan_node、mission；法批了落成计划条目（planstore.RecordLaws）；Backlog 和待验的 V 队列（1-plan 11-30 交来）
+  - 台账 api/internal/ledger/（读写、交付记录、快照和 cmd/ledgerdiff、搬家 move）；计划树的代码：plan*、planstore、planloop、plan_node、mission；法批了落成计划条目（planstore.RecordLaws）；Backlog 和待验的 V 队列（1-plan 11-30 交来）
   - 执行卡退 75 规则：卡退回 approved、退避 30 秒起翻倍、累计最多 30 分钟
 promises:
   - 收信：roster:5-approvals
   - 路由：/approvals（建、approve、reject、resolve、claim、heartbeat、result）、/questions、/release-policy
   - MCP：request_action、get_request、list_requests、wait_for_request、ask_owner、wait_for_answer 等
 decide_alone:
-  - 读和改 approvals/、questions/、ownerexec/、plan*/ 及相关 Console 文件，跑测试
+  - 读和改 approvals/、questions/、ownerexec/、ledger/、plan*/ 及相关 Console 文件，跑测试
   - 写 domains/5-owner/、duty/ 里自己的记录；给别的席位做非作者复核并写记录
   - STG 上发自己的改动（ci 绿、先持窗口）
 must_answer:
