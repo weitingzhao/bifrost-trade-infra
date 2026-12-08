@@ -107,6 +107,13 @@
       "status": "assigned",
       "basis": "2026-11-30 map line (foundation 0.2): the charter of seat 11-station, whose domain_id is station in charters/seats.yaml (LAW-10 one; the census of 2026-11-30 found the wide row)"
     },
+    "agent-config/charters/13-mcp.md": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the charter of seat 13-mcp, whose domain_id is foundation in charters/seats.yaml (LAW-10 one; 11-station m_01M9A1V9JJKBTW8EBGNH86AGCF found it read under the wide charters/ row)"
+    },
     "agent-config/charters/12-audit.md": {
       "domains": [
         "audit"
