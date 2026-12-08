@@ -933,6 +933,20 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): host metrics exporters"
     },
+    "scripts/k3s/install-kube-prometheus-stack.sh": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the monitoring stack's helm install and values go with k8s/monitoring to the metrics seat 8-3-metrics, which runs them (TD-618, TD-595; coordinator m_01M9ABC57MC6JBBMS2A75HGPCK); the rest of scripts/k3s stays compute's"
+    },
+    "scripts/k3s/values-kube-prometheus.yaml": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-08 map line (foundation 0.2): the monitoring stack's helm install and values go with k8s/monitoring to the metrics seat 8-3-metrics, which runs them (TD-618, TD-595; coordinator m_01M9ABC57MC6JBBMS2A75HGPCK); the rest of scripts/k3s stays compute's"
+    },
     "scripts/k3s": {
       "domains": [
         "compute"
