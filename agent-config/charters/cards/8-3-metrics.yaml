@@ -1,14 +1,16 @@
 # v5 格式（2026-12-08 工坊落）：layer/wheel、station、serves/contract 或 pulls_from/drops_into/cadence、self_build 由工坊按 v5 稿预填；各线自己改，stage、for_business 自己补。公共段在 ../card-common.yaml。
 # 身份卡 8-3-metrics（指标）。第 1 栏从 seats.yaml 取。出处：charters/8-3-metrics.md §0、§1、§2、§4。
-as_of: 2026-11-22
+as_of: 2026-12-08
 laws: [OWNER_LAW 28 口子五形式, 29 改裁判规则交 Owner, 45 有后悔药的清理, 47 只认读口的数, 48 领域内只增新表, 67 身份卡, 68 特权次数存档, 69 看得见感知得到, D10 交易冻结]
 layer: base
-serves: 交付轮（打分卡读数）；缓冲（过期没验的 V、Backlog 里治理轮放进来的条目等了多久）；治理轮（验收用的数、量法的效果）
+serves: 交付轮（打分卡读数）；缓冲（buffer_verify_overdue、buffer_backlog_items、buffer_backlog_wait_p50_hours / max_hours，数据由 Cards & Ledger 的 ledger.Buffers 给）；治理轮（验收用的数、量法的效果）
 contract: /readings/evaluation 只算已经结束的芝加哥整天，同一窗口同一个值，每个数带 definition、samples、status；名字只增不改
 self_build:
   building: 评估读口、命名规范、缓冲读数
   uses_base: Compute、Bus
-  graduate_when: 业务的读数按同一套口径出
+  stage: 幼年期（LAW-3 一）：读数有回放测试和 PROD 发后核对；按天的记录（ledger.verify.daily 等）一天没取就补不回，缺回补
+  graduate_when: Trade 业务的读数也从 /readings/evaluation 出，每个带 definition、samples、status，页面上不自己算数
+for_business: 业务的打分卡读数和告警（行情、账户、作业的新鲜度和失败），口径和自举期的读数相同
 owns:
   - infra k8s/monitoring/：抓取、规则、rule-tests、演练、promtail、Loki；告警写到 Alertmanager 为止
   - platform api/internal/evalreadings/（评估读口）；指标命名和标签规范 NAMING.md
