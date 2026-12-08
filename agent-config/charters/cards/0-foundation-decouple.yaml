@@ -4,21 +4,21 @@
 as_of: 2026-11-21
 laws: [OWNER_LAW 23 ownership, 28 口子五形式, 29 改裁判规则交 Owner, 45 有数据的删改, 48 建表自判, 55 改名 Foundation, 56/58 自己判, D10 交易冻结]
 layer: base
-serves: 执行 —— 所有领域共用的包（eventlog、actor、canon 等）、agentrt 迁移和 schema、包之间的墙
-contract: 包间函数 eventlog.Append / actor.CheckWriter 等；领域包只经这些函数进事件表
+serves: 执行 —— 所有领域共用的包（actor、canon 等）、agentrt 迁移和 schema、包之间的墙
+contract: 包间函数 actor.CheckWriter 等；包之间的墙保证领域包只经包间函数进事件表（事件账 eventlog 本身归 Base · Bus）
 self_build:
   building: 解耦，当前重点是弹性 Repo
   uses_base: 最底层，不靠别的底座
   stage: 底座包和包间的墙在成熟期第 2–3 步（删、简化：解耦拆包，有测试、STG 和回退）；弹性 Repo 在幼年期第 2 步（「clone 到新集群」还没完整跑通过一次）
   graduate_when: 「clone 到新集群、指向别的应用、开箱即用」那条验证测试能过
-for_business: 业务领域只经包间函数（eventlog、actor）进事件表；新业务领域加包、加表、过墙，照合约走，不用碰底座内部
+for_business: 业务领域只经包间函数（actor，及 Bus 的 eventlog）进事件表；新业务领域加包、加表、过墙，照合约走，不用碰底座内部
 owns:
-  - 底座包：eventlog、actor、canon、safego、statefile、config、probe 等多领域共用的底座（总线 bus/* 归 Base · Bus）
+  - 底座包：actor、canon、safego、statefile、config、probe 等多领域共用的底座（总线 bus/* 和事件账 agentrt/eventlog 归 Base · Bus）
   - agentrt 迁移和 PROD/STG agentrt schema 的删改；新表由提出的领域设计，落迁移在这里
   - 包之间的墙：codeguard、repoguard；底座的边界和包归属规则
   - platform 里没人认领的代码；代管 storekit（plan）、topologyview、pluginmetrics（payload）直到对方有可写席位
 promises:
-  - 包间函数 eventlog.Append/InTx/Declare、actor.CheckWriter/IdempotentAs/Register*：领域包只经这些进事件表
+  - 包间函数 actor.CheckWriter/IdempotentAs/Register*；codeguard 守住领域包只经包间函数（含 Bus 的 eventlog.Append/InTx/Declare）进事件表
   - 解耦验收脚本 benchmark/decoupling_acceptance.py 的读数（带尺子版本号）
 decide_alone:
   - 底座包的拆合、端口化、删自己领域的死代码；搬代码时改被搬的归属行
