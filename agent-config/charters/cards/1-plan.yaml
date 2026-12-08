@@ -21,6 +21,7 @@ owns:
   - Owner 的原话与议题簿：owner_said（owner-said:<transcript>）、owner_issue（owner-issue:<ISSUE-n>）；lawstore ownersaid.go、ownerissue.go；GET/POST /agentrt/owner-said、/owner-issues；MCP get_owner_said、get_owner_issues；Console「Owner's issues」「Law effect」；收集钩子 agent-config/claude/hooks/report-owner-said.js 的内容（钩子目录的接线归工坊）
   - 法的扫描：infra scripts/laws/（residual_scan.py：引用、影子规则、代码里 Owner 的话、过期编号、谁写进来的）；OWNER_LAW.md 由 render_owner_law.py 从名录生成
   - 治理文本里的规则写法：agent-config/CLAUDE.md、DESIGN_CONTRACTS.md、AGENT_FACTS.md、OWNER_EXEC.md、RATCHETS.md、TECH_DEBT.md 的依据写法（LAW-1 四：只写编号）
+  - 也坐 owner 领域（地图上 owner 那一块的归属由本线维护；不改任何写权限和法，主统筹 12-08 定）
 promises:
   - 收信：roster:1-plan
   - 路由：GET /laws、/owner-said、/owner-issues；POST /owner-said（收集钩子）、/owner-issues
