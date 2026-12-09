@@ -535,9 +535,19 @@ spec:
     # 2026-12-08 (3-4-verify-release-ci/I63 e): the Console's vitest suite in three
     # shards side by side on a run of every test; each clones the two commits this run
     # resolved and installs on its own, no shared workspace (sized with 6-compute).
-    # On a branch run, a reused run or with the console left out they run nothing.
+    # With the console left out they run nothing.
+    # when (2026-12-09): on a branch run or a reused run they make no Pod; they queued
+    # for 2 CPUs each to run nothing and held the run (ci-platform-j6tvn: test-console
+    # done at 205 s, the idle shards at 245 s). "" counts as "*", as in test-console.
     - name: test-console-shard-1
       timeout: 40m0s
+      when:
+        - input: $(tasks.changes.results.console-files)
+          operator: in
+          values: ["*", ""]
+        - input: $(tasks.reuse.results.reuse)
+          operator: notin
+          values: ["yes"]
       taskRef:
         name: bifrost-ci-platform-console-shard
       params:
@@ -561,6 +571,13 @@ spec:
           value: "3"
     - name: test-console-shard-2
       timeout: 40m0s
+      when:
+        - input: $(tasks.changes.results.console-files)
+          operator: in
+          values: ["*", ""]
+        - input: $(tasks.reuse.results.reuse)
+          operator: notin
+          values: ["yes"]
       taskRef:
         name: bifrost-ci-platform-console-shard
       params:
@@ -584,6 +601,13 @@ spec:
           value: "3"
     - name: test-console-shard-3
       timeout: 40m0s
+      when:
+        - input: $(tasks.changes.results.console-files)
+          operator: in
+          values: ["*", ""]
+        - input: $(tasks.reuse.results.reuse)
+          operator: notin
+          values: ["yes"]
       taskRef:
         name: bifrost-ci-platform-console-shard
       params:

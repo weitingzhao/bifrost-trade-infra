@@ -74,11 +74,12 @@ def git(cwd: Path, *args: str) -> str:
 # --- the pipeline's wiring -------------------------------------------------
 
 
-def test_no_task_is_skipped_so_the_reason_stays_succeeded():
+def test_only_the_console_shards_may_be_skipped():
+    # A run with a skipped task ends with reason Completed: readers go by status True.
     doc = yaml.safe_load(PIPELINE.read_text())
     assert "finally" not in doc["spec"]
     for task in doc["spec"]["tasks"]:
-        assert "when" not in task, task["name"]
+        assert ("when" in task) == task["name"].startswith("test-console-shard-"), task["name"]
 
 
 def test_the_run_says_its_scope_in_a_result():
@@ -971,6 +972,11 @@ def test_the_shards_run_exactly_when_test_console_leaves_vitest_to_them(tmp_path
         assert params["reuse"] == "$(tasks.reuse.results.reuse)"
         assert params["platform-commit"] == "$(tasks.clone.results.commit)"
         assert params["ui-commit"] == "$(tasks.clone-ui.results.commit)"
+        # A skipped shard makes no Pod, so this must let through every run whose vitest
+        # test-console leaves to the shards: "*" and, as its ${CONSOLE_FILES:-*}, "".
+        assert tasks[name]["when"] == [
+            {"input": "$(tasks.changes.results.console-files)", "operator": "in", "values": ["*", ""]},
+            {"input": "$(tasks.reuse.results.reuse)", "operator": "notin", "values": ["yes"]}]
     task = yaml.safe_load((PIPELINE.parent / "task-ci-platform-console-shard.yaml").read_text())["spec"]
     clone = task["steps"][0]["script"]
     gate = clone[clone.index("skip() {"):clone.index('user="${GIT_USERNAME:?}"')] + "echo shards-run\n"
@@ -994,6 +1000,7 @@ def test_the_shards_run_exactly_when_test_console_leaves_vitest_to_them(tmp_path
             console_out = run(guard + "\n" + split, files, modules)
             console_on = "console-" in console_out
             assert shards_run == (console_on and "console-splits" in console_out), (files, modules)
+            assert not shards_run or (files or "") in ("*", ""), (files, modules)
     assert "shards-run" in run(gate, "*", "*") and "shards-run" not in run(gate, "src/a.ts", "*")
     # The same guarantee as test-console's (test_console_gate): request equals limit equals workers.
     step = task["steps"][1]

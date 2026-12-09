@@ -134,7 +134,7 @@ def test_manifest_contract():
     # The infra copies of platform config/ are judged in ci-infra only (statics stage).
     assert 'check-ops-context' not in tasks
     for name in ('test-api', 'test-api-store', 'test-console', 'test-console-shard-1', 'test-console-shard-2', 'test-console-shard-3', 'code-health'):
-        assert 'when' not in tasks[name]
+        assert ('when' in tasks[name]) == name.startswith('test-console-shard-')
         assert {'name': 'reuse', 'value': '$(tasks.reuse.results.reuse)'} in tasks[name]['params']
     results = {r['name']: r['value'] for r in pipeline['results']}
     assert results['tested-by'] == '$(tasks.reuse.results.tested-by)'
