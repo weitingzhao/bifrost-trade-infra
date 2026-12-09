@@ -199,8 +199,15 @@ async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, e
   const state = readState(stateFile)
   const st = state[id] || {}
   const before = st.offset
-  const said = scan(transcriptPath, st, codex ? codexLine : claudeRecord)
+  let said = scan(transcriptPath, st, codex ? codexLine : claudeRecord)
+  // Once per transcript: messages queued during a turn were passed over until 2026-12-09, so the part already read is
+  // read again for those alone. The platform records a message once.
+  if (!codex && !st.queued) {
+    const had = new Set(said.map((m) => m.message_id))
+    said = [...scan(transcriptPath, {}, (l) => (l.includes('"queued_command"') ? claudeRecord(l) : null)).filter((m) => !had.has(m.message_id)), ...said]
+  }
   if (said.length === 0) {
+    if (!codex) st.queued = true
     state[id] = st
     writeState(stateFile, state)
     return { sent: 0, why: 'nothing new' }
@@ -234,6 +241,7 @@ async function reportOwnerSaid(payload, { fetchImpl = fetch, timeoutMs = 5000, e
       return { sent, why: err.message }
     }
   }
+  if (!codex) st.queued = true
   state[id] = st
   writeState(stateFile, state)
   return { sent }

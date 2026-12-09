@@ -61,10 +61,22 @@ async function main() {
   assert.equal(r.sent, 2)
   assert.deepEqual(calls.at(-1).body.messages.map((m) => [m.message_id, m.text]), [[u(21), '先别发'], [u(22), '看图']])
 
+  // a transcript read before 2026-12-09 sends its passed-over queued messages once, and only those; a failed post keeps them
+  const stateFile = path.join(tmp, '.cache', 'bifrost', 'owner-said.json')
+  const old = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+  delete old[id].queued
+  fs.writeFileSync(stateFile, JSON.stringify(old))
+  fail = true
+  r = await reportOwnerSaid({ transcript_path: transcript }, { fetchImpl, env })
+  assert.equal(r.sent, 0)
+  fail = false
+  r = await reportOwnerSaid({ transcript_path: transcript }, { fetchImpl, env })
+  assert.deepEqual(calls.at(-1).body.messages.map((m) => m.message_id), [u(21), u(22)])
+
   // nothing new: nothing sent
   r = await reportOwnerSaid({ transcript_path: transcript }, { fetchImpl, env })
   assert.equal(r.sent, 0)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 4)
 
   // a new message whose post fails is read again next time (positive control of "nothing new")
   fs.appendFileSync(transcript, line({ type: 'user', uuid: u(6), timestamp: '2026-11-25T13:05:00Z', origin: { kind: 'human' }, message: { content: '批了' } }))
