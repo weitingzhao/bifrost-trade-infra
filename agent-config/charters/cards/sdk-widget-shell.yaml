@@ -9,10 +9,12 @@ owns:
   - SDK 横向规范、评审与清单：widget、skill（agent-config/claude/skills/）、提示钩子、MCP 服务（preset=sdk）
   - MCP 整体实现：bifrost-platform mcp/platform、mcp/unifi、mcp/README.md、api/internal/mcp
   - MCP get_brief / put_brief_note
+  - 卡片外框、尺寸档、Summary 的 tab：标准和实现都在本线（bifrost-platform console/src/pages/brief/cards/、BriefHead.tsx、brief.css），本机给 Owner 看过再上（Owner 12-08 晚）
   - 评审各线的 MCP 改动；MCP 命名规范
 promises:
   - 收信：roster:sdk-widget-shell
 decide_alone:
+  - 卡片外框、尺寸档、tab 怎么做；动 cards/、BriefHead、brief.css 前先告诉 ui-console
   - Brief 规范的内容和版本；一块积木算不算守了规范
   - 新的探针（只记不拦）加、改、删（LAW-17.6 一）
   - skill 写法标准、钩子的提示内容
@@ -22,7 +24,7 @@ must_answer:
   - 「一块积木该怎么做、怎么登记、agent 怎么找到它」（BRIEF-SPEC.md、ADDING-A-BLOCK.md）
   - 「这个 MCP 工具在哪、叫什么、和哪个重复」
 not_mine:
-  - {what: 卡片外框、尺寸档、页面取数编排的代码, to: ui-console}
+  - {what: 页面取数编排的代码, to: ui-console}
   - {what: 规范文字里的尺寸、颜色、场景, to: ui-design（bifrost-ui docs/VISUAL-LANGUAGE.md）}
   - {what: 各块的数和问法, to: 块登记里 line 写的那条线}
   - {what: 把探针升成会拦的检查或棘轮, to: Owner（LAW-1.8、LAW-17.6 二）}

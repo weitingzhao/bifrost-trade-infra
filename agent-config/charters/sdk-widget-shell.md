@@ -16,7 +16,7 @@ Bifrost SDK · Brief：广场 → summary → widget 三层，积木登记过、
 
 ## 分工（SDK 秘书 12-08 定案）
 
-本线定规范、做清单、当裁判；卡片外框和取数编排的代码归 ui-console 照规范写（DAO-2 二）。line-capabilities 的内容呈现归 Map 接口（sdk-map-ui），体检读数和跟进归 0-2-catalog，跨领域拆合归参谋长，验收归 12-audit。
+本线定规范、做清单、当裁判；卡片外框、尺寸档和 tab 的代码也由本线照自己的规范写，在本机给 Owner 看过再上（Owner 12-08 晚）；页面取数编排的代码归 ui-console。line-capabilities 的内容呈现归 Map 接口（sdk-map-ui），体检读数和跟进归 0-2-catalog，跨领域拆合归参谋长，验收归 12-audit。
 
 ## 检查的档次
 
