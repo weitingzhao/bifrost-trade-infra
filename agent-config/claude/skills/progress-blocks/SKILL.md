@@ -12,17 +12,20 @@ description: >-
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
   Also how an interface line's area stands: map (地图怎么样), compute (算力够不够), station (工坊顺不顺),
   audit (验没验), law (立法怎么样), bus (信箱怎么样), foundation (底座怎么样), debt (欠着什么), each line's APIs and tools (按线找块).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v28 12-09
+  试点：CI 线（3-4-verify-release-ci）。 版本 v29 12-09
 ---
 
 # 用块回答进展
 
-版本 v28 12-09。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v29 12-09。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
 | 例行问题（CI 怎么样、服务用得怎样） | 拼地址、打开、切面板，然后停。一个数都不读 |
 | 自己干活要用数，或块答不了的「为什么」 | 调 `get_brief`（或后台标签开 `&as=text`），`b` 只写要用的那一两块 |
+| 扫很多页、看全系统 | 先 `get_brief preset=<页>` 读各页摘要，再把要紧的块用 `b=<块,块>` 读全 |
+| 判断一页、要派活 | 这一页的块全读：摘要每块只带三条例外，写不出自己漏了什么 |
+| 照一个数派单、删东西、报警 | 先到来源核这一个数（块末尾 `source` 写着是哪条读），再动手：页面数错时，读得再全也跟着错 |
 
 顺序：有话要说 → `put_brief_note` 拿 `note-<id>` → 拼地址 → 打开并切面板 → 对话里一行指路 → 停。没话要说就跳过第一步。
 
