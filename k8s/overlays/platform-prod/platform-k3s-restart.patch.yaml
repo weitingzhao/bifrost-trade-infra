@@ -1,0 +1,46 @@
+# The key of restart_k3s_service (question:296): accepted only by each node's bifrost-k3s-restart account, written by an Owner card.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-api
+spec:
+  template:
+    spec:
+      containers:
+        - name: platform-api
+          env:
+            - name: K3S_RESTART_SSH_DIR
+              value: /etc/bifrost/k3s-restart-ssh
+          volumeMounts:
+            - name: k3s-restart-ssh
+              mountPath: /etc/bifrost/k3s-restart-ssh
+              readOnly: true
+      volumes:
+        - name: k3s-restart-ssh
+          secret:
+            secretName: k3s-restart-ssh
+            defaultMode: 0400
+            optional: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-workers
+spec:
+  template:
+    spec:
+      containers:
+        - name: platform-api
+          env:
+            - name: K3S_RESTART_SSH_DIR
+              value: /etc/bifrost/k3s-restart-ssh
+          volumeMounts:
+            - name: k3s-restart-ssh
+              mountPath: /etc/bifrost/k3s-restart-ssh
+              readOnly: true
+      volumes:
+        - name: k3s-restart-ssh
+          secret:
+            secretName: k3s-restart-ssh
+            defaultMode: 0400
+            optional: true

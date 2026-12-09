@@ -42,6 +42,7 @@ patches:
   - path: harness-preview-console.patch.yaml
   - path: platform-agentd-deploy.patch.yaml
   - path: platform-gpu-poweroff.patch.yaml
+  - path: platform-k3s-restart.patch.yaml
   - path: platform-serviceaccount.patch.yaml
   - path: images-pull-always.patch.yaml
   - path: platform-workers-env.patch.yaml
