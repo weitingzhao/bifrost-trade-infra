@@ -5,10 +5,11 @@
 # (bifrost_nas_backup_rollup_*, node_textfile_mtime_seconds{host="nas"}, the CronJob
 # plugin-market-data/market-archive-replica) and node_textfile_scrape_error{host="nas"} was 1,
 # so applying it fires BifrostNasBackupRollupMissing (five sources), BifrostNasTextfileBroken
-# and BifrostMarketArchiveReplicaStale at once. Whether that state is the real one (no weekly
-# RAID5 copy) or the roll-up was never switched on is for the TD-444 owner to settle; apply this
-# file only then. Its own file so bifrost-host-rules.yaml can be applied without it.
-# Unit tests: rule-tests/nas-rollup.test.yaml.
+# and BifrostMarketArchiveReplicaStale at once. The roll-up was never switched on: TD-591 keeps it
+# parked and says when to reopen. Until then this file lives here, beside the roll-up, so applying
+# k8s/monitoring does not bring it along. Switching the roll-up on: move this file to
+# k8s/monitoring and its test to k8s/monitoring/rule-tests, and list it in kustomization.yaml.
+# Unit tests: nas-rollup.test.yaml here; they do not run while it is parked.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -30,7 +31,7 @@ spec:
     # drops out of rollup.conf together with its metrics still alerts. Labels are folded
     # to {source} so one source never gives two alerts. These are warnings: they reach the
     # Owner's phone only once the ntfy route regex in values-kube-prometheus.yaml names them
-    # (runbook §5.3, group 5). Unit tests: rule-tests/nas-rollup.test.yaml.
+    # (runbook §5.3, group 5). Unit tests: nas-rollup.test.yaml.
     - name: bifrost-nas-rollup
       rules:
         - alert: BifrostNasBackupRollupMissing

@@ -588,7 +588,7 @@
   - 逻辑备份另有 HDD 副本：`logical-backup` 每周把最新一次成功的 dump 带 SHA256SUMS 拷到 `logical-backup-cold`（nfs-cold，/volume1；ConfigMap logical-backup-scripts 的 backup.sh 第 164 行起）。
 - **影响**：SSD 那个卷整卷坏掉时，按时间点恢复（PITR）就没了，只能退到 HDD 上最新的每周逻辑备份，最多丢 7 天。单块 SSD 坏，RAID1 兜得住。
 - **为什么暂不开**：要装到 NAS 上，得有人以 root 进 NAS。这一步现在只有 Owner 在电脑前能做（集群外主机没有执行口，CAPABILITIES §4 第 1 条），而现有的每周逻辑冷备已经兜住了「SSD 整卷坏」这个最坏情况。
-- **修法**：集群外主机有了执行口之后，把 backup-rollup 装上 NAS（定时器加 textfile 读数），并应用 arc 那份清单（插件线）；告警在 infra 704da8df（`k8s/monitoring/bifrost-nas-rollup-rules.yaml`，指标线），跟着一起上线。
+- **修法**：集群外主机有了执行口之后，把 backup-rollup 装上 NAS（定时器加 textfile 读数），并应用 arc 那份清单（插件线）；告警在 infra 704da8df（`scripts/nas/backup-rollup/bifrost-nas-rollup-rules.yaml`，指标线；上线时搬回 k8s/monitoring），跟着一起上线。
 - **什么时候重开**：①集群外主机的执行口建成；②12-01 / 12-02 的恢复演练显示每周逻辑冷备不够用；③SSD 出现 SMART 告警或掉盘。三条满足任一条。
 - **防线**：上线后用告警 `bifrost_nas_backup_rollup_*` 判新鲜度；上线之前不设防线（没有机器读得到它）。
 
