@@ -625,9 +625,63 @@ function beatFor(vendor, payload, collector) {
   if (event === 'turn_end') {
     const usage = turnUsage(vendor, payload, thread)
     if (usage) body.usage = usage
+    const background = backgroundTasks(payload)
+    if (background) body.background = background
   }
   if (collector) body.identity = collector.identity(vendor, payload)
   return attachSidebar(body)
+}
+
+// What the session still has running in the background (8-4-cadence/I16), from the Stop input's background_tasks:
+// the whole list each turn_end, an empty one for none, undefined when the harness gave none (the platform then
+// keeps the last). Ids, descriptions and start times only. A shell task run with no description is described by its
+// command, which may hold a secret: it goes out as its type. The newest BACKGROUND_KEEP, so the beat stays under the
+// platform's 4 KiB.
+const BACKGROUND_KEEP = 8
+const BACKGROUND_TEXT = 80
+
+function backgroundTasks(payload) {
+  if (!Array.isArray(payload.background_tasks)) return undefined
+  const out = []
+  for (const t of payload.background_tasks) {
+    const id = t && typeof t.id === 'string' ? t.id.trim() : ''
+    if (!SIDEBAR_RE.test(id)) continue
+    const said = typeof t.description === 'string' ? t.description.replace(/\s+/g, ' ').trim() : ''
+    const command = typeof t.command === 'string' ? t.command.replace(/\s+/g, ' ').trim() : ''
+    const type = typeof t.type === 'string' && /^[a-zA-Z][a-zA-Z _-]{0,31}$/.test(t.type) ? t.type : 'task'
+    const cut = said.replace(/… \[\+\d+ chars\]$/, '')
+    // With no command beside it, a shell's description cannot be told from one. The harness may drop a command's
+    // leading "cd ... &&" when it describes the task by it, so a part of the command is the command too.
+    const isCommand = type === 'shell' && (!command || command.includes(cut))
+    const task = { id, description: [...(!said || isCommand ? type : redacted(said) || type)].slice(0, BACKGROUND_TEXT).join('') }
+    const at = backgroundStart(payload, id)
+    if (at) task.started_at = at
+    out.push(task)
+  }
+  return out.sort((a, b) => (b.started_at || '').localeCompare(a.started_at || '')).slice(0, BACKGROUND_KEEP)
+}
+
+/** Text with anything shaped like a secret replaced; '' when the one redactor (report-owner-said.js) is not here. */
+function redacted(text) {
+  try {
+    return require('../claude/hooks/report-owner-said.js').redact(text)
+  } catch {
+    return ''
+  }
+}
+
+/** When a background task began: its output file's birth, in the harness's folder for this session; '' when it is not there. */
+function backgroundStart(payload, id) {
+  const transcript = typeof payload.transcript_path === 'string' ? payload.transcript_path : ''
+  if (!transcript || typeof process.getuid !== 'function') return ''
+  const root = process.env.BIFROST_TASKS_ROOT || `/private/tmp/claude-${process.getuid()}`
+  const file = path.join(root, path.basename(path.dirname(transcript)), path.basename(transcript, '.jsonl'), 'tasks', `${id}.output`)
+  try {
+    const ms = fs.lstatSync(file).birthtimeMs
+    return ms > 0 ? new Date(ms).toISOString() : ''
+  } catch {
+    return ''
+  }
 }
 
 // The session's used tokens (thread-usage.js), on turn_end only. Its read gets at most

@@ -984,8 +984,45 @@ function spawnedFromFindsOtherProfileFolder() {
   }
 }
 
+// Origin: 2026-12-09, 8-4-cadence/I16: the Board shows what a line's session left running in the background.
+function backgroundListed() {
+  const root = path.join(tmp, 'tasks-root')
+  process.env.BIFROST_TASKS_ROOT = root
+  const dir = path.join(root, 'x', CLAUDE_ID, 'tasks')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'b1.output'), '')
+  const stop = background_tasks => beatFor('claude', claude('Stop', { background_tasks })).background
+  const bell = { id: 'b1', type: 'shell', status: 'running', description: '重挂\n门铃', command: 'npx doorbell --token s3cret' }
+  const [one] = stop([bell])
+  assert.deepEqual([one.id, one.description], ['b1', '重挂 门铃'])
+  assert.ok(Math.abs(Date.now() - Date.parse(one.started_at)) < 60_000)
+  // No description: the harness describes it by its command, which is never sent.
+  for (const description of [bell.command, `${bell.command.slice(0, 42)}… [+9 chars]`, '']) {
+    const [t] = stop([{ ...bell, id: 'b2', description }])
+    assert.deepEqual(t, { id: 'b2', description: 'shell' })
+  }
+  assert.equal(JSON.stringify(stop([bell, { ...bell, id: 'b2', description: bell.command }])).includes('s3cret'), false)
+  // 12-09, 11-station: a doorbell run as "cd ... && npx ..." was described as "npx ...".
+  assert.equal(stop([{ id: 'b5', type: 'shell', command: 'cd /x && npx y --token s3cret', description: 'npx y --token s3cret' }])[0].description, 'shell')
+  assert.equal(stop([{ ...bell, description: 'login password: hunter22' }])[0].description, 'login password: [redacted]')
+  assert.equal(stop([{ id: 'b3', type: 'shell', description: 'npx x' }])[0].description, 'shell')
+  assert.equal(stop([{ id: 'b4', type: 'subagent', description: 'review the diff' }])[0].description, 'review the diff')
+  // None running is an empty list, which clears the last; a harness that gave no list leaves it.
+  assert.deepEqual(stop([]), [])
+  assert.equal(stop(undefined), undefined)
+  assert.equal(stop('b1'), undefined)
+  assert.equal(beatFor('claude', claude('PreToolUse', { background_tasks: [bell] })).background, undefined)
+  // An id the platform would refuse the whole list for is left out; long lists and texts stay under the beat's 4 KiB.
+  assert.deepEqual(stop([null, {}, { ...bell, id: 'a b' }, bell]).map(t => t.id), ['b1'])
+  const many = stop(Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, type: 'shell', description: '字'.repeat(300) })))
+  assert.equal(many.length, 8)
+  assert.ok(Buffer.byteLength(JSON.stringify(many)) < 3000)
+  delete process.env.BIFROST_TASKS_ROOT
+}
+
 async function main() {
   mapping()
+  backgroundListed()
   hookList()
   skillsNamed()
   versionsAndCheckouts()
