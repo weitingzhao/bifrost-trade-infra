@@ -205,6 +205,55 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): auto mode rules are the Owner's (one of the six classes)"
     },
+    "agent-config/claude/hooks/block-standard-hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/hooks/ledger-stop-hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/hooks/progress-ask-hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/hooks/test_block_standard_hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/hooks/test_ledger_stop_hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/hooks/test_progress_ask_hint.py": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
+    "agent-config/claude/skills": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-09 workshop (station): skill text and the hint hooks' text are SDK · Architecture's since 2026-12-08 (seat sdk-widget-shell, domain ui; cards/11-station.yaml not_mine); the wide agent-config/claude row sent their letters to the workshop"
+    },
     "agent-config/claude/skills/map-readings": {
       "domains": [
         "foundation"
