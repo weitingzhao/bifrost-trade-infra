@@ -7,6 +7,12 @@
 # platform-workers' memory limit is PROD's too: at the base 512Mi its working set
 # peaked at 511Mi and it restarted about 82 times in seven days (OOMKilled,
 # 2026-12-02); PROD's workers peaked at 830Mi in the same week.
+# CPU (2026-12-08, 6-compute): both containers sat under the base 1-core limit
+# throttled in ~44% of CFS periods over seven days (CPUThrottlingHigh 160 times),
+# while their 5m-rate P95 was 0.55 (api) and 0.61 (workers) cores: Go bursts past
+# the quota and waits. PROD dropped the CPU limit for the same reason (incident #63,
+# platform-api-memory.patch.yaml). Same here: no CPU limit, requests at the
+# measured P95 so the scheduler counts what they use.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,8 +33,10 @@ spec:
         - name: platform-api
           resources:
             requests:
+              cpu: 550m
               memory: 160Mi
             limits:
+              cpu: null
               memory: 1536Mi
 ---
 apiVersion: apps/v1
@@ -51,9 +59,10 @@ spec:
         - name: platform-api
           resources:
             requests:
-              cpu: 125m
+              cpu: 600m
               memory: 512Mi
             limits:
+              cpu: null
               memory: 1536Mi
 ---
 apiVersion: apps/v1
