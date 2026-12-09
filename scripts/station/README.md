@@ -22,6 +22,17 @@ preflight 只看命令原文，不跑命令、不算变量。下面几条都是�
 
 Claude 还有一道自己的安全检查，不是 preflight：`rm` 的目标是没加保护的变量会被拦，写成 `"${N:?}"/…` 或字面路径（11-22，Station）。
 
+## Claude 桌面应用要重启（升级，或重启 Mac）
+
+应用一退，所有会话的门铃都断；断了门铃的会话收不到信，要有人发一句话才醒。应用里的定时任务如果到点时应用关着，下次打开会补跑，所以用它叫醒大家：
+
+1. 清点：`python3 bifrost-trade-infra/scripts/station/restart-check.py before`，打印一页（谁在干活、连 Mac 一起重启会丢什么），并记下谁挂着门铃。
+2. 在应用里建一次性的定时任务（`create_scheduled_task`，`fireAt` 定在 10 分钟后），内容是 `restart-check.py prompt` 打印的那一段。
+3. Owner 在 10 分钟内退出应用，再打开。到点没退出也没事：任务查到没人断线，说一句就停。
+4. 任务用 `restart-check.py after` 查谁断了，逐个发消息叫起来重挂，5 分钟后再查一遍。
+
+没计划的重启（崩溃、断电）没有第 2 步：打开应用后在任何一个会话说一句「叫醒大家」，它照第 4 步做。
+
 ## 格式 `station.requires/v1`
 
 每个领域一份，叫 `admission.yaml`，放在它描述的代码旁边（合入的在 `scripts/landing/admission.yaml`），内容归那个领域，由它自己改、自己对账。归属表里它那一行写 `"self": "<repo>:<path>"` 指过去；地图每轮读进来，从 `/catalog/domain` 和 `?task=` 给出去（地图线的默认，Station 同意，11-22）。Station 只管格式，和本目录的查、自查两个命令。
