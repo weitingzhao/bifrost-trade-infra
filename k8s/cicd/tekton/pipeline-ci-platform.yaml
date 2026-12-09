@@ -57,6 +57,12 @@ spec:
     # the commit that ran every module as a full pass (platform evidence.EveryModule).
     - name: run-modules
       value: $(tasks.changes.results.run-modules)
+    # Record-only checks (LAW-17 six): the platform keeps each check-<name> result
+    # in the commit's evidence row (runfacts, predicate.checks); none fails the run.
+    - name: check-ui-blocks-tests
+      value: $(tasks.ui-blocks.results.tests)
+    - name: check-mcp-tests
+      value: $(tasks.test-mcp.results.outcome)
   params:
     - name: revision
       type: string
@@ -612,6 +618,9 @@ spec:
       taskSpec:
         workspaces:
           - name: source
+        results:
+          - name: tests
+            description: passed or failed (the probes' own tests, scripts/ui-blocks/test_*.py), or not-run
         steps:
           - name: measure
             image: python:3.11-slim-bookworm
@@ -622,6 +631,23 @@ spec:
               python3 bifrost-platform/scripts/ui-blocks/scan.py
               python3 bifrost-platform/scripts/ui-blocks/gen_catalog.py \
                 --check bifrost-trade-infra/agent-config/claude/skills/progress-blocks/catalog.md
+          # The probes' own tests, each with a case it must catch (sdk-map-ui,
+          # 12-08: every probe made to report nothing turned its test red). A
+          # check, not a gate (LAW-17 six): the outcome goes to the run's
+          # check-ui-blocks-tests result and the commit's evidence row
+          # (predicate.checks); a red fails nothing. About half a second.
+          - name: tests
+            image: python:3.11-slim-bookworm
+            onError: continue
+            workingDir: $(workspaces.source.path)
+            script: |
+              #!/bin/sh
+              printf not-run > "$(results.tests.path)"
+              if python3 -m unittest discover -s bifrost-platform/scripts/ui-blocks -p 'test_*.py'; then
+                printf passed > "$(results.tests.path)"
+              else
+                printf failed > "$(results.tests.path)"
+              fi
     # A probe, not a gate (LAW-17 six; LANE-CI-MCPTESTS): the MCP server's own tests
     # (mcp/platform, node --test), which no CI task ran before 2026-12-06 (c3560ac00
     # turned them red on main and nobody saw). It runs them and writes the outcome; a
