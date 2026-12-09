@@ -471,10 +471,13 @@ def main(argv=None):
     if a.watch_executor:
         return 0 if watch_executor(pathlib.Path(a.watch_executor), a.task, a.to, session) else 1
     task_list, inbox = results([
-        {'tool': 'list_tasks', 'args': {'state': 'all'}},
+        {'tool': 'list_tasks', 'args': {'state': 'open'}},
         {'tool': 'wait_for_messages', 'args': {'timeout_seconds': 0, 'detail': 'full'}},
     ], session)
     tasks, msgs = task_list['tasks'], inbox['messages']
+    # Only relaying a result needs closed tasks (returned, already delivered); the whole list is far larger.
+    if any(m.get('type') == 'deliver' for m in msgs):
+        tasks = result({'tool': 'list_tasks', 'args': {'state': 'all'}}, session)['tasks']
     queued = sorted((t for t in tasks if t['to'] == f'thread:{session}' and t['state'] == 'queued'),
                     key=lambda t: t.get('position') or 0)
     orders = [{**t, 'message_id': t['task_id']} for t in queued]

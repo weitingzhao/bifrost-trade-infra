@@ -352,6 +352,8 @@ class Desk(unittest.TestCase):
             # 2026-12-03: each read used to spawn another node/MCP server through mcp-call.mjs.
             self.assertEqual(len(calls), 1, 'both reads share one MCP process')
             self.assertEqual([call['tool'] for call in calls[0]], ['list_tasks', 'wait_for_messages'])
+            # 11-station/I80: the whole task list was read every two minutes, 89 KB each, 2343 times a week.
+            self.assertEqual(calls[0][0]['args'], {'state': 'open'})
             self.assertFalse(list(pathlib.Path(t).glob('codex-w-*')))
             self.assertTrue((pathlib.Path(t) / 'work-desk' / 'session').read_text().startswith('local_'))
 
