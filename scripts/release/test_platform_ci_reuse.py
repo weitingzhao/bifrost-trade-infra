@@ -148,9 +148,7 @@ def test_manifest_contract():
         {'pipelineTaskName': 'reuse', 'serviceAccountName': 'tekton-platform-ci-reuse'}]
     rbac = list(yaml.safe_load_all((directory / 'rbac-platform-ci-reuse.yaml').read_text()))
     assert all(d['metadata']['namespace'] == 'cicd' for d in rbac)
-    # Read only (the wall rbac.tekton_platform_ci_reuse.read_only); taskruns since 2026-12-09, for the landing's
-    # refusal to name the failed tasks (land-b2fn4).
-    assert rbac[1]['rules'] == [{'apiGroups': ['tekton.dev'], 'resources': ['pipelineruns', 'taskruns'], 'verbs': ['get', 'list']}]
+    assert rbac[1]['rules'] == [{'apiGroups': ['tekton.dev'], 'resources': ['pipelineruns'], 'verbs': ['get', 'list']}]
 
 
 def test_infra_ci_takes_no_allow_list():

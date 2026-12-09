@@ -12,8 +12,7 @@ metadata:
   namespace: cicd
 rules:
   - apiGroups: [tekton.dev]
-    # taskruns: the landing's refusal names the tasks that failed in the run (2026-12-09, land-b2fn4).
-    resources: [pipelineruns, taskruns]
+    resources: [pipelineruns]
     verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
