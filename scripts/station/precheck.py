@@ -7,13 +7,15 @@ fetched first). Exits 1 when the landing would refuse, 0 otherwise, and prints t
 The Change-Id and guard-path checks are not copies: they are the land script's own functions, read out of
 k8s/cicd/tekton/pipeline-land.yaml of the infra this file sits in and executed here (the way test_land.py
 loads them). The guard paths come from agent-config/release-policy/paths.json, the file the signed policy
-is made from. What this cannot run (the commit's CI in the cluster) it says so; see scripts/landing/admission.yaml.
+is made from. For bifrost-platform it also runs the code-health ratchet (code_health below).
+What this cannot run (the commit's CI in the cluster) it says so; see scripts/landing/admission.yaml.
 """
 import json
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -53,6 +55,48 @@ def repo_name(checkout):
     return re.sub(r'\.git$', '', url.rstrip('/').rsplit('/', 1)[-1])
 
 
+CODE_HEALTH = 'agent-config/scripts/code-health'
+
+
+def code_health(checkout, repo, sha, names):
+    """What CI's code-health step says of the commit: [] when it passes, else one refuse (or a warn when it could not run).
+
+    The scan and its baselines come from the infra commit that the commit's own bifrost.units.yaml pins, as in CI.
+    Infra's main has lower baselines than the pin (2026-12-09: 130 against 131), so using them refuses what CI accepts.
+    The hits it lists are those in names, the files the push changes. It scans a throwaway
+    clone of the commit: the checkout's uncommitted files are not what lands.
+    """
+    def cannot(why):
+        return [('warn', 'code-health', f'没查成（{why}），合入时 CI 照样会查')]
+
+    units = git(checkout, 'show', f'{sha}:bifrost.units.yaml', check=False)
+    try:
+        pin = yaml.safe_load(units.stdout)['pins']['bifrost-trade-infra']['commit'] if not units.returncode else ''
+    except (yaml.YAMLError, KeyError, TypeError):
+        pin = ''
+    if not pin:
+        return cannot('bifrost.units.yaml 里读不到钉住的 infra 提交')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        tar = subprocess.run(['git', '-C', str(INFRA), 'archive', pin, CODE_HEALTH], capture_output=True)
+        if tar.returncode:
+            return cannot(f'本地 infra 没有 {pin[:12]}')
+        subprocess.run(['tar', '-x', '-C', tmp], input=tar.stdout, check=True)
+        src = git(checkout, 'rev-parse', '--show-toplevel').stdout.strip()
+        git(root, 'clone', '-q', '--shared', '--no-checkout', src, str(root / repo))
+        git(root / repo, 'checkout', '-q', '--detach', sha)
+        r = subprocess.run(['bash', str(root / CODE_HEALTH / 'scan.sh'), '--root', tmp, '--repo', repo],
+                           capture_output=True, text=True)
+    if r.returncode == 0:
+        return []
+    lines = r.stderr.splitlines()
+    over = [line for line in lines if line.startswith('code-health: ') and ' increased (' in line]
+    if not over:
+        return cannot((lines or ['scan.sh 没有输出'])[-1])
+    hits = [f'  {line}' for line in lines if line.split(':', 1)[0] in names]
+    return [('refuse', 'code-health', '\n'.join(over + hits))]
+
+
 def check(checkout, commit='HEAD', fetch=True):
     """[(level, requirement id, sentence)] for the commits origin/main..commit; level is refuse or warn."""
     fn = land_functions()
@@ -79,6 +123,8 @@ def check(checkout, commit='HEAD', fetch=True):
         out.append(('refuse', 'no-d10-paths', f'{hit} 是交易执行守卫路径（no_d10_paths），这条路不收'))
     if commits and git(checkout, 'merge-tree', '--write-tree', 'origin/main', sha, check=False).returncode:
         out.append(('refuse', 'no-overlap', '和最新 origin/main 有冲突，合入时 Gitea rebase 不过去：在最新 main 上重做'))
+    if commits and repo == 'bifrost-platform':
+        out.extend(code_health(checkout, repo, sha, names))
     if repo == 'bifrost-trade-infra' and any(n.startswith('agent-config/') for n in names):
         out.append(('warn', 'agent-config-auto-mode', '推 agent-config/ 时 auto mode 有时会拦：照常推 ready/，被拦就停下报给主统筹，不绕'))
     return sha, out
@@ -93,7 +139,7 @@ def main(argv):
         print(f'[{ {"refuse": "会被拒", "na": "不适用"}.get(level, "提醒") }] {rid}: {text}')
     if any(level == 'na' for level, _, _ in found):
         return 0
-    print('[没查] ci-green-on-current-main: 集群里的 CI 这里跑不了，推之前本地跑改动目录的测试（howto.py land 的 ci_red）')
+    print('[没查] ci-green-on-current-main: CI 的其余检查这里跑不了，推之前本地跑改动目录的测试（howto.py land 的 ci_red）')
     refused = any(level == 'refuse' for level, _, _ in found)
     if not refused:
         print(f'推：git -C {checkout} push origin {sha}:refs/heads/ready/<名字>')
