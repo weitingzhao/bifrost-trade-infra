@@ -54,6 +54,14 @@ class BlockStandardHint(unittest.TestCase):
         self.assertIsNotNone(self.run_hint(self.ts, session='s2'))
         self.assertIsNone(self.run_hint(self.ts, session='s2'))
 
+    def test_names_a_block_in_no_summary(self):
+        # Origin: 2026-12-09, sdk-widget-shell/I40: blocks in no summary rose 17 to 26 in a day, all new, and nothing
+        # said so while they were written.
+        self.assertNotIn('Summary', self.run_hint(self.ts, session='s4') or '')
+        with open(os.path.join(self.top, 'scripts/ui-blocks/scan.py'), 'a') as f:
+            f.write("def blocks_no_summary(registry, path):\n    return [(path, 1, b['line'] + ': ' + b['id']) for b in registry['blocks'] if b['id'] == 'x-ok']\n")
+        self.assertIn('x-ok（x-line）：出现在某个 Summary 上', self.run_hint(self.ts, session='s5'))
+
     def test_registry_edit_names_the_blocks_in_the_written_text(self):
         out = self.run_hint(os.path.join(self.top, 'console/ui-blocks.json'), '"id": "y-guess"', session='s3')
         self.assertIn('y-guess（y-line）', out)

@@ -25,7 +25,7 @@ SCANNER = 'scripts/ui-blocks/scan.py'
 WHAT = {
     'S': 'S 档', 'card': '卡片摘要（summary）', 'line': '归属的线', 'ask': '提问（ask）',
     'tab': 'tab 短名（≤14 字符，登记里写 tab）', 'own-card': '自己的卡面（模块 card: true）',
-    'big': '比 S 大的档、由自己的卡画', 'in-summary': '出现在某个 Summary 上', 'ask-said': '提问来自真实提问（ask_source: said）',
+    'big': '比 S 大的档、由自己的卡画', 'in-summary': '出现在某个 Summary 上（都不该放就写 no_summary：为什么）', 'ask-said': '提问来自真实提问（ask_source: said）',
 }
 
 
@@ -73,6 +73,12 @@ def misses(top, ids):
         line, block = head.split('/', 1)
         if block in ids:
             out.setdefault(block, (line, []))[1].append(clause)
+    # In no summary and no reason said (BRIEF-SPEC S8): the scanner counts it apart from the standard's clauses.
+    if hasattr(scan, 'blocks_no_summary'):
+        for _, _, ref in scan.blocks_no_summary(json.load(open(path)), path):
+            line, block = ref.split(': ', 1)
+            if block in ids:
+                out.setdefault(block, (line, []))[1].append('in-summary')
     return out
 
 
