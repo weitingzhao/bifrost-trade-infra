@@ -71,12 +71,15 @@ prometheus:
     # janitor had been failing for 43 hours and 5,900 finished pods stood in cicd).
     # The card patched the Prometheus object; this file says the same so the next
     # helm upgrade does not put 2Gi back.
+    # cpu limit 1 -> 4 (2026-12-09, compute line m_01M9E0WZP0): at 1 core 10% of its
+    # periods over 6 hours were throttled, and the compute overview's 7-day queries, six at
+    # a time, ran past the platform's 10-second client timeout. ubt-k3s-01 has the room.
     resources:
       requests:
         cpu: 200m
         memory: 2Gi
       limits:
-        cpu: "1"
+        cpu: "4"
         memory: 6Gi
 
 grafana:
