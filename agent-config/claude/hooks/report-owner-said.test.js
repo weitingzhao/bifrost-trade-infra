@@ -52,10 +52,19 @@ async function main() {
     [u(4), '继续推', id, env.CLAUDE_CODE_HOST_SESSION_ID],
   ])
 
+  // 2026-12-09 (m_01M9EG5SY4): what he types during a turn is a queued_command attachment; a peer's or a task's is not his
+  const q = (n, kind, prompt, extra = {}) => line({ type: 'attachment', uuid: u(n), timestamp: `2026-12-09T22:49:${n}Z`, isSidechain: false, attachment: { type: 'queued_command', commandMode: 'prompt', prompt, origin: { kind } }, ...extra })
+  fs.appendFileSync(transcript, q(21, 'human', '先别发') + q(22, 'human', [{ type: 'image', source: {} }, { type: 'text', text: '看图' }]) +
+    q(23, 'peer', 'the human said so') + q(24, 'task-notification', 'done') + q(25, 'human', '旁支', { isSidechain: true }) +
+    line({ type: 'attachment', uuid: u(26), timestamp: '2026-12-09T22:49:26Z', attachment: { type: 'file', prompt: 'x', origin: { kind: 'human' } } }))
+  r = await reportOwnerSaid({ transcript_path: transcript }, { fetchImpl, env })
+  assert.equal(r.sent, 2)
+  assert.deepEqual(calls.at(-1).body.messages.map((m) => [m.message_id, m.text]), [[u(21), '先别发'], [u(22), '看图']])
+
   // nothing new: nothing sent
   r = await reportOwnerSaid({ transcript_path: transcript }, { fetchImpl, env })
   assert.equal(r.sent, 0)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
 
   // a new message whose post fails is read again next time (positive control of "nothing new")
   fs.appendFileSync(transcript, line({ type: 'user', uuid: u(6), timestamp: '2026-11-25T13:05:00Z', origin: { kind: 'human' }, message: { content: '批了' } }))

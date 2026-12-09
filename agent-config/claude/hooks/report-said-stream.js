@@ -9,7 +9,8 @@
  * call never waits on the network. The child reads the transcript from where the last run stopped (offset kept
  * in ~/.cache/bifrost/said-stream.json) and posts the new lines to POST /api/v1/agentrt/said-stream, which keeps
  * the last lines of each session in memory only. A line is:
- *   user text        the human's typed text (origin.kind human), <system-reminder> blocks cut
+ *   user text        the human's typed text (origin.kind human), also what is typed during a turn (a queued_command
+ *                    attachment), <system-reminder> blocks cut
  *   assistant text   the reply's text parts (thinking is not sent: it is mostly a signature, never text to read)
  *   tool_use         the tool's name and a short form of its input
  *   tool_result      the first part of what the tool answered
@@ -24,7 +25,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { redact, token } = require('./report-owner-said.js')
+const { ownerText, redact, token } = require('./report-owner-said.js')
 
 const DEFAULT_URL = 'http://192.168.10.73:30876' // bifrost-platform-prod platform-api NodePort
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -95,6 +96,11 @@ function linesOf(rec) {
     const line = { id: `${rec.uuid}:${i}`, at: rec.timestamp, role, kind, text: t }
     if (r !== String(text || '')) line.redacted = true
     out.push(line)
+  }
+  if (rec.type === 'attachment') {
+    push(0, 'user', 'text', ownerText(rec))
+    if (out[0] && out[0].text.includes('[redacted')) out[0].redacted = true // ownerText had replaced it already
+    return out
   }
   if (rec.type === 'user') {
     if (typeof c === 'string') {
@@ -213,7 +219,7 @@ function scan(file, st, codex = false) {
       const lines = (carry + buf.toString('utf8', 0, n)).split('\n')
       carry = lines.pop()
       for (const line of lines) {
-        if (codex ? !line.includes('"type":"response_item"') : !line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue
+        if (codex ? !line.includes('"type":"response_item"') : !line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('"queued_command"')) continue
         try {
           out.push(...(codex ? codexLinesOf : linesOf)(JSON.parse(line)))
         } catch {

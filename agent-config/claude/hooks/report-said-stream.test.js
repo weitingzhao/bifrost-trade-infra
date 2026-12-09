@@ -66,6 +66,13 @@ const env = { ...process.env, CLAUDE_CODE_HOST_SESSION_ID: 'local_6ab1ad67-09a8-
   assert.equal(r.sent, 1)
   assert.equal(calls[calls.length - 1].body.lines[0].text, 'next')
 
+  // m_01M9EG5SY4 (2026-12-09): what the human types during a turn is a queued_command attachment; a task's note is not.
+  const queued = (n, kind, prompt) => line({ type: 'attachment', uuid: u(n), timestamp: at, attachment: { type: 'queued_command', prompt, origin: { kind } } })
+  fs.appendFileSync(transcript, queued(31, 'human', 'wait, password=hunter2hunter2') + queued(32, 'task-notification', 'done'))
+  r = await reportSaidStream({ transcript_path: transcript }, { fetchImpl, env })
+  assert.equal(r.sent, 1)
+  assert.deepEqual([calls.at(-1).body.lines[0].role, calls.at(-1).body.lines[0].text, calls.at(-1).body.lines[0].redacted], ['user', 'wait, password=[redacted]', true])
+
   // Turned off: nothing read, nothing sent.
   r = await reportSaidStream({ transcript_path: transcript }, { fetchImpl, env: { ...env, BIFROST_SAID_STREAM: '0' } })
   assert.equal(r.why, 'off')

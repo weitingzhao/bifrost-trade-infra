@@ -7,7 +7,9 @@
  *
  * On every Stop the transcript is read from where the last run stopped (offset kept in ~/.cache/bifrost/owner-said.json).
  * A record is the Owner's own words when it is a user record whose origin.kind is "human": a peer session's message
- * (origin.kind "peer", isMeta), a summary's continuation (no origin), a tool result and a side chain are not his. The
+ * (origin.kind "peer", isMeta), a summary's continuation (no origin), a tool result and a side chain are not his. What
+ * he types while the session is in a turn is no user record: the host keeps it as an attachment of type queued_command
+ * with the same origin, and it counts too (2026-12-09: none of these had been collected). The
  * text is his typed text: string content, or the text parts of a list, with the host's <system-reminder> blocks cut.
  * Each message goes once (the platform keys it by the record's uuid), to POST /api/v1/agentrt/owner-said, where the
  * legislation line classifies it (LAW-1 four). Anything shaped like a secret is replaced before it leaves the machine
@@ -87,11 +89,14 @@ function redact(text) {
   return out
 }
 
-/** The Owner's typed text of a user record, or '' when the record is not his. */
+/** The Owner's typed text of a user record or of a message queued during a turn, or '' when the record is not his. */
 function ownerText(rec) {
-  if (!rec || rec.type !== 'user' || rec.isMeta || rec.isSidechain) return ''
-  if (!rec.origin || rec.origin.kind !== 'human') return ''
-  const c = rec.message && rec.message.content
+  if (!rec || rec.isMeta || rec.isSidechain) return ''
+  const queued = rec.type === 'attachment' && rec.attachment && rec.attachment.type === 'queued_command' ? rec.attachment : null
+  if (!queued && rec.type !== 'user') return ''
+  const origin = (queued || rec).origin
+  if (!origin || origin.kind !== 'human') return ''
+  const c = queued ? queued.prompt : rec.message && rec.message.content
   let text = ''
   if (typeof c === 'string') text = c
   else if (Array.isArray(c)) text = c.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n')
@@ -118,7 +123,7 @@ function codexRecord(rec) {
 }
 
 function claudeRecord(line) {
-  if (!line.includes('"type":"user"') || !line.includes('"human"')) return null
+  if (!line.includes('"human"') || (!line.includes('"type":"user"') && !line.includes('"queued_command"'))) return null
   const rec = JSON.parse(line)
   const text = ownerText(rec)
   return text && UUID.test(rec.uuid || '') && rec.timestamp ? { message_id: rec.uuid, said_at: rec.timestamp, text } : null
