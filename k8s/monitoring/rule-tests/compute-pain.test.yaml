@@ -83,6 +83,11 @@ tests:
         values: '1x720'
       - series: 'kube_pod_status_phase{namespace="cicd",pod="ci-platform-abcde-test-pod",phase="Running"}'
         values: '1x720'
+      # 2026-12-09 12:43 CT: a Prometheus restart left its own pod with two series, old uid and new, and the join failed.
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="prometheus-0",phase="Running",uid="old"}'
+        values: '1x720'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="prometheus-0",phase="Running",uid="new"}'
+        values: '1x720'
     alert_rule_test:
       - eval_time: 2h50m
         alertname: ComputePainDbGuestLoad

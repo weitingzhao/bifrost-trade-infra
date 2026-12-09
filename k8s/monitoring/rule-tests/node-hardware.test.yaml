@@ -55,6 +55,9 @@ tests:
         values: '100x10'
       - series: 'kube_pod_info{namespace="cicd",pod="t1",node="ubt-k3s-04",created_by_kind="TaskRun"}'
         values: '1x10'
+      # 2026-12-09 12:43 CT: after a Prometheus restart t1's series from before it was scheduled is still there.
+      - series: 'kube_pod_info{namespace="cicd",pod="t1",node="",created_by_kind="TaskRun"}'
+        values: '1x10'
       - series: 'kube_pod_info{namespace="cicd",pod="t2",node="ubt-k3s-04",created_by_kind="TaskRun"}'
         values: '1x10'
       - series: 'kube_pod_info{namespace="cicd",pod="g1",node="ubt-k3s-04",created_by_kind="ReplicaSet"}'

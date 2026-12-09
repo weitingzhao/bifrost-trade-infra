@@ -247,7 +247,7 @@ spec:
               > (quantile_over_time(0.5, bifrost_node:pressure_cpu_waiting_ratio_5m{instance=~"192.168.10.(70|75):9100"}[7d]) + 0.1)
             and on (instance)
               label_replace(
-                count by (node) (kube_pod_info{namespace="cicd",node!=""} * on (namespace, pod) group_left () (kube_pod_status_phase{phase="Running"} == 1))
+                count by (node) (kube_pod_info{namespace="cicd",node!=""} * on (namespace, pod) group_left () (max by (namespace, pod) (kube_pod_status_phase{namespace="cicd",phase="Running"}) == 1))
                   * on (node) group_left (internal_ip) max by (node, internal_ip) (kube_node_info),
                 "instance", "$1:9100", "internal_ip", "(.+)")
           for: 15m

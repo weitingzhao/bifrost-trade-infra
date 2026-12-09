@@ -58,3 +58,46 @@ tests:
       - eval_time: 20m
         alertname: BifrostCIPodStuckPending
         exp_alerts: []
+
+  # 2026-12-09 12:43 CT: Prometheus restarted and a moved or newly scheduled pod had two
+  # kube_pod_info series for 5 minutes; the join failed and the rule watched nothing.
+  # Here a StatefulSet pod sits on two nodes and the stuck pod has its unscheduled series too.
+  - name: two kube_pod_info series for one pod do not break the rule
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="cicd",pod="p1",phase="Pending"}'
+        values: '1x20'
+      - series: 'kube_pod_info{namespace="cicd",pod="p1",node="",created_by_kind="TaskRun"}'
+        values: '1x20'
+      - series: 'kube_pod_info{namespace="cicd",pod="p1",node="ubt-k3s-06",created_by_kind="TaskRun"}'
+        values: '1x20'
+      - series: 'kube_pod_info{namespace="cicd",pod="argocd-application-controller-0",node="ubt-k3s-01",created_by_kind="StatefulSet"}'
+        values: '1x20'
+      - series: 'kube_pod_info{namespace="cicd",pod="argocd-application-controller-0",node="ubt-k3s-04",created_by_kind="StatefulSet"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: BifrostCIPodStuckPending
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: cicd, pod: p1, node: ubt-k3s-06, phase: Pending}
+            exp_annotations:
+              summary: "CI pod stuck in Pending"
+              description: "CI pod p1 on node ubt-k3s-06 has been Pending for 15m; its run is likely to time out. Check its events: FailedMount with exit 32 means the node lacks nfs-common (scripts/k3s/install-nfs-common-nodes.sh)."
+
+  # 2026-12-09: the first fix proposed for the case above was node!="" alone, which would have
+  # silenced the rule for a pod no node can take (its only kube_pod_info series has node="").
+  - name: a CI pod that is never scheduled still fires
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="cicd",pod="p2",phase="Pending"}'
+        values: '1x20'
+      - series: 'kube_pod_info{namespace="cicd",pod="p2",node="",created_by_kind="TaskRun"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: BifrostCIPodStuckPending
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: cicd, pod: p2, phase: Pending}
+            exp_annotations:
+              summary: "CI pod stuck in Pending"
+              description: "CI pod p2 on node  has been Pending for 15m; its run is likely to time out. Check its events: FailedMount with exit 32 means the node lacks nfs-common (scripts/k3s/install-nfs-common-nodes.sh)."

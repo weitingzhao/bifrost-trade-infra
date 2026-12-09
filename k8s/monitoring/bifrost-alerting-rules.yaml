@@ -47,9 +47,16 @@ spec:
           # Pending is the phase until every init container has run, so this catches mounts, images,
           # init containers and scheduling alike. Before that day no cicd pod stayed Pending 15m in
           # 11-21..11-23 and 4 did in 11-17..11-20 (Prometheus, read 2026-11-24).
+          # A Prometheus restart leaves the old series of a pod in the 5-minute lookback, so for a
+          # while one pod has two kube_pod_info series and the join fails for every pod (2026-12-09
+          # 12:43 CT). Hence node!="" and no StatefulSet pods, whose name outlives a move. The `or`
+          # keeps a pod that has no such series, above all one that was never scheduled.
           expr: |
-            (kube_pod_status_phase{namespace="cicd",phase="Pending"} == 1)
-            * on(namespace, pod) group_left(node) max by (namespace, pod, node) (kube_pod_info{namespace="cicd"})
+            (
+              (kube_pod_status_phase{namespace="cicd",phase="Pending"} == 1)
+              * on(namespace, pod) group_left(node) max by (namespace, pod, node) (kube_pod_info{namespace="cicd",node!="",created_by_kind!="StatefulSet"})
+            )
+            or on(namespace, pod) (kube_pod_status_phase{namespace="cicd",phase="Pending"} == 1)
           for: 15m
           labels:
             severity: warning
@@ -1172,12 +1179,14 @@ spec:
     - name: bifrost-logging
       rules:
         - alert: BifrostPromtailDroppingLogs
+          # kube_pod_info is cut to promtail's pods: after a restart on another node Prometheus' own
+          # pod has two series for 5 minutes, and the join failed (2026-12-09 12:43 CT).
           # No `for`: a dropped entry is gone, waiting adds nothing. increase() over
           # 15m keeps it firing for 15m after the last drop.
           expr: |
             (sum by (namespace, pod, reason) (increase(promtail_dropped_entries_total[15m])) > 0)
               * on (namespace, pod) group_left (node)
-                max by (namespace, pod, node) (kube_pod_info{namespace="monitoring"})
+                max by (namespace, pod, node) (kube_pod_info{namespace="monitoring",pod=~"promtail-.*",node!=""})
           labels:
             severity: warning
           annotations:
@@ -1191,7 +1200,7 @@ spec:
             (
               (up{job="monitoring/promtail"} == 0)
                 * on (namespace, pod) group_left (node)
-                  max by (namespace, pod, node) (kube_pod_info{namespace="monitoring"})
+                  max by (namespace, pod, node) (kube_pod_info{namespace="monitoring",pod=~"promtail-.*",node!=""})
               unless on (node) ALERTS{alertname="BifrostElasticStandbyMarker",alertstate="firing"}
             )
             or absent(up{job="monitoring/promtail"})

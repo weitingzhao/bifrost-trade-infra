@@ -36,4 +36,4 @@ spec:
         - record: bifrost_node:container_memory_working_set_bytes
           expr: sum by (node) (container_memory_working_set_bytes{container!=""})
         - record: bifrost_node:ci_guests_running
-          expr: count by (node) ((kube_pod_status_phase{namespace="cicd",phase="Running"} == 1) * on (namespace, pod) group_left (node) kube_pod_info{namespace="cicd",created_by_kind="TaskRun"})
+          expr: count by (node) ((kube_pod_status_phase{namespace="cicd",phase="Running"} == 1) * on (namespace, pod) group_left (node) kube_pod_info{namespace="cicd",created_by_kind="TaskRun",node!=""})
