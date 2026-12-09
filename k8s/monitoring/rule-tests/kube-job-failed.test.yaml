@@ -1,0 +1,91 @@
+# promtool unit test for KubeJobFailed (bifrost-alerting-rules.yaml, in place of the chart's).
+# Origin: 2026-12-09, the SDK line's letter m_01M9E3WJS4: gitea-backup and logical-backup had
+# succeeded the night before and still read as failing from an older Job.
+# Run: make check-alert-rules.
+rule_files:
+  - bifrost-alerting-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: the CronJob has succeeded since, so it is over
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",namespace="cicd",job_name="b-1",condition="true"}'
+        values: '1x30'
+      - series: 'kube_job_owner{namespace="cicd",job_name="b-1",owner_kind="CronJob",owner_name="b"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="cicd",job_name="b-1"}'
+        values: '1000x30'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="cicd",cronjob="b"}'
+        values: '2000x30'
+    promql_expr_test:
+      - expr: count by (alertname, job_name) (ALERTS{alertname="KubeJobFailed",alertstate="firing"})
+        eval_time: 20m
+        exp_samples: []
+
+  - name: the last success is older than the failed Job, so it fires
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",namespace="cicd",job_name="b-1",condition="true"}'
+        values: '1x30'
+      - series: 'kube_job_owner{namespace="cicd",job_name="b-1",owner_kind="CronJob",owner_name="b"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="cicd",job_name="b-1"}'
+        values: '1000x30'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="cicd",cronjob="b"}'
+        values: '500x30'
+    promql_expr_test:
+      - expr: count by (alertname, job_name) (ALERTS{alertname="KubeJobFailed",alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - labels: '{alertname="KubeJobFailed", job_name="b-1"}'
+            value: 1
+
+  - name: a CronJob that never succeeded fires
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",namespace="cicd",job_name="b-1",condition="true"}'
+        values: '1x30'
+      - series: 'kube_job_owner{namespace="cicd",job_name="b-1",owner_kind="CronJob",owner_name="b"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="cicd",job_name="b-1"}'
+        values: '1000x30'
+    promql_expr_test:
+      - expr: count by (alertname, job_name) (ALERTS{alertname="KubeJobFailed",alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - labels: '{alertname="KubeJobFailed", job_name="b-1"}'
+            value: 1
+
+  - name: a Job with no CronJob fires
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",namespace="cicd",job_name="b-1",condition="true"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="cicd",job_name="b-1"}'
+        values: '1000x30'
+    promql_expr_test:
+      - expr: count by (alertname, job_name) (ALERTS{alertname="KubeJobFailed",alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - labels: '{alertname="KubeJobFailed", job_name="b-1"}'
+            value: 1
+
+  - name: a success of the same name in another namespace does not count
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",namespace="cicd",job_name="b-1",condition="true"}'
+        values: '1x30'
+      - series: 'kube_job_owner{namespace="cicd",job_name="b-1",owner_kind="CronJob",owner_name="b"}'
+        values: '1x30'
+      - series: 'kube_job_status_start_time{namespace="cicd",job_name="b-1"}'
+        values: '1000x30'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="data",cronjob="b"}'
+        values: '2000x30'
+    promql_expr_test:
+      - expr: count by (alertname, job_name) (ALERTS{alertname="KubeJobFailed",alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - labels: '{alertname="KubeJobFailed", job_name="b-1"}'
+            value: 1

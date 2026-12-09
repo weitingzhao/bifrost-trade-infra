@@ -39,6 +39,27 @@ spec:
             summary: "Bifrost pod stuck in ContainerCreating"
             description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been ContainerCreating for 15m. Check its events: FailedMount with exit 32 means the node lacks nfs-common (scripts/k3s/install-nfs-common-nodes.sh)."
 
+        - alert: KubeJobFailed
+          # In place of the chart's rule of this name (disabled in scripts/k3s/values-kube-prometheus.yaml),
+          # which fires for as long as a failed Job is kept. On 2026-12-09 two backups read as failing
+          # although they had succeeded the night before, and two of four new sessions put them first.
+          # A failed Job of a CronJob that has succeeded since the Job started is over; any other still fires.
+          expr: |
+            kube_job_failed{job="kube-state-metrics"} > 0
+            unless on (namespace, job_name) (
+              (
+                max by (namespace, job_name, cronjob) (label_replace(kube_job_owner{owner_kind="CronJob"}, "cronjob", "$1", "owner_name", "(.+)"))
+                * on (namespace, cronjob) group_left () max by (namespace, cronjob) (kube_cronjob_status_last_successful_time)
+              )
+              > on (namespace, job_name) max by (namespace, job_name) (kube_job_status_start_time)
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Job {{ $labels.namespace }}/{{ $labels.job_name }} failed and has not succeeded since"
+            description: "A CronJob's failure resolves at its next success. A Job with no CronJob fires until it is removed."
+
         - alert: BifrostCIPodStuckPending
           # 2026-11-24: ubt-k3s-06 rejoined without nfs-common (the TD-173 case again). For about
           # 20 hours (00:58Z-20:39Z) the CI pods scheduled there could not mount their NFS volume and
