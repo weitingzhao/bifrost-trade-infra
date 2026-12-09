@@ -12,12 +12,12 @@ description: >-
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
   Also how an interface line's area stands: map (地图怎么样), compute (算力够不够), station (工坊顺不顺),
   audit (验没验), law (立法怎么样), bus (信箱怎么样), foundation (底座怎么样), debt (欠着什么), each line's APIs and tools (按线找块).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v27 12-08
+  试点：CI 线（3-4-verify-release-ci）。 版本 v28 12-09
 ---
 
 # 用块回答进展
 
-版本 v27 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v28 12-09。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -63,12 +63,14 @@ description: >-
 | CI/CD（8-5-ci-brief） | CI 怎么样、卡在哪、要我做什么 | `preset=ci`（见上） |
 | Station（11-station） | 工坊顺不顺、有哪些服务、哪个工具没人用、钩子提示了多少次 | `b=station-conclusion&line=11-station`，服务看 `b=services` |
 | Map（0-2-catalog） | 地图怎么样、图外有什么、哪些工具没人认领 | `preset=map&line=0-2-catalog`；只要结论 `b=map-conclusion&line=0-2-catalog`；怎么读地图见 `map-readings` |
-| Compute（6-compute） | 算力够不够、集群紧不紧 | `b=compute-conclusion&line=6-compute` |
+| Compute（6-compute） | 算力够不够、哪台挤、还剩多少、有没有 OOM、4090 用了多少 | `preset=compute&line=6-compute`（见下）；只要结论 `b=compute-conclusion&line=6-compute` |
 | Govern · Audit（12-audit） | 审计怎么样了、验没验 | `preset=verify`（只看一条线加 `&line=`） |
 | Govern · Legislation（1-plan） | 立法怎么样、议题处理得怎么样、我提的问题去哪了 | `b=law-conclusion`，议题去向 `b=law-issues` |
 | Bus（8-2-comm-desk） | 信箱怎么样、有没有信积着、总线忙不忙 | `preset=bus` |
 | Foundation（0-foundation-decouple） | 底座怎么样、墙破没破 | `preset=foundation&line=0-foundation-decouple` |
 | 任一条线的接口 | 这条线有哪些 API 和 MCP、哪些工具命名不对 | `b=line-capabilities&line=<席位>`（不带 `line` 是各线一起） |
+
+算力：问法归 sdk-compute-ui，数归 6-compute。只要一块就给 `b=<块>&line=6-compute`：哪台挤、OOM、限流 `compute-pressure`；还剩多少 `compute-room`；哪块盘慢 `compute-disks`；哪台没老家、CI 客人、痛点线 `compute-homes`；4090 `compute-gpu`（唤醒用 `wake_compute_node`）。压力类读数没有定阈值，只展示，不说它超标。下面两件块答不了：资源申请放哪、会不会挤业务，发信给 `roster:6-compute`；哪台掉线、待重启，给 `b=line-plan&line=6-compute`。
 
 欠账（欠着什么、先还哪条）：`preset=owed`（只看一条线加 `&line=`）。新加一条线的块，问法写进块登记的 `ask`，`catalog.md` 重新生成，这张表加一行。
 

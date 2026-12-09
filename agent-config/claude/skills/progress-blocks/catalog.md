@@ -1,4 +1,4 @@
-<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @f15847a40fdd 2026-12-08T23:06:57Z; do not edit by hand -->
+<!-- generated: bifrost-platform/scripts/ui-blocks/gen_catalog.py from catalog block registry @ba20e2155da0 2026-12-09T18:20:43Z; do not edit by hand -->
 
 # progress-blocks 块目录
 
@@ -90,6 +90,12 @@ Each line's API routes, MCP tools, actions with their tier, events and storage, 
 #### `widget-inventory` · Widgets
 How many widgets the Console draws, how many report to the block registry and keep the widget standard, what each line's blocks miss of it, and how many sections are drawn outside the registry where no standard reaches · 问：系统里有多少个 widget；widget 的标准是什么；哪些 widget 没登记 · `#brief?b=widget-inventory` · 归 ui
 
+#### `sdk-read-times` · Slowest reads
+Which engine reads take longest over the last day on PROD (p90 and median, as the engine records them), how often each is read, and how many are slow enough to keep their card waiting · 问：哪个读数最慢；页面为什么慢；哪个 widget 加载慢 · `#brief?b=sdk-read-times` · 归 ui
+
+#### `sdk-alignment` · Standard alignment
+How far every line's blocks keep the widget standard: the checks missed, by line and by clause (S, card, line, ask, tab, own card, a big size, shown by a summary, asks in someone's own words), and how that moved since the window before; with line=, one line's own blocks · 问（原话）：各线的 widget 守没守标准；我的 widget 还缺什么；标准对齐到哪了 · `#brief?b=sdk-alignment` · 归 ui
+
 #### `brief-use` · How much the brief is used, by block and face
 Which blocks agents and the Console read, and how often · 问：brief 用了多少；哪些块有人看 · `#brief?b=brief-use` · 参数 days=7 · 归 ui
 
@@ -113,6 +119,21 @@ Does the rule text agree with the registered law · 问：规矩文字和法对�
 
 #### `compute-conclusion` · Compute
 Does anything hurt the compute now, does work wait for a node, and how much room is left · 问：算力够不够；集群紧不紧；有没有要我管的 · `#brief?b=compute-conclusion&line=6-compute` · 归 compute
+
+#### `compute-pressure` · Pressure on the nodes
+Each node's CPU use, CPU and memory pressure, load per CPU and OOM kills, with the cluster's evictions, scheduling time and throttled containers · 问：哪台挤；有没有 OOM；哪个容器被限流 · `#brief?b=compute-pressure&line=6-compute` · 归 compute
+
+#### `compute-room` · Room per node
+How much CPU, memory and root disk each node has left against its 7-day peak, and how the cluster's CPU is used · 问：还剩多少；哪台快满了 · `#brief?b=compute-room&line=6-compute` · 归 compute
+
+#### `compute-disks` · Disks
+Every NVMe disk in the cluster nodes: model, firmware and write latency, typical and worst 1% · 问：哪块盘慢；磁盘写延迟 · `#brief?b=compute-disks&line=6-compute` · 归 compute
+
+#### `compute-homes` · Homes and CI guests
+Whose home each node is, the CI guests on the database homes now and at most, the minutes each pain line fired, and nodes missing from the home register · 问：哪台没老家；数据库节点上有没有 CI 客人；痛点线响了多久 · `#brief?b=compute-homes&line=6-compute` · 归 compute
+
+#### `compute-gpu` · The 4090
+The 4090's hours on, and while on: busy, VRAM, temperature and power · 问：4090 用了多少；4090 开着吗 · `#brief?b=compute-gpu&line=6-compute` · 归 compute
 
 #### `map-conclusion` · Map
 Is everything on the map, and how do the lights of the domain the map sits in stand · 问：地图怎么样；图外有什么；有哪些类 · `#brief?b=map-conclusion&line=0-2-catalog` · 参数 repo=bifrost-platform · 归 foundation
@@ -159,6 +180,15 @@ How often the hooks and the walls refused a change in the window, and which wall
 #### `law-conclusion` · Legislation
 The legislation line at a glance: how many of the Owner's open issues have no destination, with the line's Interface (routes, MCP tools, flagged) under it · 问：立法怎么样；立法线怎么样了；议题处理得怎么样 · `#brief?b=law-conclusion` · 归 plan
 
+#### `law-standards` · Law standards
+For each law in force, how many of its standards are reached, missed and not yet measured · 问：法的标准达到了吗；哪些法量过了；哪条法没达到 · `#brief?b=law-standards` · 归 plan
+
+#### `law-maintenance` · Law upkeep
+Whether the laws' text upkeep stays true: text versions since the window began, those due a check and not checked, checked late or reverted · 问：法文维护得怎么样；法文改了有没有人核；法有没有走样 · `#brief?b=law-maintenance` · 归 plan
+
+#### `owner-said` · Owner's words
+What the Owner said last, how long ago, and whether he has gone to sleep · 问：Owner 最近说了什么；Owner 在睡吗；他上一句话是什么时候 · `#brief?b=owner-said` · 归 plan
+
 #### `law-issues` · Issues' destination
 Whether each of the Owner's open issues has somewhere to go: those with no destination, who acts on the rest, and which came back after their law · 问：议题有没有去向；议题归谁了；我提的问题去哪了 · `#brief?b=law-issues` · 归 plan
 
@@ -196,19 +226,61 @@ Which uses between domains touch Foundation or its assembly, and does any import
 What approval cards were asked, by day and by who asked: how many, how many were approved and how fast, and what the approved ones came to · 问：最近提了多少张审批卡；谁在提审批卡；批了的卡有没有白批的；还有几张卡没批 · `#brief?b=approvals-readings` · 归 approvals
 
 #### `sdk-conclusion` · SDK
-Whether the SDK's four layers (sources, reads, blocks, assembly) cover the whole system: how much of each layer is wired to the next, and the orphans · 问：SDK 覆盖全了吗；整个系统都看得到吗 · `#brief?b=sdk-conclusion` · 归 ui
+How whole the SDK is: four layers (sources, reads, blocks, assembly), each asked the same three questions: Connected (is what the layer has used by the layer above), Standard (does it follow the SDK's rules), Used (did anyone use it in the window) · 问：SDK 覆盖全了吗；整个系统都看得到吗 · `#brief?b=sdk-conclusion` · 归 ui
 
 #### `sdk-layer-sources` · Sources
-Which event types a block sees, of all the event types the bus registers (Brief spec 5a, sources layer) · 问：事件都有块看吗；哪些事件没人看 · `#brief?b=sdk-layer-sources` · 归 ui
+Whether what happens in the system is seen: event types a block sees; Standard and Used for the layer (Brief spec 5b) · 问：事件都有块看吗；哪些事件没人看 · `#brief?b=sdk-layer-sources` · 归 ui
 
 #### `sdk-layer-reads` · Reads
-Which GET routes and reading names a block reads, and which GET routes an MCP tool calls, of all the contracts open (Brief spec 5a, reads layer) · 问：哪些读口没有块读；哪些路由没有 MCP 工具 · `#brief?b=sdk-layer-reads` · 归 ui
+Whether what the platform opens is read by a block: GET routes and reading names; the rules on how views read (Brief spec 5b) · 问：哪些读口没有块读；哪些读数没有块点名 · `#brief?b=sdk-layer-reads` · 归 ui
 
 #### `sdk-layer-blocks` · Blocks
-Which blocks a summary shows, which widgets are in a block registry (Console and Trade), and which blocks have every part (Brief spec 5a, blocks layer) · 问：哪些块没进 summary；哪些 widget 没登记 · `#brief?b=sdk-layer-blocks` · 归 ui
+Whether what is drawn is a registered block (Console and Trade widgets), how far blocks drift from the rules, and which blocks an agent read (Brief spec 5b) · 问：哪些 widget 没登记；积木守规范了吗 · `#brief?b=sdk-layer-blocks` · 归 ui
 
 #### `sdk-layer-assembly` · Assembly
-Which block and summary addresses in the skills name something registered (Brief spec 5a, assembly layer) · 问：skill 里的块地址都对吗 · `#brief?b=sdk-layer-assembly` · 归 ui
+Whether a person or an agent can reach each block and read: blocks in a summary, GET routes an MCP tool calls, skill addresses that name a block; tools called and skills run (Brief spec 5b) · 问：哪些块没进 summary；哪些路由没有 MCP 工具；skill 里的块地址都对吗 · `#brief?b=sdk-layer-assembly` · 归 ui
+
+#### `sdk-rules` · Rules and guards
+The Standard question of the SDK: which rules the frame holds, which a daily scan measures and how far they drift, and which nothing checks yet, each rule under its layer · 问：规范谁在守；有多少漂移；哪些规则没人查 · `#brief?b=sdk-rules` · 归 ui
+
+#### `agent-runners` · Agent runners
+Are the operator-plane runners that fix nodes up, which one is primary, and do they run the same version · 问：执行口在不在；operator-plane 活着吗 · `#brief?b=agent-runners` · 归 compute
+
+#### `bus-problems` · Problems
+Which problem letters (alerts, failed deliveries) of the last 7 days still wait for a verdict · 问：问题信判了没有；告警判了没有 · `#brief?b=bus-problems` · 归 coordination
+
+#### `memory-store` · Memory store
+How the shared memory store stands: entries by domain, entries with no home, notes said but written nowhere, local files not in the store · 问：记忆库怎么样；说记下了却没写进库的有多少 · `#brief?b=memory-store` · 归 coordination
+
+#### `pg-backups` · Postgres backups
+Did the Postgres backups run, and how old is the newest · 问：备份跑了没有；最新的备份多久以前 · `#brief?b=pg-backups` · 归 foundation
+
+#### `approvals-waits` · Who waits on whom
+What the system waits on now (pending cards, open questions to the Owner, seats that say they wait), who waits, on whom, until when, and which are past their until · 问：谁在等谁；有哪些等待超期了；现在在等什么 · `#brief?b=approvals-waits` · 归 approvals
+- 易混 `plan-needs-you`：问一条线有哪些卡和问题开着给 plan-needs-you
+- 易混 `plan-idle`：问一条线的会话在等什么、闲着没有给 plan-idle
+
+#### `approvals-wall-cards` · Walls that made cards
+Which walls (one tier of one platform action) turned an action into a card in the last 30 days, how many times, for which seats, and what became of each card · 问：哪道墙出卡最多；哪些动作被拦成了卡；谁撞墙最多 · `#brief?b=approvals-wall-cards` · 归 approvals
+- 易混 `audit-refused`：问 CI、合入、PROD 门和钩子拦了几次改动给 audit-refused
+- 易混 `station-lines`：问哪条线的改动被墙拦得最多给 station-lines
+- 易混 `approvals-readings`：问批了的卡有没有白批、批得多快给 approvals-readings
+
+#### `north-star` · North star
+The end goal in one statement and its capability ladder, each rung's state as computed (reached only by the audit), and the next breakthrough · 问：北极星是什么；能力阶梯到哪一级了；下一个突破是什么 · `#brief?b=north-star` · 归 approvals
+- 易混 `plan-goals`：问一条线自己的目标给 plan-goals
+
+#### `telemetry-alerts` · Firing alerts
+Which Prometheus alerts are firing or pending right now, and on what · 问：现在有什么告警；哪些告警在响 · `#brief?b=telemetry-alerts` · 归 foundation
+
+#### `self-health` · Platform self-check
+Do the platform's own probes (API, Console, GitOps) answer on STG and PROD · 问：平台自己通不通；控制面探针都过了吗 · `#brief?b=self-health` · 归 foundation
+
+#### `data-husbandry` · Data lanes
+Are the data lanes (market data, IB Flex, Research) healthy, by the platform's own verdict · 问：数据管线健康吗；数据三条线怎么样 · `#brief?b=data-husbandry` · 归 payload
+
+#### `market-data-freshness` · Market data
+Is the market data fresh: each dimension's last run, rows and verdict, and whether the workers are up · 问：行情数据新不新；行情插件还好吗 · `#brief?b=market-data-freshness` · 归 payload
 
 ## `plan` · Plan
 
