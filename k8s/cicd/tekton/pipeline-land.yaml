@@ -414,6 +414,33 @@ spec:
                   except Exception:  # the refusal stands without the name
                       return ''
 
+              def cluster_taskruns(run):
+                  with open(SA + 'token') as handle:
+                      token = handle.read().strip()
+                  ctx = ssl.create_default_context(cafile=SA + 'ca.crt')
+                  req = urllib.request.Request(RUNS.replace('/pipelineruns', '/taskruns') + '?labelSelector=tekton.dev%2FpipelineRun%3D' + run,
+                                               headers={'Authorization': 'Bearer ' + token})
+                  with opened(req, patience=60, context=ctx, timeout=30) as response:
+                      return json.load(response).get('items') or []
+
+              def failed_detail(run, taskruns=cluster_taskruns):
+                  """The failed run's name with the tasks that failed in it, for the refusal: 'ci-x (failed: code-health)'.
+                  The pusher otherwise had to find the task in the evidence ledger (2026-12-09, land-b2fn4 said only
+                  'no CI run that counts succeeded' while ci-platform-hgtc2 had failed code-health; 15 minutes lost).
+                  The run's name alone when its task runs cannot be read; '' for no run."""
+                  if not run:
+                      return ''
+                  try:
+                      failed = sorted({t.get('metadata', {}).get('labels', {}).get('tekton.dev/pipelineTask', '')
+                                       for t in taskruns(run)
+                                       if [c.get('status') for c in t.get('status', {}).get('conditions') or []
+                                           if c.get('type') == 'Succeeded'] == ['False']} - {''})
+                  except Exception:  # the run's name still stands
+                      failed = []
+                  if not failed:
+                      return run
+                  return '%s (failed: %s; get_commit_evidence has its checks)' % (run, ', '.join(failed[:8]))
+
               def counted_runs(runs, commit, ci):
                   """The runs verdict() reads for this commit: the row's CI pipeline, this revision, the row's params."""
                   found = []
@@ -427,7 +454,8 @@ spec:
                       found.append(run)
                   return found
 
-              def ci_wait(commit, ci, base, runs=cluster_runs, limit=45 * 60, grace=3 * 60, pause=15, kick=None):
+              def ci_wait(commit, ci, base, runs=cluster_runs, limit=45 * 60, grace=3 * 60, pause=15, kick=None,
+                          taskruns=cluster_taskruns):
                   """'green', 'stale', or a refusal. `kick(commit)`, when given, is called once if no run of the
                   commit has started after the grace: it pushes the commit again so its CI starts, and gives a
                   callable that tidies that push away (or None). No run after a second grace is a refusal that
@@ -459,7 +487,8 @@ spec:
                               # minutes, after ci-platform-bswjt had failed).
                               return got
                           if got == 'red' and time.time() > patience:
-                              return 'refused: no CI run of %s that counts succeeded' % commit
+                              detail = failed_detail(failed_run(commit, ci, runs), taskruns)
+                              return 'refused: no CI run of %s that counts succeeded%s' % (commit, '; ' + detail if detail else '')
                           if time.time() > deadline:
                               return 'refused: CI for %s did not finish in %d minutes' % (commit, limit // 60)
                           time.sleep(pause)
@@ -1529,7 +1558,7 @@ spec:
                           return done({'outcome': 'landed', 'commit': commit, 'change-ids': ','.join(ids[:40])})
                       stale += still
                       if stale > 1:
-                          red = (failed or failed_run)(commit, entry['ci'])
+                          red = (failed or (lambda c, ci: failed_detail(failed_run(c, ci))))(commit, entry['ci'])
                           if red:
                               return {}, 'refused: CI of %s failed (%s); fix it and push ready/ again' % (commit, red)
                           return {}, 'refused: CI did not judge %s against main as it is now; push ready/ again' % commit

@@ -667,6 +667,35 @@ def test_failed_run_names_the_newest_failed_run_of_the_commit_only():
     assert named(SHA, ci, runs=broken) == ""
 
 
+def test_failed_detail_names_the_failed_tasks_of_the_run():
+    """2026-12-09, land-b2fn4: the refusal said only 'no CI run that counts succeeded' while
+    ci-platform-hgtc2 had failed code-health; the pusher spent 15 minutes finding which task."""
+    detail = module()["failed_detail"]
+
+    def task(name, state):
+        return {"metadata": {"labels": {"tekton.dev/pipelineTask": name}},
+                "status": {"conditions": [{"type": "Succeeded", "status": state}]}}
+
+    runs = {"ci-x": [task("code-health", "False"), task("test-api", "True"), task("ui-blocks", "False")]}
+    assert detail("ci-x", taskruns=runs.get) == "ci-x (failed: code-health, ui-blocks; get_commit_evidence has its checks)"
+    assert detail("ci-y", taskruns=lambda run: [task("test-api", "True")]) == "ci-y"
+    def broken(run):
+        raise OSError("forbidden")
+    assert detail("ci-z", taskruns=broken) == "ci-z"
+    assert detail("", taskruns=broken) == ""
+
+
+def test_ci_wait_names_the_failed_run_and_its_tasks_in_the_refusal():
+    wait = module()["ci_wait"]
+    ci = table()[INFRA]["ci"]
+    red = infra_run(state="False")
+    red["metadata"] = {"name": "ci-infra-red"}
+    tasks = lambda run: [{"metadata": {"labels": {"tekton.dev/pipelineTask": "check"}},
+                          "status": {"conditions": [{"type": "Succeeded", "status": "False"}]}}]
+    got = wait(SHA, ci, MAIN, runs=lambda n: [red], grace=-1, pause=0, taskruns=tasks)
+    assert got.startswith("refused: no CI run of " + SHA + " that counts succeeded; ci-infra-red (failed: check")
+
+
 def test_a_rebase_gitea_cannot_do_is_a_refusal_that_says_what_to_do():
     gitea = Gitea(behind=True, conflict=True)
     outcome, problem = run_land(gitea)
