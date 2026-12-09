@@ -134,5 +134,31 @@ class ProgressAskHint(unittest.TestCase):
         _, rec = self.run_hook('好的', [('user', '到哪了'), ('tool', ('Bash', {'command': 'ls'})), ('assistant', '做了九件事……')])
         self.assertEqual(rec, ['progress-reply-no-brief'])
 
+    # 2026-12-09, m_01M9DXP87N52FRWJDPMV6GH8MG: how often CI is asked about, and whether a page answered, was only in
+    # transcripts. Counted, with no line added.
+    def test_a_question_about_ci_is_counted_and_gets_no_line(self):
+        for q in ('昨天 CI 怎么样？', '这周 CI 有什么特别的问题？', '这周成功率的趋势怎么样？', 'CI 怎么样啊？'):
+            out, rec = self.run_hook(q, [])
+            self.assertEqual(out, '', q)
+            self.assertEqual(rec, ['ci-asked'], q)
+
+    # control: CI named in a request, a long text that mentions the question, and CI inside another word.
+    def test_control_ci_named_but_not_asked_about(self):
+        for q in ('算力线也需要和Station, CI/CD 一样的Summarize的页面', 'CI 怎么样' + '，这里是一段很长的说明' * 10, 'SPECIAL 怎么样的写法'):
+            _, rec = self.run_hook(q, [])
+            self.assertEqual(rec, [], q)
+
+    def test_the_answer_about_ci_with_and_without_a_page(self):
+        _, rec = self.run_hook('好的', [('user', '昨天 CI 怎么样？'), ('assistant', '右边：https://ops.bifrost.lan/#brief?preset=ci')])
+        self.assertEqual(rec, ['ci-reply-brief'])
+        _, rec = self.run_hook('好的', [('user', '昨天 CI 怎么样？'), ('assistant', '跑了 212 次，成功 89%')])
+        self.assertEqual(rec, ['ci-reply-no-brief'])
+
+    def test_a_question_that_is_both_is_counted_as_both(self):
+        out, rec = self.run_hook('CI 现在怎么样了？', [])
+        self.assertIn('progress-blocks', out)
+        self.assertEqual(rec, ['ci-asked', 'progress-asked'])
+
+
 if __name__ == '__main__':
     unittest.main()

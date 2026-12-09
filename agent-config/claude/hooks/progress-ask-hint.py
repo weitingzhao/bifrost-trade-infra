@@ -21,6 +21,11 @@ instead (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). So:
   Opening the page counts as naming it (a browser tool's URL with #brief?), and a
   turn that loaded the skill also records 'progress-reply-skill'.
 
+A question about CI (CI_ASK: a short prompt naming CI, 流水线 or 成功率 beside a question word) is only counted:
+'ci-asked', and for the turn before 'ci-reply-brief' or 'ci-reply-no-brief', judged as a progress reply is. It adds
+no line to the prompt and changes no progress record; a prompt that is both is counted as both
+(m_01M9DXP87N52FRWJDPMV6GH8MG).
+
 On 2026-12-07 the line had been given 26 times in a week and the skill was loaded
 0 times (skill_calls); over every session's transcripts of the 8 days before, 27 of
 346 progress questions got a page and 3 loaded the skill. The line was a paragraph
@@ -42,6 +47,10 @@ PROGRESS = re.compile(
     r'到哪(了|一步)|做到哪|做了多少|做完了?吗|计划(呢|怎么样|如何|到哪)|'
     r'卡在哪|卡住了吗|在做吗|有没有在做|(现在|目前|最近)怎么样了?|'
     r'^\s*怎么样了?\s*[？?！!。]?\s*$')
+CI_ASK = re.compile(
+    r'(?:(?<![A-Za-z])CI(?:\s*/\s*CD|CD)?(?![A-Za-z])|流水线|成功率)[^，。！？,!?\n]{0,20}'
+    r'(?:怎么样|如何|有什么(?:特别|问题|异常)|有没有(?:问题|异常)|好不好|哪里失败|失败在哪|为什么(?:失败|慢|红)|趋势|多久|多少)')
+CI_ASK_MAX = 80
 BRIEF = re.compile(r'#brief\?')
 BLOCK_TOOLS = ('get_brief', 'get_ui_blocks')
 SCAN_TOOLS = ('Grep', 'Glob', 'Read')
@@ -123,6 +132,11 @@ def asks_progress(text):
     return bool(text) and bool(PROGRESS.search(text))
 
 
+def asks_ci(text):
+    t = (text or '').strip()
+    return len(t) <= CI_ASK_MAX and bool(CI_ASK.search(t))
+
+
 def hint_line(seat_id):
     line = seat_id or '<自己的席位>'
     return ('这是在问进展。先用 Skill 工具加载 ' + SKILL + '，照它答：打开 https://ops.bifrost.lan/#brief?b=line-plan&line=' + line +
@@ -146,6 +160,10 @@ def main():
             card.record_hint('progress-reply-skill', sid)
         if prev_first:
             card.record_hint('progress-read-block-first' if prev_first == 'block' else 'progress-read-scan-first', sid)
+    if card and sid and asks_ci(prev_prompt):
+        card.record_hint('ci-reply-brief' if BRIEF.search(prev_reply) else 'ci-reply-no-brief', sid)
+    if card and sid and asks_ci(payload.get('prompt')):
+        card.record_hint('ci-asked', sid)
     if not asks_progress(payload.get('prompt') or ''):
         return
     seat = None
