@@ -333,7 +333,7 @@
 | [TD-585](#td-585) | P3 | owner-exec | 节点执行工具 `node-run.sh` 的 selftest 没进 CI | 不用批 |
 | [TD-586](#td-586) | P2 | owner-exec | 要 Owner 手的管理员级操作能走手机卡，但每件都要现写一次性脚本 | 待主统筹分派 |
 | [TD-589](#td-589) | P3 | cicd | 动作记录有 regret 字段，却没记撤法到底用没用过、实际撤回用了多久，后悔药有没有效看不出来 | 不用批 |
-| [TD-590](#td-590) | P3 | market-data | Owner 的 Market data 格写「Missing」时判不了是否已到期：数据里没有「该有的时间」，只能先算 warn | 观察中（到 12-09） |
+| [TD-590](#td-590) | P3 | market-data | Owner 的 Market data 格写「Missing」时判不了是否已到期：数据里没有「该有的时间」，只能先算 warn | 在做 |
 | [TD-593](#td-593) | P3 | platform | 平台的动作表里有 8 个载荷业务动作（IB 网关 4 个、行情插件 2 个、Trade 库克隆 2 个），平台本不该认识这些业务 | 不用批 |
 | [TD-594](#td-594) | P3 | delivery | platform `config/d10.yaml` 的头注释还写着「ops-context 也有 D10、两处取严」，读法已改成只读 d10.yaml；文件在 no_d10_paths 里，等下一次真改 D10 一起改 | 不用批 |
 | [TD-596](#td-596) | P2 | delivery | PROD 平台坏了时，修它的几条路都要经过 PROD 平台自己：自动发布跑在它的 workers 里、手动发布经它的 API，绕开它的路没写也没演练过（LAW-16 五） | 不用批 |
@@ -565,7 +565,7 @@
 
 **P3 · market-data 插件 `/market/status` 的 `freshness_summary`（console `pages/shell/owner/dataTiles.ts` marketTile、`components/market-data/dataVitalsModel.ts:102` freshnessToday）· Missing 分不出「已过该有的时间」和「还没到」**
 
-- **状态**：观察中（到 12-09，看收盘前首页 Market data 格：有 feed 还没跑、未到 due_at 时显示 Not due yet 和 due 时间）。插件一侧：market-data 0b463a60 每项带 due_at、late，0.87.5 自 12-06 15:04 CT 在 PROD。Console 一侧：`dataTiles.ts` marketTile 照 late / due_at 分 fail / boundary / warn，测试 `ownerModel.test.ts` 钉住三种情形。12-07 16:34 CT 现场读数：20 项里 14 项带 due_at，没有 late=true；首页格子 OK，20/20，session 2026-12-04。所有 feed 都按时跑了，boundary 和 fail 两种情形今天现场没出现，所以还不是 PASS。代管：Foundation（0-foundation-decouple/V2）。
+- **状态**：在做。12-09 13:37 CT 验收没过，两处：①格子 18:30 CT 才切到当天的 session，验收写的「收盘前看」看不到；②格子按 UTC 日期数，芝加哥傍晚跑的算成第二天的，真漏跑时可能仍显示 OK。②已修：插件判 late 的就算没跑（platform a71610073），等上 PROD。还差：昨晚跑过、今天没到期的仍算已跑，不显示 Not due yet，要插件给出收盘时刻。代管：Foundation（0-foundation-decouple/V2）。
 - **领域**：`payload`
 - **出处**：箭10 2026-11-23 定 Missing 的归属：「该在却没有」是 fail；还没到该有的时间（收盘前、T+1 未到）是 boundary，句子写 due 时间；判定分不出两种时先算 warn 并记一条。
 - **证据**：Owner Console 的 Market data 格用 `freshnessToday(items, now, session)`，只数每个 feed 的 `last_run_at` 是否落在插件给的 session 上。`MarketStatusFreshnessItem`（console `api/marketDataPlugin.ts:374`）只有 `dimension`、`last_run_at`、`status`、`rows_written`，没有 `next_run_at` 或「该有的时间」。没数的 feed 只能写 Missing，tone warn（`dataTiles.ts` marketTile）。
@@ -573,7 +573,7 @@
 - **后果**：Owner 看到 Missing 分不清要不要管：该报 fail 的漏跑被压成 warn，按计划还没到的又被抬成 warn。
 - **修法**：插件在 freshness_summary 每项（或 status 顶层）给出该 session 的「该有的时间」（due_at，按交易日历算，与 doctor 用的同一来源）。Console 照它分：过了 due_at 还没有 → fail；没到 → boundary，句子写「due HH:MM」。没给 due_at 的照旧 warn。
 - **防线**：console 加测试：给 due_at 时两种情形分别出 fail / boundary；不给时 warn。插件一侧在 status 合约测试里钉住 due_at 字段。
-- **验收**：收盘前打开 Owner Console，没跑的 feed 显示 boundary 和 due 时间；过了 due_at 仍没有的显示 fail（系统读数）。
+- **验收**：18:30 CT（格子切到当天）后打开 Owner Console，没跑的 feed 显示 boundary 和 due 时间；过了 due_at 仍没有的显示 fail（系统读数）。
 
 ### TD-591
 
