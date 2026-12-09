@@ -89,6 +89,15 @@ data:
             print(repo, "not read:", e, file=sys.stderr)
     if not names:
         sys.exit("no repository of the universe could be read")
+    # bifrost-trade-frontend is not in the universe (Trade's repositories are not the catalog's), yet
+    # ZONE-2's ui_trade_widgets reads its src; without a checkout scan.py leaves that scan out (12-09
+    # laws-checkup-29946630 sent no record). main's tip, depth 1: a stock scan needs no history.
+    if "bifrost-trade-frontend" not in at:
+        try:
+            shutil.rmtree(root / "bifrost-trade-frontend", ignore_errors=True)
+            git("clone", "-q", "--depth", "1", "--branch", "main", f"{GITEA}/bifrost-trade-frontend.git", str(root / "bifrost-trade-frontend"))
+        except RuntimeError as e:  # its scan reads unmeasured, the others go on
+            print("bifrost-trade-frontend not read:", e, file=sys.stderr)
     # The scans run from infra main (the rule version they report), the repositories
     # they read stay at the universe's commits.
     tools = WORK / "tools"
