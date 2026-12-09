@@ -9,8 +9,9 @@ self_build:
   building: 所有模块都和总线连通（LAW-10）
   uses_base: Foundation
   graduate_when: 接一个业务模块的事件，只是加配置
+for_business: 业务领域（Trade、Research）的事件接进总线只加配置；业务出了事，走同一套事件、信箱和叫醒通知到负责的线
 owns:
-  - 总线 platform api/internal/bus/ 全组（foundation 子领域 0.2，本线维护）；opsagent（Alertmanager 入口）
+  - 总线 platform api/internal/bus/ 全组（12-09 起归 coordination；底座在引用的 alerts、problemloop、readerseen、registry、wallrefusal 留 foundation，仍由本线维护）；opsagent（Alertmanager 入口）
   - 事件账 agentrt/eventlog；各模块的状态变化事件和读口 GET /api/v1/bus/states
   - 平台信箱和等信（mcp doorbell、messageTools、busWait）；Console 实时层 liveRefresh 和 Bus 页
   - 发布窗口的排队、通知、接续（window_queue.go、window_notify.go）
