@@ -150,14 +150,25 @@ spec:
           echo "==> npm ci failed on the shared cache; once more with a cache of this run's own"
           npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund
         }
-        echo "==> Installing bifrost-ui"
-        cd /src/bifrost-ui
         start=${SECONDS}
-        npm_ci
-        test -f dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
+        # 2026-12-09 (I15): the two installs share one tree per lockfile and bifrost-ui
+        # commit with the unit tasks (scripts/ci/unit-node, on ci-build-cache): they were a
+        # third of what cicd's containers write to node disks. A branch whose unit-node has
+        # no install yet installs on its own, as before.
+        if grep -q 'build|install)' /src/bifrost-platform/scripts/ci/unit-node 2>/dev/null; then
+          cd /src/bifrost-platform/console
+          echo "==> unit-node install"
+          UNIT_CACHE=/ci-cache UNIT_SRC=/src UNIT_RESULT_DIR="$(mktemp -d)" sh ../scripts/ci/unit-node install
+        else
+          echo "==> Installing bifrost-ui"
+          cd /src/bifrost-ui
+          npm_ci
+          cd /src/bifrost-platform/console
+          echo "==> npm ci"
+          npm_ci
+        fi
+        test -f /src/bifrost-ui/dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
         cd /src/bifrost-platform/console
-        echo "==> npm ci"
-        npm_ci
         echo "==> installs took $((SECONDS - start)) s"
         echo "==> vitest run --shard=${SHARD}/${SHARDS}"
         start=${SECONDS}

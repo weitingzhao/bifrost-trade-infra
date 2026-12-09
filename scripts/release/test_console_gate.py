@@ -55,7 +55,8 @@ npm run build
 """
 
 # The whole step script from pipeline-ci-platform.yaml. Edit it here in the
-# same commit as the YAML. The install is npm ci with stderr kept: a lockfile
+# same commit as the YAML. The install is npm ci with stderr kept (by unit-node,
+# or links to what it installed for this lockfile): a lockfile
 # mismatch must fail the step, not fall through to npm install.
 CANONICAL = """#!/usr/bin/env bash
 set -euo pipefail
@@ -96,16 +97,26 @@ npm_ci() {
   npm_config_cache="$(mktemp -d)" npm ci --no-audit --no-fund
 }
 
-# Scripts on: bifrost-ui's prepare builds dist/, which is not in git.
-echo "==> Installing bifrost-ui"
-cd "${ws}/bifrost-ui"
-npm_ci
-test -f dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
+# 2026-12-09 (I15): the two installs share one tree per lockfile and bifrost-ui
+# commit with the unit tasks (scripts/ci/unit-node, on ci-build-cache): they were a
+# third of what cicd's containers write to node disks. A branch whose unit-node has
+# no install yet installs on its own, as before.
+if grep -q 'build|install)' "${ws}"/bifrost-platform/scripts/ci/unit-node 2>/dev/null; then
+  cd "${ws}"/bifrost-platform/console
+  echo "==> unit-node install"
+  UNIT_CACHE=/ci-cache UNIT_SRC="${ws}" UNIT_RESULT_DIR="$(mktemp -d)" sh ../scripts/ci/unit-node install
+else
+  # Scripts on: bifrost-ui's prepare builds dist/, which is not in git.
+  echo "==> Installing bifrost-ui"
+  cd "${ws}/bifrost-ui"
+  npm_ci
+  cd "${ws}/bifrost-platform/console"
+  echo "==> npm ci"
+  npm_ci
+fi
+test -f "${ws}"/bifrost-ui/dist/index.d.ts || { echo "bifrost-ui dist/index.d.ts missing after npm ci"; exit 1; }
 
 cd "${ws}/bifrost-platform/console"
-
-echo "==> npm ci"
-npm_ci
 
 echo "==> tsc --noEmit"
 npx tsc --noEmit
