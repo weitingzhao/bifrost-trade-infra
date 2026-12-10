@@ -49,6 +49,14 @@ maintainers:
     max_tier: B
     detected_by: BifrostLawsCheckupJobFailed
     status: active
+  - id: cronjob/bifrost-platform-prod/lobby-check
+    what: "Hourly check of the Lobby's widgets against their sources: reads platform-api and puts each widget's answer in its state file. Writes nothing in the cluster."
+    runs_on: cluster:bifrost-platform-prod/CronJob
+    schedule: "40 * * * * UTC"
+    env: prod
+    max_tier: B
+    detected_by: "none: kube-prometheus-stack KubeJobFailed covers failures; a check two hours old reads Not checked on every widget."
+    status: active
   - id: cronjob/bifrost-stg/position-snapshot-capture
     what: "Same capture as prod, writing only bifrost_stg."
     runs_on: cluster:bifrost-stg/CronJob
