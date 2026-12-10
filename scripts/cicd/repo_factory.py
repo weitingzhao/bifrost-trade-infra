@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
-"""Make a repository of the organisation, or retire one, in one call.
+"""Make the repositories the registry lists, and retire the ones it retires.
 
-Pipeline bifrost-repo-factory (k8s/cicd/tekton/pipeline-repo-factory.yaml) runs it with the token
-of the Gitea account bifrost-repo-factory. That account administers only the repositories it made
-(a Gitea organisation member who creates a repository becomes its administrator); elsewhere it can
-push branches to bifrost-trade-infra, whose main refuses it. So a mistake here reaches a new
-repository, or a ready/ branch that the infra CI judges like any other.
+The request is a row of k8s/cicd/repositories.yaml with ci: repo; nothing else has to be done:
 
-  create   the repository, private: first commit from templates/repo-<kind>, main's rule, the CI
-           webhook; its row in the registry (k8s/cicd/repositories.yaml) and in AGENT_FACTS.md
-           through infra's ready/; then one commit of its own through ready/ to main, which proves
-           push, CI and landing. Each step reads before it writes, so a run that stopped half way is
-           finished by running it again with the same arguments.
-  retire   the row becomes tier: retired and, once that is on infra's main, the repository is
-           archived (read-only, nothing deleted; Gitea's unarchive takes it back). It is refused
-           for a repository this account did not make.
+  request   run by whoever wants the repository, in an infra checkout: adds the row (or makes it
+            tier: retired with --retire), and the repository's line in AGENT_FACTS.md, and pushes
+            that to infra's ready/ with the caller's own Git access.
+              repo_factory.py request --name bifrost-x --tier shared --domain ui --purpose "what it is for"
+              repo_factory.py request --name bifrost-x --retire        (read get_repo_users first)
+  reconcile run by Pipeline bifrost-repo-factory (k8s/cicd/tekton/pipeline-repo-factory.yaml) when
+            infra's main moves. For a row not made yet: the repository,
+            private, with its first commit from templates/repo-<kind>, main's rule and the CI
+            webhook; then one commit of its own through ready/ to main, which proves push, CI and
+            landing. For a retired row: the repository is archived (read-only, nothing deleted;
+            Gitea's unarchive takes it back). What is there already is read and left alone, so a run
+            that stopped half way is finished by the next one (start_pipeline_run, no parameters).
+
+The registry is the request because a pipeline started through the platform takes commit ids only,
+and because a row is wanted anyway: one change, judged by infra's CI, with its author in git.
+
+The Gitea account bifrost-repo-factory administers only the repositories it made (a Gitea
+organisation member who creates a repository becomes its administrator), so reconcile cannot change
+or archive any other.
 
 A row made here says ci: repo: its CI is the one Pipeline bifrost-ci-repo, which a push reaches by
-the webhook's path (/factory) and the landing by the row, so a new repository adds no Tekton object
-(creating one in cicd is a card).
+the webhook's path (/factory) and the landing by the row, so a new repository adds no Tekton object.
 
 Not done: the tag rule (Gitea 1.21 has no API for it), a public copy on GitHub (the Owner's card),
 tier: foundation (the Owner's card, check_repo_registry.py CONDITIONS).
@@ -58,9 +64,8 @@ MARK = "made by bifrost-repo-factory"
 WORK = "LANE-FDNREPOFACTORY"
 NAME = re.compile(r"bifrost-[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?")
 DOMAIN = re.compile(r"[a-z][a-z0-9-]{1,31}")
-WHO = re.compile(r"[A-Za-z0-9_.:@-]{1,100}")
 TIERS = ("experiment", "payload", "shared")
-KINDS = ("node",)
+KIND = "node"  # the one first-commit template; a second kind is a field of the row
 AREA = {"experiment": "试验", "payload": "载荷", "shared": "共享"}
 
 
@@ -68,20 +73,15 @@ class Refused(Exception):
     """A request that is not carried out, or a step that did not end well; the message says why."""
 
 
-def checked(op, name, kind="", tier="", domain="", purpose="", who=""):
+def checked(name, tier, domain, purpose):
     if not NAME.fullmatch(name):
         raise Refused(f"not a repository name: {name!r} (bifrost-<lower case, digits, dashes>)")
-    if who and not WHO.fullmatch(who):
-        raise Refused("who is not a thread or account name")
-    if op == "create":
-        if kind not in KINDS:
-            raise Refused(f"kind {kind!r}; known: {', '.join(KINDS)}")
-        if tier not in TIERS:
-            raise Refused(f"tier {tier!r}; a new repository is {', '.join(TIERS)} (foundation is the Owner's card)")
-        if not DOMAIN.fullmatch(domain):
-            raise Refused(f"not a domain id: {domain!r}")
-        if not 10 <= len(purpose) <= 200 or not purpose.isprintable() or re.search(r'["\\|`#{}]', purpose):
-            raise Refused('purpose: one line of 10 to 200 characters, none of " \\ | ` # { }')
+    if tier not in TIERS:
+        raise Refused(f"tier {tier!r}; a new repository is {', '.join(TIERS)} (foundation is the Owner's card)")
+    if not DOMAIN.fullmatch(domain):
+        raise Refused(f"not a domain id: {domain!r}")
+    if not 10 <= len(purpose) <= 200 or not purpose.isprintable() or re.search(r'["\\|`#{}]', purpose):
+        raise Refused('purpose: one line of 10 to 200 characters, none of " \\ | ` # { }')
 
 
 # The registry's text ------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ def main_rule():
             "enable_merge_whitelist": True, "merge_whitelist_teams": [TEAM], "merge_whitelist_usernames": users}
 
 
-def commit_message(subject, who):
+def commit_message(subject, who=""):
     trailers = [f"Change-Id: I{uuid.uuid4().hex}{uuid.uuid4().hex[:8]}", f"Work: {WORK}"]
     session = re.fullmatch(r"(?:thread:)?local_([0-9a-f-]{36})", who or "")
     if session:
@@ -236,7 +236,7 @@ class Gitea:
             if ready():
                 return
             self.sleep(self.pause)
-        raise Refused(f"{what}: not within {self.polls * self.pause // 60} minutes; run it again with the same arguments once it is through")
+        raise Refused(f"{what}: not within {self.polls * self.pause // 60} minutes; start bifrost-repo-factory again once it is through")
 
 
 def ours(repo):
@@ -248,49 +248,62 @@ def say(text):
     print(text, flush=True)
 
 
-def change_infra(g, name, verb, edit, who):
-    """Edit infra's registry and fact table through ready/; returns when main holds the change."""
-    want = lambda: edit(g.file(INFRA, REGISTRY), g.file(INFRA, FACTS))
-    if g.file(INFRA, REGISTRY) == want()[0]:
-        say(f"registry: {name} already there on main ({verb})")
-        return
+def request(root, name, tier, domain, purpose, retire, who):
+    """Push the registry's change to infra's ready/; returns the branch. Works in a worktree of
+    root's origin/main, so the checkout it is run from is not touched."""
+    if not retire:
+        checked(name, tier, domain, purpose)
+
+    def git(*args, cwd=root):
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+        if done.returncode:
+            raise Refused(f"git {args[0]}: {done.stderr.strip()[-400:]}")
+        return done.stdout.strip()
+
+    git("fetch", "-q", "origin", "main")
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "infra"
-        g.git("clone", "-q", "--depth=1", "--branch", "main", g.url(INFRA), str(tree), cwd=tmp)
-        new = edit((tree / REGISTRY).read_text(), (tree / FACTS).read_text())
-        (tree / REGISTRY).write_text(new[0])
-        (tree / FACTS).write_text(new[1])
-        g.git("add", REGISTRY, FACTS, cwd=tree)
-        g.git("commit", "-q", "-m", commit_message(f"repos: {verb} {name}", who), cwd=tree)
-        # A new branch name each time: one left by an earlier run cannot be overwritten.
-        branch = f"ready/repo-{verb}-{name}-{g.git('rev-parse', '--short=8', 'HEAD', cwd=tree)}"
-        g.git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", cwd=tree)
-    say(f"registry: pushed {branch}; waiting for it on infra's main")
-    g.wait(f"{branch} on infra's main", lambda: g.file(INFRA, REGISTRY) == want()[0])
-    say("registry: on main")
+        git("worktree", "add", "-q", "--detach", str(tree), "origin/main")
+        try:
+            row, line = (tree / REGISTRY).read_text(), (tree / FACTS).read_text()
+            if retire:
+                new = registry_retired(row, name), facts_retired(line, name)
+            else:
+                new = registry_with(row, name, tier, domain, purpose), facts_with(line, name, tier, purpose)
+            if new[0] == row:
+                return ""
+            (tree / REGISTRY).write_text(new[0])
+            (tree / FACTS).write_text(new[1])
+            git("add", REGISTRY, FACTS, cwd=tree)
+            git("commit", "-q", "-m", commit_message(f"repos: {'retire' if retire else 'add'} {name}", who), cwd=tree)
+            branch = f"ready/repo-{'retire' if retire else 'add'}-{name}"
+            git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", cwd=tree)
+            return branch
+        finally:
+            git("worktree", "remove", "--force", str(tree))
 
 
-def create(g, name, kind, tier, domain, purpose, who):
+def create(g, name, purpose):
     made = g.repo(name)
     if made is None:
-        row = rows(g.file(INFRA, REGISTRY)).get(name)
-        if row and row.get("tier") == "retired":
-            raise Refused(f"{name} is a retired repository's name")
         g.call("POST", f"/orgs/{ORG}/repos", {"name": name, "private": True, "auto_init": False,
                                               "default_branch": "main", "description": f"{purpose} - {MARK}"})
         say(f"{name}: created, private")
     elif not ours(made):
         raise Refused(f"{name} is there and this pipeline did not make it")
     elif made.get("archived"):
-        raise Refused(f"{name} is archived")
+        raise Refused(f"{name} is archived and its row is not retired")
+    elif g.branch(name, "main") and len(g.call("GET", f"/repos/{ORG}/{name}/commits?sha=main&limit=2&stat=false")) > 1:
+        say(f"{name}: made")
+        return
     if g.branch(name, "main") is None:
         with tempfile.TemporaryDirectory() as tmp:
-            for path, text in template(kind, {"repo": name, "purpose": purpose}).items():
+            for path, text in template(KIND, {"repo": name, "purpose": purpose}).items():
                 (Path(tmp) / path).parent.mkdir(parents=True, exist_ok=True)
                 (Path(tmp) / path).write_text(text)
             g.git("init", "-q", "-b", "main", cwd=tmp)
             g.git("add", ".", cwd=tmp)
-            g.git("commit", "-q", "-m", commit_message(f"{name}: the first commit", who), cwd=tmp)
+            g.git("commit", "-q", "-m", commit_message(f"{name}: the first commit"), cwd=tmp)
             g.git("push", "-q", g.url(name), "HEAD:refs/heads/main", cwd=tmp)
         say(f"{name}: first commit on main")
     g.call("PUT", f"/repos/{ORG}/{name}/collaborators/{MERGER}", {"permission": "write"})
@@ -307,12 +320,10 @@ def create(g, name, kind, tier, domain, purpose, who):
         g.call("POST", f"/repos/{ORG}/{name}/hooks", {"type": "gitea", "active": True, "events": ["push"], "config": {
             "url": HOOK_URL, "content_type": "json", "http_method": "post"}})
     say(f"{name}: main's rule and the CI webhook are set")
-    change_infra(g, name, "add", lambda r, f: (registry_with(r, name, tier, domain, purpose),
-                                               facts_with(f, name, tier, purpose)), who)
-    prove(g, name, who)
+    prove(g, name)
 
 
-def prove(g, name, who):
+def prove(g, name):
     """One commit of this account's own through ready/ to main: push, CI and landing work."""
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "repo"
@@ -323,7 +334,7 @@ def prove(g, name, who):
         with open(tree / "README.md", "a") as out:
             out.write("\nThe first change that landed here was this line (the repository factory's own check).\n")
         g.git("add", "README.md", cwd=tree)
-        g.git("commit", "-q", "-m", commit_message(f"{name}: the first landing", who), cwd=tree)
+        g.git("commit", "-q", "-m", commit_message(f"{name}: the first landing"), cwd=tree)
         head = g.git("rev-parse", "--short=8", "HEAD", cwd=tree)
         g.git("push", "-q", "origin", f"HEAD:refs/heads/ready/first-{head}", cwd=tree)
         before = g.git("rev-parse", "HEAD~1", cwd=tree)
@@ -332,40 +343,62 @@ def prove(g, name, who):
     say(f"{name}: landed; ready to use")
 
 
-def retire(g, name, who):
+def retire(g, name):
     made = g.repo(name)
-    if made is None or not ours(made):
-        raise Refused(f"{name} is not there, or this pipeline did not make it")
-    change_infra(g, name, "retire", lambda r, f: (registry_retired(r, name), facts_retired(f, name)), who)
-    if not made.get("archived"):
-        g.call("PATCH", f"/repos/{ORG}/{name}", {"archived": True})
+    if made is None or made.get("archived"):
+        return
+    if not ours(made):
+        raise Refused(f"{name}: its row is retired and this pipeline did not make it")
+    g.call("PATCH", f"/repos/{ORG}/{name}", {"archived": True})
     if not g.repo(name).get("archived"):
         raise Refused(f"{name}: Gitea does not read it as archived")
     say(f"{name}: archived (read-only; nothing deleted)")
 
 
+def reconcile(g, registry):
+    """Every ci: repo row made or archived; one that fails does not stop the others. Returns the failures."""
+    failed = []
+    for row in rows(registry).values():
+        if row.get("ci") != CI:
+            continue
+        try:
+            if row.get("tier") == "retired":
+                retire(g, row["name"])
+            else:
+                checked(row["name"], row.get("tier"), row.get("domain") or "", row.get("purpose") or "")
+                create(g, row["name"], row["purpose"])
+        except Refused as e:
+            failed.append(f"{row['name']}: {e}")
+    return failed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("op", choices=("create", "retire"))
-    ap.add_argument("--name", required=True)
-    ap.add_argument("--kind", default="node")
-    ap.add_argument("--tier", default="")
-    ap.add_argument("--domain", default="")
-    ap.add_argument("--purpose", default="")
-    ap.add_argument("--who", default="")
-    ap.add_argument("--credentials", type=Path, default=Path("/etc/gitea-repo-factory"))
+    sub = ap.add_subparsers(dest="op", required=True)
+    ask = sub.add_parser("request", help="add or retire a repository's row, through infra's ready/")
+    ask.add_argument("--name", required=True)
+    ask.add_argument("--tier", default="")
+    ask.add_argument("--domain", default="")
+    ask.add_argument("--purpose", default="")
+    ask.add_argument("--retire", action="store_true")
+    ask.add_argument("--who", default=os.environ.get("CLAUDE_SESSION_ID", ""), help="the caller's session, for the commit")
+    run = sub.add_parser("reconcile", help="make and archive what the registry says (the pipeline)")
+    run.add_argument("--credentials", type=Path, default=Path("/etc/gitea-repo-factory"))
     a = ap.parse_args(argv)
     try:
-        checked(a.op, a.name, a.kind, a.tier, a.domain, a.purpose, a.who)
+        if a.op == "request":
+            branch = request(ROOT, a.name, a.tier, a.domain, a.purpose, a.retire, a.who)
+            say(f"pushed {branch}; once it lands, bifrost-repo-factory does the rest" if branch else
+                f"{a.name}: main's registry says this already")
+            return 0
         g = Gitea((a.credentials / "username").read_text().strip(), (a.credentials / "password").read_text().strip())
-        if a.op == "create":
-            create(g, a.name, a.kind, a.tier, a.domain, a.purpose, a.who)
-        else:
-            retire(g, a.name, a.who)
+        failed = reconcile(g, (ROOT / REGISTRY).read_text())
+        for line in failed:
+            print(f"repo-factory: {line}", file=sys.stderr)
+        return 1 if failed else 0
     except (Refused, OSError) as e:
         print(f"repo-factory: {e}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

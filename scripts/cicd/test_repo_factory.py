@@ -14,7 +14,10 @@ import repo_factory as rf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 REG, FACTS = (ROOT / rf.REGISTRY).read_text(), (ROOT / rf.FACTS).read_text()
-ARGS = ("bifrost-sample", "node", "shared", "ui", "a sample of the factory", "thread:local_x")
+ARGS = ("bifrost-sample", "a sample of the factory")
+ROW = ("bifrost-sample", "shared", "ui", "a sample of the factory")
+LISTED = rf.registry_with(REG, *ROW)
+RETIRED = rf.registry_retired(LISTED, "bifrost-sample")
 
 
 class Fake(rf.Gitea):
@@ -24,14 +27,6 @@ class Fake(rf.Gitea):
     def __init__(self, dir):
         super().__init__("bifrost-repo-factory", "t" * 40, sleep=self.land, polls=3, pause=1)
         self.dir, self.repos, self.lands, self.writes = dir, {}, True, []
-        self.bare(rf.INFRA)
-        work = dir / "seed"
-        for path, text in ((rf.REGISTRY, REG), (rf.FACTS, FACTS)):
-            (work / path).parent.mkdir(parents=True, exist_ok=True)
-            (work / path).write_text(text)
-        for args in (("init", "-q", "-b", "main"), ("add", "."), ("commit", "-q", "-m", "seed"),
-                     ("push", "-q", self.url(rf.INFRA), "HEAD:refs/heads/main")):
-            self.git(*args, cwd=work)
 
     def bare(self, name):
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.dir / name)], check=True)
@@ -53,7 +48,7 @@ class Fake(rf.Gitea):
     def land(self, _):
         if not self.lands:
             return
-        for bare in [rf.INFRA, *self.repos]:
+        for bare in list(self.repos):
             for ref in (self.out(bare, "for-each-ref", "--format=%(refname)", "refs/heads/ready/") or "").split():
                 subprocess.run(["git", "-C", str(self.dir / bare), "update-ref", "refs/heads/main", ref], check=True)
                 subprocess.run(["git", "-C", str(self.dir / bare), "update-ref", "-d", ref], check=True)
@@ -71,6 +66,8 @@ class Fake(rf.Gitea):
             assert missing, path
             return None
         key = {"branch_protections": "rules", "hooks": "hooks"}.get(what)
+        if what.startswith("commits"):
+            return (self.out(parts[3], "rev-list", "main") or "").split()
         if key and method == "POST":
             repo[key].append(body)
         if key:
@@ -85,64 +82,96 @@ def gitea(tmp_path):
     return Fake(tmp_path)
 
 
-def test_create_makes_registers_and_lands(gitea):
-    rf.create(gitea, *ARGS)
+def test_a_listed_repository_is_made_and_lands(gitea):
+    assert rf.reconcile(gitea, LISTED) == []
     repo = gitea.repos["bifrost-sample"]
     assert repo["private"] is True and [r["rule_name"] for r in repo["rules"]] == ["main"]
     assert [h["config"]["url"] for h in repo["hooks"]] == [rf.HOOK_URL]
-    row = rf.rows(gitea.file(rf.INFRA, rf.REGISTRY))["bifrost-sample"]
-    assert row == {"name": "bifrost-sample", "tier": "shared", "domain": "ui", "public": False, "ready": True,
-                   "ci": "repo", "purpose": "a sample of the factory"}
     assert gitea.out("bifrost-sample", "rev-list", "--count", "main").strip() == "2"
     assert "first change that landed" in gitea.file("bifrost-sample", "README.md")
     json.loads(gitea.file("bifrost-sample", "package-lock.json"))
 
 
-def test_create_again_changes_nothing(gitea):
-    rf.create(gitea, *ARGS)
-    heads = [gitea.branch(r, "main") for r in (rf.INFRA, "bifrost-sample")]
+def test_a_made_repository_is_left_alone(gitea):
+    rf.reconcile(gitea, LISTED)
+    head = gitea.branch("bifrost-sample", "main")
     gitea.writes.clear()
-    rf.create(gitea, *ARGS)
-    assert [gitea.branch(r, "main") for r in (rf.INFRA, "bifrost-sample")] == heads
-    assert gitea.writes == [("PUT", "/repos/bifrost/bifrost-sample/collaborators/bifrost-merger")]
+    assert rf.reconcile(gitea, LISTED) == []
+    assert gitea.branch("bifrost-sample", "main") == head and gitea.writes == []
 
 
-def test_create_that_did_not_land_is_finished_by_the_next_run(gitea):
+def test_one_that_did_not_land_is_finished_by_the_next_run(gitea):
     gitea.lands = False
-    with pytest.raises(rf.Refused, match="run it again"):
-        rf.create(gitea, *ARGS)
+    (failure,) = rf.reconcile(gitea, LISTED)
+    assert "again once it is through" in failure
     gitea.lands = True
-    rf.create(gitea, *ARGS)
-    assert "bifrost-sample" in rf.rows(gitea.file(rf.INFRA, rf.REGISTRY))
+    assert rf.reconcile(gitea, LISTED) == []
+    assert gitea.out("bifrost-sample", "rev-list", "--count", "main").strip() == "2"
 
 
-def test_retire_archives_and_marks_the_row(gitea):
-    rf.create(gitea, *ARGS)
-    rf.retire(gitea, "bifrost-sample", "")
+def test_a_retired_row_archives(gitea):
+    rf.reconcile(gitea, LISTED)
+    assert rf.reconcile(gitea, RETIRED) == []
     assert gitea.repos["bifrost-sample"]["archived"] is True
-    row = rf.rows(gitea.file(rf.INFRA, rf.REGISTRY))["bifrost-sample"]
-    assert (row["tier"], row["ready"]) == ("retired", False)
     assert not any(m == "DELETE" for m, _ in gitea.writes)
-    with pytest.raises(rf.Refused):
-        rf.create(gitea, *ARGS)
+    gitea.writes.clear()
+    assert rf.reconcile(gitea, RETIRED) == [] and gitea.writes == []
+    assert rf.reconcile(gitea, LISTED) != []
 
 
 def test_another_repository_is_left_alone(gitea):
     for repo in ({"permissions": {"admin": False}, "description": rf.MARK}, {"permissions": {"admin": True}, "description": "x"}):
         gitea.repos["bifrost-sample"] = repo
-        for op in (lambda: rf.create(gitea, *ARGS), lambda: rf.retire(gitea, "bifrost-sample", "")):
-            with pytest.raises(rf.Refused):
-                op()
+        assert len(rf.reconcile(gitea, LISTED)) == len(rf.reconcile(gitea, RETIRED)) == 1
     assert gitea.writes == []
-    with pytest.raises(rf.Refused, match="did not make|not a repository"):
+    with pytest.raises(rf.Refused, match="not a repository"):
         rf.registry_retired(REG, "bifrost-platform")
 
 
+def test_one_failure_does_not_stop_the_others(gitea):
+    gitea.repos["bifrost-sample"] = {"permissions": {"admin": False}}
+    both = rf.registry_with(LISTED, "bifrost-second", *ROW[1:])
+    assert len(rf.reconcile(gitea, both)) == 1 and "bifrost-second" in gitea.repos
+
+
+def test_request_pushes_the_row_to_ready(tmp_path):
+    bare, root = tmp_path / "bare", tmp_path / "infra"
+
+    def git(*args, cwd=root):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@x", *args], cwd=cwd, check=True,
+                              capture_output=True, text=True).stdout
+    root.mkdir()
+    git("init", "-q", "--bare", "-b", "main", str(bare))
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", str(bare))
+    for key, value in (("user.name", "t"), ("user.email", "t@x")):
+        git("config", key, value)
+    for path, text in ((rf.REGISTRY, REG), (rf.FACTS, FACTS)):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text)
+    git("add", ".")
+    git("commit", "-q", "-m", "seed")
+    git("push", "-q", "origin", "HEAD:refs/heads/main")
+    who = "thread:local_51a4cfcc-2dbc-4b85-b74e-0112d7351053"
+    branch = rf.request(root, *ROW, False, who)
+    assert branch == "ready/repo-add-bifrost-sample"
+    assert rf.rows(git("show", f"{branch}:{rf.REGISTRY}", cwd=bare))["bifrost-sample"] == {
+        "name": "bifrost-sample", "tier": "shared", "domain": "ui", "public": False, "ready": True,
+        "ci": "repo", "purpose": "a sample of the factory"}
+    assert "Claude-Session: 51a4cfcc" in git("log", "-1", "--format=%B", branch, cwd=bare)
+    assert git("status", "--porcelain") == "" and len(git("worktree", "list").splitlines()) == 1
+    git("update-ref", "refs/heads/main", f"refs/heads/{branch}", cwd=bare)
+    assert rf.request(root, *ROW, False, who) == ""
+    branch = rf.request(root, "bifrost-sample", "", "", "", True, who)
+    row = rf.rows(git("show", f"{branch}:{rf.REGISTRY}", cwd=bare))["bifrost-sample"]
+    assert (row["tier"], row["ready"]) == ("retired", False)
+
+
 @pytest.mark.parametrize("bad", [
-    {"name": "platform"}, {"name": "bifrost-a/../b"}, {"tier": "foundation"}, {"kind": "go"},
-    {"domain": "UI"}, {"purpose": "short"}, {"purpose": 'a "quoted" purpose'}, {"purpose": "two\nlines here"}, {"who": "a b"}])
+    {"name": "platform"}, {"name": "bifrost-a/../b"}, {"tier": "foundation"},
+    {"domain": "UI"}, {"purpose": "short"}, {"purpose": 'a "quoted" purpose'}, {"purpose": "two\nlines here"}])
 def test_a_bad_request_is_refused(bad):
-    good = {"op": "create", "name": "bifrost-sample", "kind": "node", "tier": "shared", "domain": "ui", "purpose": "a sample of it"}
+    good = {"name": "bifrost-sample", "tier": "shared", "domain": "ui", "purpose": "a sample of it"}
     rf.checked(**good)
     with pytest.raises(rf.Refused):
         rf.checked(**{**good, **bad})

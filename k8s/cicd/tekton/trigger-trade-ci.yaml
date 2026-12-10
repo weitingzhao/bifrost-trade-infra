@@ -532,6 +532,21 @@ spec:
         - ref: bifrost-gitea-push
       template:
         ref: bifrost-ci-repo-template
+    # infra's main moved: the repository factory makes or archives what the registry there says
+    # (pipeline-repo-factory.yaml), and does nothing if it asks for nothing. Every push, not only
+    # one that changed the registry: Gitea's payload lists a push's first few commits only.
+    - name: repo-factory
+      interceptors:
+        - ref:
+            name: cel
+          params:
+            - name: filter
+              value: >-
+                body.repository.full_name == 'bifrost/bifrost-trade-infra' &&
+                body.ref == 'refs/heads/main'
+      bindings: []
+      template:
+        ref: bifrost-repo-factory-template
     # Landing CI already checked the commit promoted to main by agentrt-lander.
     - name: infra-ci
       interceptors:

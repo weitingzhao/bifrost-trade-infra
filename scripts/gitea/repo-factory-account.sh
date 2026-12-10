@@ -50,7 +50,7 @@ good "$(api PUT "/teams/$team/repos/bifrost/bifrost-trade-infra")" "adding infra
 unset basic
 drop_setup
 token="$(in_gitea gitea admin user generate-access-token --username "$USER_NAME" \
-  --token-name "repo-factory-$(date +%Y%m%d%H%M%S)" --scopes write:repository,write:organization --raw 2>/dev/null | tail -1 | tr -d '[:space:]')"
+  --token-name "repo-factory-$(date +%Y%m%d%H%M%S)" --scopes write:repository,write:organization 2>/dev/null | grep -oE '[0-9a-f]{40}' || true)"
 [ "${#token}" -eq 40 ] || { echo "FAIL: no token made"; exit 1; }
 kubectl apply -f - > /dev/null <<MANIFEST
 apiVersion: v1

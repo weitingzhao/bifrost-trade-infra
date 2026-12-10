@@ -1,12 +1,13 @@
-# One call makes a repository, or retires one (scripts/cicd/repo_factory.py says what each step
-# does). Start it with start_pipeline_run bifrost-repo-factory and params:
-#   op=create  name=bifrost-<x> tier=experiment|payload|shared domain=<domain id> purpose=<one line> who=<thread>
-#   op=retire  name=bifrost-<x> who=<thread>      (archives it; read get_repo_users first)
-# It takes about the time of two landings. A run that stopped is finished by the same call again.
+# Makes the repositories k8s/cicd/repositories.yaml lists with ci: repo, and archives the ones it
+# retires (scripts/cicd/repo_factory.py says what each step does). To ask for one, or retire one:
+#   python3 scripts/cicd/repo_factory.py request --help      (in an infra checkout)
+# which lands the row; trigger repo-factory (trigger-trade-ci.yaml) starts this run on every push to infra's main. A run that
+# stopped is finished by the next: start_pipeline_run bifrost-repo-factory, no parameters.
 #
 # The Secret cicd/gitea-repo-factory is the token of the Gitea account bifrost-repo-factory, which
-# administers only the repositories it made (scripts/gitea/repo-factory-account.sh makes both). The script comes from
-# infra's main, never from a revision the caller names: whoever picks it would hold the token.
+# administers only the repositories it made (scripts/gitea/repo-factory-account.sh makes both). The
+# script and the registry come from infra's main, never from a revision the caller names: whoever
+# picks it would hold the token.
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
@@ -18,15 +19,7 @@ metadata:
     bifrost.io/purpose: repository
     bifrost.io/layer: L1
 spec:
-  description: Make a private repository that takes pushes, runs CI and lands on main; or retire one.
-  params:
-    - {name: op, type: string, description: "create or retire"}
-    - {name: name, type: string, description: "the repository, bifrost-<x>"}
-    - {name: kind, type: string, default: node, description: "the first commit's template"}
-    - {name: tier, type: string, default: "", description: "create: experiment, payload or shared"}
-    - {name: domain, type: string, default: "", description: "create: the owning domain's id"}
-    - {name: purpose, type: string, default: "", description: "create: what it is for, one line"}
-    - {name: who, type: string, default: "", description: "the caller's thread"}
+  description: Make the private repositories the registry lists, and archive the ones it retires.
   tasks:
     - name: freeze-check
       taskRef:
@@ -34,23 +27,7 @@ spec:
     - name: factory
       runAfter: [freeze-check]
       timeout: 1h30m0s
-      params:
-        - {name: op, value: $(params.op)}
-        - {name: name, value: $(params.name)}
-        - {name: kind, value: $(params.kind)}
-        - {name: tier, value: $(params.tier)}
-        - {name: domain, value: $(params.domain)}
-        - {name: purpose, value: $(params.purpose)}
-        - {name: who, value: $(params.who)}
       taskSpec:
-        params:
-          - {name: op}
-          - {name: name}
-          - {name: kind}
-          - {name: tier}
-          - {name: domain}
-          - {name: purpose}
-          - {name: who}
         volumes:
           - name: credentials
             secret:
@@ -63,15 +40,6 @@ spec:
               - name: credentials
                 mountPath: /etc/gitea-repo-factory
                 readOnly: true
-            env:
-              # Through the environment: a parameter in a script's text would be shell.
-              - {name: OP, value: $(params.op)}
-              - {name: NAME, value: $(params.name)}
-              - {name: KIND, value: $(params.kind)}
-              - {name: TIER, value: $(params.tier)}
-              - {name: DOMAIN, value: $(params.domain)}
-              - {name: PURPOSE, value: $(params.purpose)}
-              - {name: WHO, value: $(params.who)}
             script: |
               #!/usr/bin/env bash
               set -euo pipefail
@@ -82,5 +50,28 @@ spec:
               GIT_CONFIG_KEY_1=http.followRedirects GIT_CONFIG_VALUE_1=false \
                 git clone -q --depth=1 --branch main http://gitea.cicd.svc.cluster.local:3000/bifrost/bifrost-trade-infra.git /tmp/infra
               unset auth
-              exec python3 /tmp/infra/scripts/cicd/repo_factory.py "${OP}" --name "${NAME}" --kind "${KIND}" \
-                --tier "${TIER}" --domain "${DOMAIN}" --purpose "${PURPOSE}" --who "${WHO}"
+              exec python3 /tmp/infra/scripts/cicd/repo_factory.py reconcile
+---
+# The run a push to infra's main starts.
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: bifrost-repo-factory-template
+  namespace: cicd
+spec:
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: repo-factory-
+        namespace: cicd
+        labels:
+          tekton.dev/pipeline: bifrost-repo-factory
+          bifrost.io/purpose: repository
+      spec:
+        pipelineRef:
+          name: bifrost-repo-factory
+        taskRunTemplate:
+          podTemplate:
+            nodeSelector:
+              kubernetes.io/arch: amd64
