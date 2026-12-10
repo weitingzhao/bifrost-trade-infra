@@ -22,7 +22,7 @@ spec:
           # bifrost-engine:b46624ab (0.40.1, a read in flight is shared)
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:dcc15368a763037f97788b126c100f45e1a32f1869dbf2a0e512271635b71a22
+          image: 192.168.10.73:30500/bifrost-engine@sha256:af80984040b4cfcb5c435cf11be0840cfd8c8beab14ce26c487c7d24c8013e35
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
