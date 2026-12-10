@@ -1,0 +1,254 @@
+# Publishes a factory-made repository as a package, one file per version. The EventListener's
+# repo-publish trigger (trigger-trade-ci.yaml) starts it when such a repository's main moves; the
+# commit's tests are bifrost-ci-repo's, which landing waited for.
+#
+# A package.json that does not say "private": true is published as its version:
+#   http://192.168.10.73:30300/api/packages/bifrost-packages/generic/<repo>/<version>/<repo>.tgz
+# read without a password, in the cluster and on a Mac. A user writes that address as the dependency
+# in its package.json and changes the version in it to upgrade or go back. A version is published
+# once and never replaced: a commit that leaves the version alone publishes nothing.
+#
+# The Secret cicd/gitea-packages is the token of the Gitea account bifrost-packages, which writes
+# packages and reads no repository (scripts/gitea/packages-account.sh makes both).
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: bifrost-publish-package
+  namespace: cicd
+  annotations:
+    bifrost.io/run-arch: amd64
+  labels:
+    bifrost.io/purpose: package
+    bifrost.io/layer: L1
+spec:
+  description: Build a factory-made repository's package at a commit of its main and publish its version once.
+  params:
+    - name: repo
+      type: string
+      description: The repository's name in the bifrost organisation.
+    - name: revision
+      type: string
+      description: The commit of main (40 hex).
+    - name: giteaBase
+      type: string
+      default: http://gitea.cicd.svc.cluster.local:3000/bifrost
+  workspaces:
+    - name: source
+  tasks:
+    # Every task after the freeze check, as in every pipeline (scripts/release/freeze_chain.py).
+    - name: freeze-check
+      taskRef:
+        name: bifrost-release-freeze-check
+    - name: clone
+      runAfter: [freeze-check]
+      taskRef:
+        kind: Task
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/$(params.repo).git
+        - name: revision
+          value: $(params.revision)
+        - name: subdir
+          value: repo
+      workspaces:
+        - name: output
+          workspace: source
+    # Runs the repository's own code: no Secret, no service account token.
+    - name: pack
+      runAfter: [clone]
+      timeout: 20m0s
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: pack
+            # node:22-alpine, the digest bifrost-ci-engine runs.
+            image: docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+            workingDir: $(workspaces.source.path)/repo
+            env:
+              - name: HOME
+                value: /tmp
+              - name: npm_config_cache
+                value: /tmp/npm
+              - name: CI
+                value: "true"
+            script: |
+              #!/bin/sh
+              set -eu
+              # A private package is not published, so it is packed without building it.
+              if [ "$(node -p 'require("./package.json").private === true')" != true ]; then
+                npm ci --no-audit --no-fund
+                npm run build
+              fi
+              mkdir "$(workspaces.source.path)/package"
+              npm pack --ignore-scripts --pack-destination "$(workspaces.source.path)/package"
+              mv "$(workspaces.source.path)"/package/*.tgz "$(workspaces.source.path)/package/package.tgz"
+    # Holds the token and runs none of the repository's code: it reads the packed file and uploads it.
+    - name: publish
+      runAfter: [pack]
+      retries: 2
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        volumes:
+          - name: credentials
+            secret:
+              secretName: gitea-packages
+              # A repository that publishes nothing needs no Secret.
+              optional: true
+        steps:
+          - name: publish
+            image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
+            env:
+              - name: REPO
+                value: $(params.repo)
+              - name: PACKAGE
+                value: $(workspaces.source.path)/package/package.tgz
+              - name: GITEA
+                value: http://gitea.cicd.svc.cluster.local:3000
+              - name: CREDENTIALS
+                value: /etc/gitea-packages
+            volumeMounts:
+              - name: credentials
+                mountPath: /etc/gitea-packages
+                readOnly: true
+            script: |
+              #!/usr/bin/env python3
+              import base64, io, json, os, re, sys, tarfile, urllib.error, urllib.request
+
+              def stop(why):
+                  sys.exit("publish: " + why)
+
+              repo = os.environ["REPO"]
+              if not re.fullmatch(r"bifrost-[a-z0-9-]{1,90}", repo):
+                  stop("not a repository name")
+              with open(os.open(os.environ["PACKAGE"], os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+                  data = f.read(50_000_001)
+              if len(data) > 50_000_000:
+                  stop("the package is over 50 MB")
+              try:
+                  with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+                      about = json.loads(tar.extractfile("package/package.json").read(1_000_000))
+                  private, version = about.get("private"), str(about.get("version"))
+              except (tarfile.TarError, OSError, EOFError, KeyError, AttributeError, ValueError):
+                  stop("the packed file is not a package")
+              if private:
+                  print('package.json says "private": true; nothing to publish')
+                  sys.exit(0)
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?", version):
+                  stop("package.json's version is not x.y.z")
+
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, *a, **k):
+                      return None
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+              path = f"/api/packages/bifrost-packages/generic/{repo}/{version}/{repo}.tgz"
+
+              def call(method, body=None, headers={}):
+                  req = urllib.request.Request(os.environ["GITEA"] + path, method=method, data=body, headers=headers)
+                  try:
+                      with opener.open(req, timeout=60) as answer:
+                          return answer.status, answer.read()
+                  except urllib.error.HTTPError as e:
+                      return e.code, b""
+                  except OSError as e:
+                      stop(f"Gitea not reached ({type(e).__name__})")
+
+              code, there = call("GET")
+              if code == 200:
+                  same = "the same file" if there == data else "another file; raise package.json's version to publish this one"
+                  print(f"{repo} {version} is published already: {same}")
+                  sys.exit(0)
+              if code != 404:
+                  stop(f"reading {path} answered {code}")
+              try:
+                  user, token = (open(os.path.join(os.environ["CREDENTIALS"], n)).read().strip() for n in ("username", "password"))
+              except OSError:
+                  stop("Secret cicd/gitea-packages is not there (scripts/gitea/packages-account.sh makes it)")
+              auth = "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()
+              # Gitea refuses a file a version has already (409), so two runs cannot replace each other's.
+              code, _ = call("PUT", data, {"Authorization": auth, "Content-Type": "application/octet-stream"})
+              if code not in (201, 409):
+                  stop(f"uploading {path} answered {code}")
+              code, there = call("GET")
+              if code != 200 or there != data:
+                  stop(f"{repo} {version} reads back otherwise than packed ({code})")
+              print(f"published {repo} {version}: http://192.168.10.73:30300{path}")
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: bifrost-publish-package-template
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: package
+spec:
+  params:
+    - name: repo
+    - name: revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: publish-package-
+        namespace: cicd
+        labels:
+          tekton.dev/pipeline: bifrost-publish-package
+          bifrost.io/trigger: gitea-webhook
+          bifrost.io/repo: $(tt.params.repo)
+      spec:
+        pipelineRef:
+          name: bifrost-publish-package
+        params:
+          - name: repo
+            value: $(tt.params.repo)
+          - name: revision
+            value: $(tt.params.revision)
+        taskRunSpecs:
+          # The repository's own code runs here: no token that can reach the Kubernetes API.
+          - pipelineTaskName: pack
+            podTemplate:
+              automountServiceAccountToken: false
+          - pipelineTaskName: publish
+            podTemplate:
+              automountServiceAccountToken: false
+        taskRunTemplate:
+          podTemplate:
+            # As the other CI templates: never the etcd node, amd64, outside batch=deny when possible.
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/etcd
+                          operator: NotIn
+                          values: ["true"]
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - key: bifrost.io/batch
+                          operator: NotIn
+                          values: [deny]
+            nodeSelector:
+              kubernetes.io/arch: amd64
+            tolerations:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+                effect: NoSchedule
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                storageClassName: local-path
+                resources:
+                  requests:
+                    storage: 1Gi

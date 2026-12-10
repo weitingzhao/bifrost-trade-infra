@@ -99,8 +99,8 @@ def test_every_ci_filter_has_the_same_ref_rule():
                                "body.after != '" + ZERO + "' && "), name
     # infra-ci (W-31 S6) has its own rule (repository first, no land/ or agent/
     # refs), pinned by scripts/landing/test_ci_infra_pins.py. repo-factory runs no CI: it
-    # reads the registry on infra's main.
-    assert set(filters()) == set(CI) | {"github-sync", "infra-ci", "repo-factory"}
+    # reads the registry on infra's main. Nor does repo-publish: it packs a factory repository's main.
+    assert set(filters()) == set(CI) | {"github-sync", "infra-ci", "repo-factory", "repo-publish"}
 
 
 def test_a_posted_body_runs_nothing_unless_after_is_a_commit():
@@ -225,6 +225,8 @@ def test_a_push_posted_to_the_factory_path_runs_the_one_ci():
     for url in ("/factory", "http://el-bifrost-ci.cicd.svc.cluster.local:8080/factory"):
         assert fired(push("sdk-trial", "refs/heads/main"), url) == ["repo-ci"], url
         assert fired(push("sdk-trial", "refs/heads/ready/x"), url) == ["land", "repo-ci"], url
+        assert sorted(fired(push("bifrost-sdk", "refs/heads/main"), url)) == ["repo-ci", "repo-publish"], url
+        assert fired(push("bifrost-sdk", "refs/heads/x"), url) == ["repo-ci"], url
         assert fired(push("sdk-trial", "refs/tags/v1"), url) == []
     for url in ("/", "/factory/x", "/x/factory", "/factoryx", "/?a=/factory"):
         assert fired(push("sdk-trial", "refs/heads/main"), url) == [], url

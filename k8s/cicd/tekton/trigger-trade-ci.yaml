@@ -532,6 +532,23 @@ spec:
         - ref: bifrost-gitea-push
       template:
         ref: bifrost-ci-repo-template
+    # A factory-made repository's main moved: its package, if it publishes one (pipeline-publish-package.yaml).
+    - name: repo-publish
+      interceptors:
+        - ref:
+            name: "cel"
+          params:
+            - name: filter
+              value: >-
+                body.ref == 'refs/heads/main' &&
+                body.after.matches('^[0-9a-f]{40}$') &&
+                body.after != '0000000000000000000000000000000000000000' &&
+                requestURL.matches('(^|:[0-9]+)/factory$') &&
+                body.repository.name.matches('^bifrost-[a-z0-9-]{1,90}$')
+      bindings:
+        - ref: bifrost-gitea-push
+      template:
+        ref: bifrost-publish-package-template
     # infra's main moved: the repository factory makes or archives what the registry there says
     # (pipeline-repo-factory.yaml), and does nothing if it asks for nothing. Every push, not only
     # one that changed the registry: Gitea's payload lists a push's first few commits only.

@@ -4,3 +4,7 @@
 
 A change reaches main through a push to `ready/<name>`: CI runs `npm ci`, `npm run typecheck`,
 `npm test` and `npm run build`, and a green one lands.
+
+To publish it as a package, take `"private": true` out of package.json. From then on main publishes
+each new `version` once, and a user's package.json names it by its address:
+`http://192.168.10.73:30300/api/packages/bifrost-packages/generic/{{repo}}/<version>/{{repo}}.tgz`
