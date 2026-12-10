@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -27,6 +28,39 @@ def run(argv, cwd=None, env=None, capture=False):
     if result.returncode:
         raise Error(f"command_failed {Path(str(argv[0])).name} exit={result.returncode}")
     return result.stdout if capture else ""
+
+
+# A failed test's line of pytest's short summary, as the quick check prints it.
+FAILED_TEST = re.compile(r"^(?:FAILED|ERROR) ([^\s\[]+\.py(?:::[^\s\[]+)?)")
+# What one Tekton result may take of the 4096 bytes a step's results share.
+FAILED_TESTS_BYTES = 1500
+
+
+def run_naming_failures(argv, cwd, env):
+    """run(), and on a failure the tests pytest named, as the error's tests."""
+    names = {}
+    with subprocess.Popen([str(x) for x in argv], cwd=cwd, env=env, text=True, errors="replace",
+                          stdout=subprocess.PIPE) as proc:
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            found = FAILED_TEST.match(line)
+            if found:
+                names[found[1]] = True
+    if proc.returncode:
+        error = Error(f"command_failed {Path(str(argv[0])).name} exit={proc.returncode}")
+        error.tests = list(names)
+        raise error
+
+
+def failed_tests_value(names):
+    """The failed-tests result: names joined with commas, whole ones, in its bytes."""
+    kept, size = [], 0
+    for name in names:
+        size += len(name.encode()) + 1
+        if size > FAILED_TESTS_BYTES:
+            break
+        kept.append(name)
+    return ",".join(kept)
 
 
 def tools_check(expected=Path("/opt/ci-infra/TOOLS.expected")):
@@ -75,7 +109,7 @@ def quick(args, infra, platform):
     script = run(command + ["--print-check"], env=env, capture=True)
     if not script.strip():
         raise Error("quick_check_empty")
-    run(["sh", "-c", script], cwd=infra, env=env)
+    run_naming_failures(["sh", "-c", script], cwd=infra, env=env)
     seconds = time.monotonic() - start
     print(f"quick_seconds={seconds:.3f}")
     if seconds > 120:
@@ -281,6 +315,11 @@ def main():
     except (Error, OSError, ValueError, KeyError, TypeError) as exc:
         if args.results_dir and args.results_dir.is_dir() and current_stage in ("consumers", "doc-policy"):
             write_result(args, "doc-policy", "fail")
+        # The platform reads the result off the failed TaskRun into the run's evidence row;
+        # without a name there is no result, which would read as a test run that died.
+        names = failed_tests_value(getattr(exc, "tests", []))
+        if names and args.results_dir and args.results_dir.is_dir():
+            write_result(args, "failed-tests", names)
         print(f"FAIL {exc}", file=sys.stderr)
         return 1
     return 0

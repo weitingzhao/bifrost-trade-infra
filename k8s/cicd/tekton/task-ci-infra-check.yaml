@@ -23,6 +23,8 @@ spec:
   - name: tools-from
   - name: doc-policy
   - name: purpose
+  # The tests the quick stage failed on, joined with commas; only when it failed and named one.
+  - name: failed-tests
   workspaces:
   - name: source
   # wall: tekton.ci-infra.check law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an infra change whose statics, landing, release or manifest checks fail reaching main revoke: when infra checks run as units blocks_as: ci_red:check basis: wall_blocks

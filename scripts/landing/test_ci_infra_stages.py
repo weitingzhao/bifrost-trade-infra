@@ -159,6 +159,45 @@ def test_quick_generator_only_and_failures(ci_workspace, monkeypatch, tmp_path):
         C.quick(args, infra, platform)
 
 
+# Test source: 3-4-verify-release-ci/I64 (2026-12-07): infra check's failures in the evidence
+# ledger said "check" and no more, and the Pods that knew are kept one day.
+def test_quick_failure_names_its_tests(ci_workspace, monkeypatch, tmp_path, capsys):
+    args, infra, platform = ci_workspace
+    put(platform, 'api/cmd/infracheck/main.go', 'package main\n')
+    args.platform_revision = commit(platform)
+    summary = tmp_path / 'out'
+    summary.write_text('== scripts/a/test_a.py\nFAILED scripts/a/test_a.py::test_x[a,b/c] - AssertionError: no\n'
+                       'ERROR scripts/b/test_b.py - ImportError\nFAILED scripts/a/test_a.py::test_x[d] - again\nFAILED to open\n')
+    real_run = C.run
+    codes = {'exit': 1}
+    def generator(argv, **kwargs):
+        if argv[0] == 'go':
+            return 'exit 0' if '--print-setup' in argv else f'cat "{summary}"; exit {codes["exit"]}'
+        return real_run(argv, **kwargs)
+    monkeypatch.setattr(C, 'run', generator)
+    results = tmp_path / 'results'
+    argv = ['x', '--stage', 'quick', '--cand', str(args.cand), '--base', str(args.base), '--revision', args.revision,
+            '--base-sha', args.base_sha, '--platform-revision', args.platform_revision, '--results-dir', str(results)]
+    monkeypatch.setattr(sys, 'argv', argv)
+    assert C.main() == 1
+    assert 'ImportError' in capsys.readouterr().out
+    assert (results / 'failed-tests').read_text() == 'scripts/a/test_a.py::test_x,scripts/b/test_b.py'
+    (results / 'failed-tests').unlink()
+    codes['exit'] = 0
+    assert C.main() == 0
+    assert not (results / 'failed-tests').exists()
+    codes['exit'] = 1
+    summary.write_text('it died\n')
+    assert C.main() == 1
+    assert not (results / 'failed-tests').exists()
+
+
+def test_failed_tests_value_keeps_whole_names():
+    names = [f'scripts/t/test_{i}.py::test_{"n" * 60}' for i in range(40)]
+    value = C.failed_tests_value(names)
+    assert len(value.encode()) <= C.FAILED_TESTS_BYTES and value.split(',') == names[:len(value.split(','))]
+
+
 def test_statics_success_missing_and_failure(tmp_path):
     infra, platform = tmp_path / 'infra', tmp_path / 'platform'
     scripts = infra / 'scripts'
