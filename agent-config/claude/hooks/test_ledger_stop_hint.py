@@ -1,5 +1,5 @@
 """Origin: 2026-12-04, plan loop face 2 (UI chief of staff ask), LANE-STATIONHINTS:
-ledger updates should not depend on agents remembering. Probe only (LAW-17 六 1).
+an overdue wait or a stranded item should not depend on agents remembering. Probe only (LAW-17 六 1).
 
 python3 -m unittest discover -s agent-config/claude/hooks -p 'test_ledger_stop_hint.py' -v
 """
@@ -36,9 +36,7 @@ class LedgerStopHint(unittest.TestCase):
         (charters / 'cards/t1.yaml').write_text('{}')
         (charters / 'seats.yaml').write_text(f'seats:\n  - id: t1\n    session: {SID}\n')
         self.started = int(time.time()) - 3600
-        self.transcript = self.root / 'session.jsonl'
-        self.transcript.write_text(json.dumps({'sessionId': 'cli-test', 'timestamp': self.iso(self.started)}) + '\n')
-        self.payload = {'session_id': 'cli-test', 'transcript_path': str(self.transcript)}
+        self.payload = {'session_id': 'cli-test'}
         self.env = dict(os.environ, CLAUDE_CODE_HOST_SESSION_ID=SID,
                         PLATFORM_VIEWER_TOKEN='fake-viewer', PLATFORM_REPORTER_TOKEN='fake-reporter',
                         BIFROST_WORKSPACE=str(self.workspace), PYTHONDONTWRITEBYTECODE='1',
@@ -87,16 +85,6 @@ class LedgerStopHint(unittest.TestCase):
     def iso(at):
         return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).isoformat()
 
-    def commit(self, repo_name, at, sid=SID, body=None):
-        repo = self.workspace / repo_name
-        repo.mkdir(exist_ok=True)
-        env = dict(self.env, GIT_AUTHOR_NAME='Test', GIT_AUTHOR_EMAIL='test@example.invalid',
-                   GIT_COMMITTER_NAME='Test', GIT_COMMITTER_EMAIL='test@example.invalid',
-                   GIT_AUTHOR_DATE=self.iso(at), GIT_COMMITTER_DATE=self.iso(at))
-        for args in (['init', '-q'], ['-c', 'core.hooksPath=/dev/null', 'commit', '--allow-empty', '-qm',
-                                      body or f'fixture\n\nClaude-Session: {sid}']):
-            subprocess.run(['git', '-C', str(repo), *args], env=env, check=True, capture_output=True)
-
     def run_hook(self, payload=None, **env):
         result = subprocess.run([sys.executable, str(self.hook)],
                                 input=json.dumps(self.payload if payload is None else payload),
@@ -117,63 +105,46 @@ class LedgerStopHint(unittest.TestCase):
             f.unlink()
 
     def item(self, **kwargs):
-        return dict(kind='item', id='t1/I1', status='pending', changed_at=self.iso(self.started - 1), **kwargs)
+        return dict(kind='item', id='t1/I1', status='pending', **kwargs)
 
-    def test_commits_without_later_ledger_activity_hint_and_use_viewer(self):
-        self.commit('one', self.started + 10)
-        self.doc['items'] = [self.item()]
-        self.assertIn('本会话有提交', self.run_hook())
-        self.assertEqual(self.requests, [('/api/v1/agentrt/ledger/lines/t1?done=all', 'Bearer fake-viewer', SID)])
+    def overdue(self, id='t1/I1', status='boundary', **kwargs):
+        return dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}), id=id, status=status, **kwargs)
 
-    def test_earliest_commit_across_repos_and_completed_or_handed_out_updates_count(self):
-        self.commit('a-later', self.started + 90)
-        self.commit('z-first', self.started + 10)
-        for group in ('items', 'done', 'handed_out', 'decided'):
-            for field in ('changed_at', 'evidence'):
-                with self.subTest(group=group, field=field):
-                    item = self.item()
-                    item[field] = self.iso(self.started + 20) if field == 'changed_at' else [{'at': self.iso(self.started + 20)}]
-                    self.doc = {'items': []}
-                    self.doc[group] = {'count': 1, 'recent': [item]} if group == 'done' else [item]
-                    self.assertEqual(self.run_hook(), '')
+    def stranded(self, id='t1/I9'):
+        return dict(self.item(), id=id, round='t1/R1')
 
-    def test_commit_time_and_trailer_are_exact_and_unchecked_branch_counts(self):
-        self.commit('old', self.started - 5)
-        self.commit('other', self.started + 5, SID + '-other')
-        self.commit('body', self.started + 5, body=f'fixture\n\nClaude-Session: {SID}\n\nNot a trailer.')
+    def test_reads_the_line_once_as_viewer(self):
+        self.doc['items'] = [self.overdue()]
+        self.assertIn('1 条等待已过期：t1/I1', self.run_hook())
+        self.assertEqual(self.requests, [('/api/v1/agentrt/ledger/lines/t1', 'Bearer fake-viewer', SID)])
+
+    def test_a_handed_out_wait_counts_and_handed_in_or_done_does_not(self):
+        self.doc['handed_out'] = [self.overdue()]
+        self.assertIn('1 条等待已过期：t1/I1', self.run_hook())
+        self.doc = {'items': [], 'handed_in': [self.overdue()], 'done': {'count': 1, 'recent': [self.overdue(status='ok')]}}
+        self.forget()
         self.assertEqual(self.run_hook(), '')
-        self.commit('branch', self.started + 20)
-        subprocess.run(['git', '-C', str(self.workspace / 'branch'), 'checkout', '--orphan', 'empty'],
-                       check=True, capture_output=True)
-        self.assertIn('本会话有提交', self.run_hook())
 
-    def test_goals_other_lines_and_equal_timestamp_do_not_hide_stale_ledger(self):
-        self.commit('one', self.started + 10)
-        item = self.item()
-        item['changed_at'] = self.iso(self.started + 10)
-        self.doc['items'] = [item, {'kind': 'goal', 'changed_at': self.iso(self.started + 20)}]
-        self.doc['handed_in'] = [dict(item, changed_at=self.iso(self.started + 30))]
-        self.assertIn('本会话有提交', self.run_hook())
+    # m_01M9F9DR3X (2026-12-10): a session with commits and an untouched ledger is told nothing.
+    def test_a_session_that_wrote_nothing_is_not_hinted(self):
+        self.doc['items'] = [self.item()]
+        self.assertEqual(self.run_hook(), '')
 
-    def test_overdue_wait_without_commits_and_both_hints_are_bounded(self):
-        self.doc['items'] = [self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}) for _ in range(12)]
-        for i, item in enumerate(self.doc['items']):
-            item.update(status='boundary', id=f't1/I{i}\ninjected line')
+    def test_both_hints_are_bounded(self):
+        self.doc['items'] = [self.overdue(id=f't1/I{i}\ninjected line') for i in range(12)]
         self.assertIn('12 条等待已过期', self.run_hook())
-        self.commit('one', self.started + 10)
+        self.doc['items'].append(self.stranded())
         self.forget()
         self.assertEqual(len(self.run_hook().splitlines()), 2)
 
     # 2026-12-05, 10-cockpit/G2 standard six: the hint count was only in local transcripts. Each printed hint is
     # recorded once on the platform with its kind and session, by the reporter token; a hint already given is not.
     def test_each_printed_hint_is_recorded_once_by_kind(self):
-        self.commit('one', self.started + 10)
-        self.doc['items'] = [self.item(), dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}),
-                                               status='warn', id='t1/I2')]
+        self.doc['items'] = [self.stranded(), self.overdue(id='t1/I2', status='warn')]
         self.assertEqual(len(self.run_hook().splitlines()), 2)
         self.assertEqual(self.run_hook(), '')
         self.assertEqual(sorted((p, a, b['hint'], b['session']) for p, a, b in self.posts),
-                         [('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-unchanged', SID),
+                         [('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-round-stranded', SID),
                           ('/api/v1/bus/guard-hints', 'Bearer fake-reporter', 'ledger-wait-overdue', SID)])
         # 2026-12-05, PROD read 0 hints all day: the reporter token wrote as the session's thread, which belongs to
         # the session's MCP token, and every post was refused with 400. The writer is the host's hooks, never the session.
@@ -213,20 +184,19 @@ class LedgerStopHint(unittest.TestCase):
                              dict(self.item(), id='t1/I10', round='t1/R1', archived='2026-12-07T00:00:00Z')]
         self.assertEqual(self.run_hook(), '')
 
-    # 2026-12-05, 11-station scan of local transcripts: one session got the unchanged-ledger hint 28 times,
-    # once per stop. A hint is given once per session; a changed overdue set is new and is given again.
+    # 2026-12-05, 11-station scan of local transcripts: one session got one hint 28 times, once per stop.
+    # A hint is given once per session; a changed overdue set is new and is given again.
     def test_each_hint_once_per_session_and_a_changed_one_again(self):
-        self.commit('one', self.started + 10)
-        self.doc['items'] = [self.item()]
-        self.assertIn('本会话有提交', self.run_hook())
+        self.doc['items'] = [self.stranded()]
+        self.assertIn('已结束的轮', self.run_hook())
         self.assertEqual(self.run_hook(), '')
         self.forget()  # a new session starts with nothing given
-        self.assertIn('本会话有提交', self.run_hook())
-        self.doc['items'].append(dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}), status='boundary', id='t1/I2'))
+        self.assertIn('已结束的轮', self.run_hook())
+        self.doc['items'].append(self.overdue(id='t1/I2'))
         reason = self.run_hook()
         self.assertIn('1 条等待已过期：t1/I2', reason)
-        self.assertNotIn('本会话有提交', reason)
-        self.doc['items'].append(dict(self.item(wait={'since': self.iso(self.started), 'max_minutes': 1}), status='boundary', id='t1/I3'))
+        self.assertNotIn('已结束的轮', reason)
+        self.doc['items'].append(self.overdue(id='t1/I3'))
         self.assertIn('2 条等待已过期', self.run_hook())
         self.assertEqual(self.run_hook(), '')
 
@@ -242,39 +212,15 @@ class LedgerStopHint(unittest.TestCase):
         self.assertEqual(self.run_hook(dict(self.payload, stop_hook_active=True)), '')
         self.assertEqual(self.requests, [])
 
-    def test_platform_away_malformed_response_and_transcript_are_silent(self):
-        self.commit('one', self.started + 10)
+    def test_platform_away_or_malformed_response_is_silent(self):
+        self.doc['items'] = [self.overdue()]
         self.assertEqual(self.run_hook(PLATFORM_LINEAGE_URL='http://127.0.0.1:1'), '')
         for doc in (b'not json', [], {}, {'items': [None]}):
             self.doc = doc
             self.assertEqual(self.run_hook(), '')
-        self.doc = {'items': []}
-        self.transcript.write_text('broken\n')
-        self.assertEqual(self.run_hook(), '')
-
-    def test_missing_start_does_not_invent_commit_window(self):
-        self.commit('one', self.started + 10)
-        self.assertEqual(self.run_hook({'session_id': 'cli-test'}), '')
-
-    def test_truncated_done_list_does_not_claim_no_updates(self):
-        self.commit('one', self.started + 10)
-        self.doc['done'] = {'count': 6, 'recent': [self.item()] * 5}
-        self.assertEqual(self.run_hook(), '')
-        self.doc['liveness'] = {'last_ledger_at': self.iso(self.started + 30)}
-        self.assertEqual(self.run_hook(), '')
-        self.doc['liveness']['last_ledger_at'] = self.iso(self.started)
-        self.assertIn('本会话有提交', self.run_hook())
-
-    def test_full_done_list_proves_no_updates_despite_other_ledger_writes(self):
-        # 12-audit 12-08 (11-station/I52): another session of the line moved last_ledger_at past the
-        # first commit, so the truncated read stayed silent; done.all lets the hint speak.
-        self.commit('one', self.started + 10)
-        old = self.item()
-        self.doc['done'] = {'count': 6, 'recent': [old] * 5, 'all': [old] * 6}
-        self.doc['liveness'] = {'last_ledger_at': self.iso(self.started + 30)}
-        self.assertIn('本会话有提交', self.run_hook())
 
     def test_timeout_and_trickling_response_exit_zero_without_hints(self):
+        self.doc['items'] = [self.overdue()]
         for delay, trickle in ((4, False), (0, True)):
             with self.subTest(delay=delay):
                 self.delay, self.trickle = delay, trickle

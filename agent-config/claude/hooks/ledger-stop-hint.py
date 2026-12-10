@@ -3,15 +3,12 @@
 # (decision: block, the way on-session-stop.js hands law-reply-check's reminder over); the
 # continuation runs with stop_hook_active and is never checked again, so it costs one turn at most.
 # Plain stdout from a Stop hook only goes to the transcript, where no agent reads it (2026-12-04, 456bc06f review).
-"""Stop probe: remind a seated session about an untouched ledger or overdue wait.
+"""Stop probe: remind a seated session about an overdue wait or an item left on a round that is over.
 
-Reads the transcript's first timestamp for this CLI session and exact Claude-Session
-trailers across the workspace's local repositories (all refs, including worktrees).
 Reuses seat-card's roster and viewer/reporter connection. Each hint is given once per session:
-the texts already given are kept in seat-card's temp state dir, so a session that keeps stopping
-without touching the ledger is told once, and a new overdue set is told again (2026-12-05: one
-session got the same hint 28 times). Each printed hint is recorded on the platform by kind
-(seat-card.record_hint). Any failure is silent. A 4.5-second overall budget keeps it under
+the texts already given are kept in seat-card's temp state dir, and a new overdue set is told again
+(2026-12-05: one session got the same hint 28 times). Each printed hint is recorded on the platform
+by kind (seat-card.record_hint). Any failure is silent. A 4.5-second overall budget keeps it under
 the five seconds a probe may add to an action (LAW-17 六 1).
 """
 import datetime
@@ -20,7 +17,6 @@ import importlib.util
 import json
 import os
 import pathlib
-import subprocess
 import sys
 import threading
 import time
@@ -35,68 +31,10 @@ def timestamp(value):
     return dt.replace(tzinfo=dt.tzinfo or datetime.timezone.utc).timestamp()
 
 
-def session_start(payload):
-    path = payload.get('transcript_path')
-    if not path:
-        return None
-    with open(path) as transcript:
-        for line in transcript:
-            row = json.loads(line)
-            if row.get('sessionId') != payload.get('session_id'):
-                continue
-            at = timestamp(row.get('timestamp'))
-            if at is not None:
-                return at
-    return None
-
-
-def first_commit(workspace, sid, started, deadline):
-    if started is None:
-        return None
-    repos = [workspace] if (workspace / '.git').exists() else []
-    repos += [p for p in workspace.iterdir() if p.is_dir() and (p / '.git').exists()]
-    first = None
-    for repo in repos:
-        budget = min(1.5, deadline - time.monotonic())
-        if budget <= 0:
-            raise TimeoutError()
-        result = subprocess.run(
-            ['git', '-C', str(repo), 'log', '--all', f'--since-as-filter=@{int(started)}',
-             '--format=%ct%x00%(trailers:key=Claude-Session,valueonly,separator=%x1f)%x1e'],
-            capture_output=True, text=True, timeout=budget, check=True)
-        for record in result.stdout.split('\x1e'):
-            if not record.strip():
-                continue
-            at, trailers = record.strip().split('\x00', 1)
-            at = int(at)
-            if sid in trailers.strip().split('\x1f') and at >= started:
-                first = at if first is None else min(first, at)
-    return first
-
-
-def hints(doc, seat, first, now):
-    # The endpoint folds completed items; handed-in items belong to another line.
-    done = doc.get('done') or {}
-    # ?done=all returns every completed item in done.all; recent alone is the newest few.
-    every = done.get('all')
-    items = doc['items'] + (every if isinstance(every, list) else done.get('recent') or []) + \
-        (doc.get('handed_out') or []) + (doc.get('decided') or [])
-    items = [i for i in items if i.get('kind') == 'item']
-    fresh = any(at is not None and at > first
-                for i in items
-                for at in [timestamp(i.get('changed_at'))] +
-                [timestamp(e.get('at')) for e in i.get('evidence') or []]) if first is not None else True
+def hints(doc, seat, now):
+    # Handed-in items belong to another line; a completed or dropped one waits for nothing.
+    items = [i for i in doc['items'] + (doc.get('handed_out') or []) if i.get('kind') == 'item']
     lines = []
-    # With done.all every completed item is read, so the read is complete. Without it (an older
-    # server) Done.Recent is the newest few and a hidden item's update may be newer: LastLedgerAt
-    # bounds every update; if that bound is also newer we cannot prove absence and stay silent.
-    # 12-audit (12-08, 11-station/I52): on that fallback alone the hint fired 0 times in three days,
-    # since another session of the same line writing the ledger moves LastLedgerAt past first.
-    last_update = timestamp((doc.get('liveness') or {}).get('last_ledger_at'))
-    complete = (isinstance(every, list) or done.get('count', 0) <= len(done.get('recent') or []) or
-                (first is not None and last_update is not None and last_update <= first))
-    if first is not None and not fresh and complete:
-        lines.append(f'台账提示 [{seat}]：本会话有提交，但台账里没有比第一个提交更晚的条目更新或证据；该写就写一笔（put_ledger_entry），不该写就不用理。')
     overdue = []
     for item in items:
         # A wait past its time reads warn, not boundary (the ledger computes it so): both count.
@@ -143,13 +81,11 @@ def probe(payload, deadline):
     if not token:
         return []
     path = urllib.parse.quote(seat, safe='')
-    req = urllib.request.Request(f'{card.PLATFORM_URL}/api/v1/agentrt/ledger/lines/{path}?done=all',
+    req = urllib.request.Request(f'{card.PLATFORM_URL}/api/v1/agentrt/ledger/lines/{path}',
                                  headers={'Authorization': f'Bearer {token}', 'X-Bifrost-Session': sid})
     with urllib.request.urlopen(req, timeout=min(3, max(.01, deadline - time.monotonic()))) as response:
         doc = json.loads(response.read())
-    workspace = pathlib.Path(os.environ.get('BIFROST_WORKSPACE') or os.environ.get('CLAUDE_PROJECT_DIR') or card.WORKSPACE)
-    first = first_commit(workspace, sid, session_start(payload), deadline)
-    lines = hints(doc, seat, first, time.time())
+    lines = hints(doc, seat, time.time())
     if not lines:
         return []
     key = hashlib.sha256(f"{sid}\0{payload.get('session_id', '')}".encode()).hexdigest()[:16]
@@ -162,8 +98,7 @@ def probe(payload, deadline):
     if fresh:
         SAVE.append((state, sorted(given | set(fresh))))
         for line in fresh:
-            RECORD.append(lambda kind=('ledger-wait-overdue' if '等待已过期' in line else
-                                       'ledger-round-stranded' if '已结束的轮' in line else 'ledger-unchanged'):
+            RECORD.append(lambda kind='ledger-wait-overdue' if '等待已过期' in line else 'ledger-round-stranded':
                           card.record_hint(kind, sid))
     return fresh
 
@@ -183,7 +118,7 @@ def main():
         except Exception:
             pass
 
-    # A trickling HTTP response or transcript read must not hold Stop open.
+    # A trickling HTTP response must not hold Stop open.
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     reader.join(max(0, deadline - time.monotonic()))
