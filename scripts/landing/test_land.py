@@ -478,6 +478,12 @@ def test_ci_wait_answers_at_once_when_the_commits_run_failed():
     assert wait(SHA, ci, MAIN, runs=lambda n: [failed], grace=3600, pause=0) == "stale"
     assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [infra_run(base="e" * 40)], grace=3600,
                                     limit=0, pause=0)
+    # 2026-12-10, land-nwjss: the same for a gate whose runs name no base (a factory repository): the
+    # run failed in 19 s and the refusal came 3 minutes later. A run still going is waited for.
+    failed["status"]["results"] = [{"name": "base-commit", "value": MAIN}]
+    assert "ci-infra-red" in wait(SHA, ci, MAIN, runs=lambda n: [failed], grace=3600, pause=0, taskruns=lambda r: [])
+    assert "did not finish" in wait(SHA, ci, MAIN, runs=lambda n: [failed, infra_run(state=None)], grace=3600, limit=-1,
+                                    pause=0)
 
 
 # --- what the task does ----------------------------------------------------------

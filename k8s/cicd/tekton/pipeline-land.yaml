@@ -524,8 +524,9 @@ spec:
                               # are the same, sooner (2026-12-04: land-gghf9 waited two graces, about six
                               # minutes, after ci-platform-bswjt had failed).
                               return got
-                          if got == 'red' and time.time() > patience:
-                              detail = failed_detail(failed_run(commit, ci, runs), taskruns)
+                          run = failed_run(commit, ci, runs) if got == 'red' else ''
+                          if got == 'red' and (run or time.time() > patience):  # final, as above (2026-12-10, land-nwjss)
+                              detail = failed_detail(run, taskruns)
                               return 'refused: no CI run of %s that counts succeeded%s' % (commit, '; ' + detail if detail else '')
                           if time.time() > deadline:
                               return 'refused: CI for %s did not finish in %d minutes' % (commit, limit // 60)
