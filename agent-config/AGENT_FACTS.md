@@ -94,7 +94,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 | `bifrost-package-trial` | — | 试验 | A trial of publishing a package；私有 |
 | `bifrost-package-user` | — | 试验 | A trial of using a package；私有 |
 | `bifrost-hello-charts` | — | **已归档** | 只读 |
-| `bifrost-stranger-trial` | — | 试验 | A trial of making a repository；私有 |
+| `bifrost-stranger-trial` | — | 试验 | A trial repository made by a newcomer, to be retired the same day；私有 |
 | `bifrost-analytics` | — | **已归档** | 见 §4 |
 
 非 repo 目录：`Research-workspace/`（分析案例草稿）。PG dump 不放工作区，在 `~/bifrost-backups/`（10-06 起）。
