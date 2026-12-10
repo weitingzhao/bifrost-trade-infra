@@ -63,6 +63,9 @@ spec:
       value: $(tasks.ui-blocks.results.tests)
     - name: check-mcp-tests
       value: $(tasks.test-mcp.results.outcome)
+    # The daily full CI only: a skipped task's result is left out.
+    - name: check-page-layout
+      value: $(tasks.page-layout.results.outcome)
   params:
     - name: revision
       type: string
@@ -684,6 +687,92 @@ spec:
               else
                 printf failed > "$(results.tests.path)"
               fi
+    # A probe, not a gate (LAW-17 six; LANE-CI-PAGELAYOUT): the Console's Lobby pages drawn in
+    # a real browser at 15 widths (console/scripts/page-layout.mts), what is cut, laid over
+    # another thing or out of the window in the step's log. Once a day, in the full CI of main
+    # (api-scope-request=full): about two minutes and an 800 MB image. The pages read the saved
+    # readings through bifrost-engine's main. onError on both tasks: not even an image that
+    # cannot be pulled fails the run.
+    - name: clone-engine
+      onError: continue
+      when:
+        - input: $(params.api-scope-request)
+          operator: in
+          values: ["full"]
+      taskRef:
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/bifrost-engine.git
+        - name: revision
+          value: main
+        - name: subdir
+          value: bifrost-engine
+      workspaces:
+        - name: output
+          workspace: source
+    - name: page-layout
+      # After test-console: it leaves the built Console (console/dist) in this workspace.
+      runAfter: [test-console, clone-engine]
+      onError: continue
+      timeout: 20m0s
+      when:
+        - input: $(params.api-scope-request)
+          operator: in
+          values: ["full"]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        results:
+          - name: outcome
+            description: passed, failed (something is drawn wrong), or not-run (the check could not look)
+        volumes:
+          - name: tools
+            emptyDir: {}
+        steps:
+          # The browser's image has no Node.
+          - name: node
+            image: node:24-slim
+            volumeMounts:
+              - name: tools
+                mountPath: /tools
+            script: |
+              #!/bin/sh
+              cp /usr/local/bin/node /tools/node
+          - name: look
+            image: docker.io/chromedp/headless-shell:stable@sha256:fe9b51771f64909f53ecc9386f2b459ffc671a829f780d8d55ae2b898ab2291f
+            onError: continue
+            volumeMounts:
+              - name: tools
+                mountPath: /tools
+            workingDir: $(workspaces.source.path)/bifrost-platform/console
+            computeResources:
+              requests:
+                cpu: "1"
+                memory: 1Gi
+              limits:
+                cpu: "2"
+                memory: 3Gi
+            env:
+              - name: CHROME
+                value: /headless-shell/headless-shell
+              - name: CHROME_FLAGS
+                value: --no-sandbox --disable-dev-shm-usage
+            script: |
+              #!/bin/sh
+              printf not-run > "$(results.outcome.path)"
+              # The script gives up by itself after ten minutes; timeout covers one that does not.
+              timeout -k 10 660 /tools/node scripts/page-layout.mts "$(workspaces.source.path)/bifrost-engine"
+              status=$?
+              case "$status" in
+                0) printf passed > "$(results.outcome.path)" ;;
+                1) printf failed > "$(results.outcome.path)" ;;
+              esac
+              echo "==> page layout: $(cat "$(results.outcome.path)") (exit $status; a probe: the run is not failed for it)"
+              exit "$status"
     # A probe, not a gate (LAW-17 six; LANE-CI-MCPTESTS): the MCP server's own tests
     # (mcp/platform, node --test), which no CI task ran before 2026-12-06 (c3560ac00
     # turned them red on main and nobody saw). It runs them and writes the outcome; a

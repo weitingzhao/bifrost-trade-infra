@@ -134,6 +134,11 @@
       "taskspec_sha256": "c025cf5e98e5951f387c284e27db2db1d1df9951c572c11d780f56d38f6802e7"
     },
     {
+      "pipeline": "bifrost-ci-platform",
+      "task": "page-layout",
+      "taskspec_sha256": "e91e3952b0706cc40feee06c9d9024c4500fc5fad89a295e0eb776fd238dcc6a"
+    },
+    {
       "pipeline": "bifrost-ci-frontend",
       "task": "resolve-ui",
       "taskspec_sha256": "4ff7402666713512f7ac2e71b621e32417a784dcff3ad24d659db70a0135bbae"
