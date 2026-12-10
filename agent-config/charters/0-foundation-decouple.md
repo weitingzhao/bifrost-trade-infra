@@ -12,7 +12,7 @@
 
 ## 2. 对外的口子
 - 包间函数：`eventlog.Append / InTx / Declare`，`actor.CheckWriter / IdempotentAs / Register*`。
-- 读口：集群、网络、遥测、审计、身份这几栋楼的路由和 MCP 工具（`get_cluster_*`、`get_connectivity_matrix`、`get_telemetry_*`、`get_audit_log`、`whoami`、`get_auth_capabilities` 等），以归属表 foundation 的 `contracts` 为准。
+- 读口：集群、网络、遥测、审计、身份这几栋楼的路由和 MCP 工具（`get_cluster_*`、`get_connectivity_matrix`、`get_telemetry_*`、`get_audit_log`、`whoami` 等），以归属表 foundation 的 `contracts` 为准。
 - 数据库和网络动作：`trigger_cnpg_backup`、`repair_cnpg_wal_store`、`sweep_failed_backups`、`ensure_metrics_server`、`sync_kubeconfig`、`unifi_*` 归这里（「Postgres 实例的写入、集群和网络归底座」）；登进归属表合约由地图线做。
 - 读数：解耦验收尺子（共享笔记 `benchmark/decoupling_acceptance.py`）；结构变动的读口 `bifrost-trade-infra:scripts/repos/change_domains.py`（s2、s3）；仓库级「谁还在用」以地图线的 `/api/v1/catalog/repo-users` 为准（s5）。
 - 台账：Foundation 台账（Artifact，`biz-align/ledger/index.html`）。

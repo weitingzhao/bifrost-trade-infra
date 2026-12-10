@@ -46,7 +46,7 @@
 | 从 CronJob 起一次 Job | 谁要谁调 | `create_job_from_cronjob`（级别：find_capability）；PROD 业务命名空间和 `data` 是 C | — | `CAT`、`MCP` |
 | 删已结束的 Job / 探针 Pod | 谁要谁调 | `delete_finished_jobs`（级别：find_capability） | 给 names 或 label_selector | `CAT`、`MCP` |
 | 起一个临时探针 Pod | 谁要谁调 | `run_probe_pod`（级别：find_capability）；`data` 是 C | 镜像要在白名单里 | `CAT`、`MCP` |
-| 建缺的命名空间 | 谁要谁建卡 | `ensure_bifrost_namespaces`（级别：find_capability） | 名字要在平台配置的 `bifrost_namespaces` 里 | `CAT`、`MCP` |
+| 建缺的命名空间 | 谁要谁建卡 | `ensure_bifrost_namespaces`（级别：find_capability） | 名字要在平台配置的 `bifrost_namespaces` 里 | `CAT` |
 | 申请算力、借算力、要机器、要 GPU，问「这块活放哪、会不会挤业务」 | 6-compute | 按 `compute/resource-request-standard.md` 写申请，不挑机器；发算力线信箱 | 申请写对象、增量、验收条件 | `CH/6-compute.md`、`CARD/6-compute.yaml` |
 | 看节点老家、疼痛线、库节点上的客人、盘的写延迟 | 6-compute（口径）；读口经 foundation | `GET /api/v1/telemetry/overview?group=compute`；Prometheus `bifrost_node:home_info`、`ALERTS{alertname=~"ComputePain.*"}` | — | `CH/6-compute.md`、`DOM` |
 | 本机 dev 服务（platform-api、console、trade-ui 等）看状态、重启、读日志 | 6-compute（devsession 包） | MCP bifrost-local：`list_dev_sessions`、`restart_dev_session`、`get_dev_session_logs`；兜底 `bdev` | 不直接 kill 进程 | `DOM` compute 合约 request_response、`CM` 起 |
@@ -57,13 +57,13 @@
 |---|---|---|---|---|
 | 读集群（节点、负载） | 0-foundation-decouple（cluster 这栋楼） | MCP `get_cluster_summary`、`get_cluster_nodes`；或 `kubectl --kubeconfig ~/.kube/bifrost-k3s.yaml get …`（路径原样写全，别在脚本里拼，否则 preflight 当成 Owner 凭证拦下） | 只读身份 `bifrost-agent`；exec 只在 research、两个插件命名空间 | `MCP`、`infra:scripts/station/README.md`、`AF` §8c「集群与节点」 |
 | 读库 | 0-foundation-decouple【推：底座管库】 | `psql -h 192.168.10.73 -p 30432 -U agent_reader -d <库>`；或 MCP bifrost-postgres（viewer）的 `get_data_freshness`、`get_postgres_backup_status` 等 | 只用 `agent_reader` | `CM`、`AF` §8c「入口与 NodePort」数据层行 |
-| 查 Prometheus | 8-3-metrics（规则和抓取）；读口在 foundation | MCP bifrost-prometheus 只剩 `query_prometheus`；告警和抓取目标用 `get_telemetry_alerts`、`get_telemetry_targets`（总览 `get_telemetry_overview`） | port-forward 只准 `prometheus-kube-prometheus-stack-prometheus-0` | `DOM` foundation commands、`MCP`、`AF` §8c |
+| 查 Prometheus | 8-3-metrics（规则和抓取）；读口在 foundation | MCP bifrost-prometheus 只剩 `query_prometheus`；抓取目标也用它（`up == 0`）；告警用 `get_telemetry_alerts` | port-forward 只准 `prometheus-kube-prometheus-stack-prometheus-0` | `DOM` foundation commands、`MCP`、`AF` §8c |
 | 看系统存档的评估读数（CI 用时、发布成功率、Owner 动手次数等） | 8-3-metrics | `get_evaluation_readings` 或 `GET /api/v1/readings/evaluation?days=1..31&name=` | 只算已结束的芝加哥整天；每个数带 definition、samples、status。读口只给最近 N 天的合计，不给过去某一天单独的数；逐日的看共享笔记 `metrics/daily-readout/<日期>.json`（每天 06:05Z 存） | `CH/8-3-metrics.md`、`MCP` |
 | 问「这个数是多少、从哪来」「这条告警保护什么、响了几次」 | 8-3-metrics | 发指标线信箱 | — | `CARD/8-3-metrics.yaml` |
 | 看 preflight 真拦截了几次 | 8-3-metrics | `get_evaluation_readings` name=`guard_blocks` days=1；labels 里有 by_rule、hosts | session 为「-」的是自测，不算 | `plat:api/internal/evalreadings/guardblocks.go` |
 | 改告警规则之前先跑测试 | 8-3-metrics | `make check-alert-rules`（`python3 scripts/check_alert_rules.py`），用 promtool 跑 `rule-tests/*.test.yaml` | 本机没有 promtool 就走 Docker 镜像 v3.13.2 | `infra:scripts/check_alert_rules.py` |
 | 查 Trade 各域健康（只读） | 7-payload（占位） | MCP bifrost-trade-api：`get_market_health`、`get_account_health` 等，`trade_mcp_capabilities` | 只读 | `AF` §8b MCP 表、`CH/7-payload.md` |
-| 查自己是谁、能做什么 | 0-foundation-decouple（identity） | `whoami`；`get_auth_capabilities`；`get_trust_matrix` | — | `MCP`、`infra:docs/AGENT_WORK.md` §2 |
+| 查自己是谁、能做什么 | 0-foundation-decouple（identity） | `whoami`；能做什么看 `get_seat_card` | — | `MCP`、`infra:docs/AGENT_WORK.md` §2 |
 | 查连通性、环境列表 | 0-foundation-decouple | `get_connectivity_matrix`、`list_environments`、`get_ops_context` | — | `MCP` |
 
 ### 1c. 沟通
@@ -96,8 +96,8 @@
 | 把改动合进 infra 或 platform 的 main | 3-4-verify-release-ci | 从最新 origin/main 牵分支，单独一条 `git -C <绝对路径> push origin <40 位提交号>:refs/heads/ready/<名字>`；CI 绿了自动进 main。看结果：`wait_for_pipeline_run`（pipeline `bifrost-land`，revision 填全长提交号） | 四个尾注（缺 Change-Id 时合入流水线自己补上再合入，提交号会变，结果字段 trailers 写着；补不成才拒）；对齐最新 main；新包要有归属行；先跑 `python3 infra:scripts/station/precheck.py <检出目录>`；查要带什么 `python3 infra:scripts/station/howto.py land` | `infra:scripts/landing/admission.yaml`、`MCP` |
 | 把改动合进别的仓库的 main | 3-4-verify-release-ci | `infra:scripts/release/push-main.sh <checkout> [<commit>]` | 窗口占的是本仓库才不推；该提交 CI 绿就不再重跑 code-health 和快测；缺尾注时给一条补齐命令；只接受快进 | `CM` |
 | 我的提交为什么红、哪个测试挂了 | 3-4-verify-release-ci | `get_unit_runs`、`get_commit_evidence` | — | `DOM` verification tasks（`DOM` 起）、`MCP` |
-| CI 会给我的改动跑什么 | 3-4-verify-release-ci | `get_unit_scope`、`get_unit_plan`、`get_unit_config` | — | `MCP` |
-| 每日全量过没过、覆盖哪些落地 | 3-4-verify-release-ci | `get_full_ci`、`check_full_ci_landings` | — | `MCP` |
+| CI 会给我的改动跑什么 | 3-4-verify-release-ci | `get_unit_plan` | — | `MCP` |
+| 每日全量过没过、覆盖哪些落地 | 3-4-verify-release-ci | `get_full_ci` | — | `MCP` |
 | 让平台补跑一个提交的单元测试 | 3-4-verify-release-ci | `request_unit_evidence`（级别：find_capability） | 单元派发关着时拒 | `CAT`、`MCP` |
 | 登记 / 关掉 main 上的已知回归 | 3-4-verify-release-ci | `report_regression`、`mark_regression_fixed`（B）；`list_regressions` | 40 位提交号；影响一行 ≤200 字 | `CAT`、`MCP` |
 | 占 / 放 / 看发布窗口 | 8-2-comm-desk（排队、通知）+ 3-4（其余） | `hold_release_window`、`release_release_window`、`get_release_window`；脚本 `infra:scripts/release/release.sh window`、`release.sh hold --what <repo>` | `who` 用持有者打印的值；窗口开着就等；占窗口带席位名 | `MCP`、`CAT`、`CM`、`CH/8-2-comm-desk.md` |
@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | 看计划 | 各线自己 | `get_ledger line=<线>` | 旧计划树的 MCP 读口 12-09 下线，只剩 `GET /agentrt/plan*` 路由 | `MCP` |
 | 改计划、记进展 | 做事的那条线自己 | 写自己线的台账：`put_ledger_entry`（目标、标准、轮、事项）。旧计划树的写口 12-06 起回 410，`propose_plan_change`、`post_plan_note`、`propose_plan_import` 已下线 | 只写自己线的 | `MCP`、`PLI`、`CH/1-plan.md` |
-| 登记一件外部工作（让人看得见谁在干什么） | 2-lineage | 先 `put_artifact` 传描述（9 个字段的 JSON），再 `register_external_work`；过程用 `record_external_work_event`（started / heartbeat / submitted…）。派 Codex 时 `dispatch.sh` 自动登记 | 登记不授权、submitted 不等于做完 | `MCP`、`CH/2-lineage.md`、`infra:scripts/agent-host/dispatch.sh` |
+| 登记一件外部工作（让人看得见谁在干什么） | 2-lineage | 派 Codex 时 `dispatch.sh` 自动登记；别的走 `POST /api/v1/agentrt/external-work`（及 events），描述先用 `put_artifact` 传 | 登记不授权、submitted 不等于做完 | `MCP`、`CH/2-lineage.md`、`infra:scripts/agent-host/dispatch.sh` |
 | 查一个提交是谁改的、落地没有 | 2-lineage | `get_commit_lineage`；`git log --all --grep='Claude-Session: local_…'`；按 `Change-Id` 判落地，不按标题 | — | `MCP`、`CM` §5「提交血缘」、`CARD/2-lineage.yaml` |
 | 「X 归谁」、新包要加归属行 | 0-2-catalog | `get_owner`（repo、path，可带 domain）或 `GET /api/v1/catalog/owner?repo=&path=`；没主的路径给出可粘贴的那一行 | 和改动放同一个提交 | `infra:scripts/landing/admission.yaml`、`CH/0-2-catalog.md` |
 | 按事找该用哪个工具 | 0-2-catalog | `find_by_task`（`?task=`）；领域 `self` 指向的 admission.yaml 由它给出去 | 现在有自我说明的：verification 和 delivery（合入，共用 CI 那份）、station（领活） | MCP `find_by_task`、`infra:scripts/station/README.md` |
@@ -169,12 +169,12 @@
 
 ### lineage（2-lineage，占位，席位空着）
 - 管：external-work 登记、线程心跳与在线、提交血缘。`CH/2-lineage.md`
-- 口子：`POST /api/v1/agentrt/external-work`（及 events、GET）、`/agent/threads/heartbeat`、`GET /api/v1/lineage`；MCP `get_commit_lineage`、`register_external_work`、`record_external_work_event`；事件 `git.mirror.settled`、流 `git.main.advanced`。`CH/2-lineage.md`、`DOM` 起
+- 口子：`POST /api/v1/agentrt/external-work`（及 events、GET）、`/agent/threads/heartbeat`、`GET /api/v1/lineage`；MCP `get_commit_lineage`；事件 `git.mirror.settled`、流 `git.main.advanced`。`CH/2-lineage.md`、`DOM` 起
 - 能为别人做的事：登记你在干的活（让 Ops 看得见）；答「这个改动落地没」。
 
 ### verification（3-4-verify-release-ci）
 - 管：CI、合入、证据账、单元计划。`CH/3-4-verify-release-ci.md`
-- 口子：ready/ 合入；MCP `get_unit_runs`、`get_commit_evidence`、`get_unit_scope`、`get_unit_plan`、`get_unit_config`、`get_full_ci`、`check_full_ci_landings`、`request_unit_evidence`、`report_regression`、`mark_regression_fixed`；自我说明 `infra:scripts/landing/admission.yaml`；Ops Work > CI 页。
+- 口子：ready/ 合入；MCP `get_unit_runs`、`get_commit_evidence`、`get_unit_plan`、`get_full_ci`、`request_unit_evidence`、`report_regression`、`mark_regression_fixed`；自我说明 `infra:scripts/landing/admission.yaml`；Ops Work > CI 页。
 - 能为别人做的事：把你的改动合进 infra / platform main；答「为什么没进 main」（证据账 `pipeline_seen.refusal`）；给出 CI 红了怎么本地复现（`admission.yaml`）；补跑单元测试。
 
 ### delivery（3-4-verify-release-ci；窗口排队归 8-2）
@@ -184,7 +184,7 @@
 
 ### approvals（5-approvals）
 - 管：审批单、`ask_owner` 问题、执行口（`owner_run_command`）、审批通知、规则批准。`CH/5-approvals.md`
-- 口子：`/approvals/*`、`/questions/*`、`/release-policy`；MCP `request_action`、`get_request`、`list_requests`、`wait_for_request`、`withdraw_request`、`ask_owner`、`wait_for_answer`、`ack_answer`、`withdraw_question`、`get_question`、`list_questions`、`get_trust_matrix`；actuation 动作 `plan_manifest`、`apply_manifest`、`create_job_from_cronjob`、`delete_finished_jobs`、`run_probe_pod`。`DOM` 起、`DOM`
+- 口子：`/approvals/*`、`/questions/*`、`/release-policy`；MCP `request_action`、`get_request`、`list_requests`、`wait_for_request`、`withdraw_request`、`ask_owner`、`wait_for_answer`、`ack_answer`、`withdraw_question`、`get_question`、`list_questions`；actuation 动作 `plan_manifest`、`apply_manifest`、`create_job_from_cronjob`、`delete_finished_jobs`、`run_probe_pod`。`DOM` 起、`DOM`
 - 能为别人做的事：把要 Owner 批的事送到他手机上，批完由执行口在集群里跑；问他问题；替你在集群里 apply 清单、起 Job、起探针。执行卡退出码 75 =「现在不行、什么都没写」：卡退回「已批」，批准后 30 分钟内可以再跑。指定机器的卡（runner host）和配方卡由执行口自己再领、自己重跑；普通的 owner_run_command 不会自己重跑，每跑一次都要 Owner 再输一次码。要等某个条件的，把等待写进命令里，或者等条件满足了再建卡（`CH/5-approvals.md`）。
 - 读数和卡字段：审批读数 `GET /api/v1/readings/approvals`（MCP `get_approval_readings`），每天按修法 / 六类 / 日常分开计到 Owner 手机上的卡（to_owner），以及没结的、等空档超时的。卡上有 `track`（law / daily，列表可 `?track=` 筛）、`owner_class`（H1–H6，建卡时声明属于六类哪一类）、`decided_by`（owner、撤回的建卡线程、platform；11-24 16:30Z 以前的卡没有）。`law_amend` 修法票的闸门在审批，内容规则归立法线。
 

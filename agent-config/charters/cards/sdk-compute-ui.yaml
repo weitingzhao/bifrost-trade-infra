@@ -5,7 +5,7 @@
 as_of: 2026-12-08
 laws: [LAW-5 领域内自己做, LAW-8 只认系统产的数, LAW-10 领域只通过合约说话, ZONE-1 页面业务优先, ZONE-2 视图只接引擎, D10 交易冻结]
 serves: Base · Compute 算力（6-compute）是客户；看数的是 Owner、各线 Agent 和 6-compute 自己
-contract: 只读 6-compute 的读口：GET /api/v1/telemetry/overview?group=compute（MCP get_telemetry_overview），以及地图 config/domain-ownership.json 里 compute 领域的条目
+contract: 只读 6-compute 的读口：GET /api/v1/telemetry/overview?group=compute，以及地图 config/domain-ownership.json 里 compute 领域的条目
 owns:
   - "算力的块（页面版和 as=text 版）：compute-conclusion、compute-pressure、compute-room、compute-disks、compute-homes、compute-gpu 和 #brief?preset=compute；长期归本线，不在做完后交还"
   - 这些块的页面代码：bifrost-platform console/src/pages/brief/computeBlocks.ts 和 __tests__/compute.test.ts，自己写、自己测
