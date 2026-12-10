@@ -31,9 +31,9 @@ spec:
     - name: platform-tree
       value: $(tasks.clone.results.tree)
     - name: ui-commit
-      value: $(tasks.clone-ui.results.commit)
+      value: $(tasks.clone.results.ui-commit)
     - name: infra-commit
-      value: $(tasks.clone-infra.results.commit)
+      value: $(tasks.clone.results.infra-commit)
     # What test-api actually ran: full, incremental, or the console reader checks.
     - name: api-scope
       value: $(tasks.test-api.results.api-scope)
@@ -72,7 +72,7 @@ spec:
       default: main
       description: The bifrost-platform commit or branch under test — a push webhook sends a SHA.
     # "pinned" clones the infra commit the tested platform commit pins in
-    # bifrost.units.yaml (resolve-infra; no pin readable, infra main), so an
+    # bifrost.units.yaml (task clone; no pin readable, infra main), so an
     # infra change reaches platform CI with the platform commit that moves the
     # pin, not as a red on whoever lands next. A branch or SHA clones that.
     - name: infraRevision
@@ -81,7 +81,7 @@ spec:
     # Same for bifrost-ui. Without it the Console type-check could not resolve
     # @bifrost/ui, and all 10 runs that reached test-console failed there.
     # R0E (2026-11-25): "stable" clones bifrost-ui's stable pin, the newest ui commit the
-    # console passed with (resolve-ui; no pin readable, ui main as before). A ui push still
+    # console passed with (task clone; no pin readable, ui main as before). A ui push still
     # names its own commit (binding bifrost-gitea-push-ui).
     - name: uiRevision
       type: string
@@ -105,130 +105,21 @@ spec:
   workspaces:
     - name: source
   tasks:
+    # Every checkout a run reads, in one Pod (task-ci-platform-clone.yaml).
     - name: clone
       taskRef:
-        name: bifrost-git-clone-gitea
+        name: bifrost-ci-platform-clone
       params:
         - name: url
           value: $(params.repo-url)
         - name: revision
           value: $(params.revision)
-        - name: subdir
-          value: bifrost-platform
-      workspaces:
-        - name: output
-          workspace: source
-    # R0E (CI line 2026-11-25): uiRevision "stable" is bifrost-ui's stable pin, the newest ui
-    # commit the console passed with (ConfigMap bifrost-platform-prod/platform-state-ui-stable,
-    # moved by PROD platform's agentrt-ui-check loop; read with rbac-ui-pin.yaml's Role). Any other value passes through. A pin that cannot be read is main,
-    # and the log says so: no worse than before the pin.
-    - name: resolve-ui
-      params:
-        - name: requested
+        - name: gitea-base
+          value: $(params.giteaBase)
+        - name: ui-revision
           value: $(params.uiRevision)
-      taskSpec:
-        params:
-          - name: requested
-            type: string
-        results:
-          - name: revision
-        steps:
-          - name: resolve
-            image: python:3.11-slim-bookworm
-            env:
-              - name: REQUESTED
-                value: $(params.requested)
-            script: |
-              #!/usr/bin/env python3
-              import json, os, ssl, urllib.error, urllib.request
-              requested = os.environ["REQUESTED"].strip() or "main"
-              out = requested
-              if requested == "stable":
-                  out = "main"
-                  sa = "/var/run/secrets/kubernetes.io/serviceaccount/"
-                  url = "https://kubernetes.default.svc/api/v1/namespaces/bifrost-platform-prod/configmaps/platform-state-ui-stable"
-                  try:
-                      token = open(sa + "token", encoding="utf-8").read().strip()
-                      req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
-                      with urllib.request.urlopen(req, context=ssl.create_default_context(cafile=sa + "ca.crt"), timeout=15) as resp:
-                          data = json.loads(resp.read().decode()).get("data") or {}
-                      commit = (data.get("commit") or "").strip()
-                      if len(commit) == 40 and all(c in "0123456789abcdef" for c in commit):
-                          out = commit
-                          print("ui stable pin: %s (%s), checked by %s" % (commit, data.get("version", "?"), data.get("run", "?")))
-                      else:
-                          print("ui stable pin holds no commit; cloning ui main")
-                  except (OSError, ValueError, urllib.error.URLError) as exc:
-                      print("ui stable pin unreadable (%s); cloning ui main" % exc)
-              print("uiRevision %s -> %s" % (requested, out))
-              with open("$(results.revision.path)", "w") as handle:
-                  handle.write(out)
-    - name: resolve-infra
-      runAfter: [clone]
-      params:
-        - name: requested
+        - name: infra-revision
           value: $(params.infraRevision)
-      taskSpec:
-        params:
-          - name: requested
-            type: string
-        workspaces:
-          - name: source
-        results:
-          - name: revision
-        steps:
-          - name: resolve
-            image: python:3.11-slim-bookworm
-            env:
-              - name: REQUESTED
-                value: $(params.requested)
-            script: |
-              #!/usr/bin/env python3
-              import os, re
-              requested = os.environ["REQUESTED"].strip() or "main"
-              out = requested
-              if requested == "pinned":
-                  out = "main"
-                  path = "$(workspaces.source.path)/bifrost-platform/bifrost.units.yaml"
-                  try:
-                      text = open(path, encoding="utf-8").read()
-                      pin = re.search(r"^\s*bifrost-trade-infra:\s*\{\s*commit:\s*([0-9a-f]{40})\b", text, re.M)
-                      if pin:
-                          out = pin.group(1)
-                          print("infra pin of the platform commit: %s" % out)
-                      else:
-                          print("bifrost.units.yaml pins no infra commit; cloning infra main")
-                  except OSError as exc:
-                      print("bifrost.units.yaml unreadable (%s); cloning infra main" % exc)
-              print("infraRevision %s -> %s" % (requested, out))
-              with open("$(results.revision.path)", "w") as handle:
-                  handle.write(out)
-      workspaces:
-        - name: source
-          workspace: source
-    - name: clone-ui
-      taskRef:
-        name: bifrost-git-clone-gitea
-      params:
-        - name: url
-          value: $(params.giteaBase)/bifrost-ui.git
-        - name: revision
-          value: $(tasks.resolve-ui.results.revision)
-        - name: subdir
-          value: bifrost-ui
-      workspaces:
-        - name: output
-          workspace: source
-    - name: clone-infra
-      taskRef:
-        name: bifrost-git-clone-gitea
-      params:
-        - name: url
-          value: $(params.giteaBase)/bifrost-trade-infra.git
-        - name: revision
-          value: $(tasks.resolve-infra.results.revision)
-        - name: subdir
-          value: bifrost-trade-infra
       workspaces:
         - name: output
           workspace: source
@@ -241,29 +132,15 @@ spec:
         - name: tree
           value: $(tasks.clone.results.tree)
         - name: ui
-          value: $(tasks.clone-ui.results.commit)
+          value: $(tasks.clone.results.ui-commit)
         - name: infra
-          value: $(tasks.clone-infra.results.commit)
+          value: $(tasks.clone.results.infra-commit)
         - name: repo-url
           value: $(params.repo-url)
         - name: base
           value: $(params.base)
       workspaces:
         - name: source
-          workspace: source
-    # T50 compiles the real pre-0010 API from its own pinned checkout.
-    - name: clone-legacy
-      taskRef:
-        name: bifrost-git-clone-gitea
-      params:
-        - name: url
-          value: $(params.giteaBase)/bifrost-platform.git
-        - name: revision
-          value: 5a8edd550aaa49474a320eb15ed7c9c33f0e1bc5
-        - name: subdir
-          value: legacy-5a8edd55
-      workspaces:
-        - name: output
           workspace: source
     # api-scope: full or console, and why (task-ci-platform-changes.yaml, R5:5.7-1).
     - name: changes
@@ -275,13 +152,13 @@ spec:
         # I67: the commits this run checks with, so that the platform can tell whether a
         # module's unit runs were on the same inputs (task-ci-platform-changes.yaml).
         - name: ui-commit
-          value: $(tasks.resolve-ui.results.revision)
+          value: $(tasks.clone.results.ui-commit)
         - name: infra-commit
-          value: $(tasks.resolve-infra.results.revision)
+          value: $(tasks.clone.results.infra-commit)
       taskRef:
         name: bifrost-ci-platform-changes
     - name: test-api
-      runAfter: [clone, clone-legacy]
+      runAfter: [clone]
       # A ceiling for a hung pod, not a speed check (LANE-ci-w1, 2026-11-24): the
       # step's longest green run was 3.1 min; on 11-24 a node that could not mount
       # the cache (ubt-k3s-06) held 11 runs until the 60-minute pipeline default.
@@ -321,7 +198,7 @@ spec:
       taskRef:
         name: bifrost-ci-platform-test-api
     - name: test-api-store
-      runAfter: [clone, clone-legacy]
+      runAfter: [clone]
       # A ceiling for a hung pod, not a speed check (LANE-ci-w1, 2026-11-24): the
       # step's longest green run was 3.1 min; on 11-24 a node that could not mount
       # the cache (ubt-k3s-06) held 11 runs until the 60-minute pipeline default.
@@ -362,7 +239,7 @@ spec:
       # the whole 20m0s with 6-7 platform CIs running and refused a landing
       # whose code was fine. 40m0s leaves room for that queue.
       timeout: 40m0s
-      runAfter: [clone, clone-ui]
+      runAfter: [clone]
       params:
         - name: reuse
           value: $(tasks.reuse.results.reuse)
@@ -567,7 +444,7 @@ spec:
         - name: ui-url
           value: $(params.giteaBase)/bifrost-ui.git
         - name: ui-commit
-          value: $(tasks.clone-ui.results.commit)
+          value: $(tasks.clone.results.ui-commit)
         - name: shard
           value: "1"
         - name: shards
@@ -597,7 +474,7 @@ spec:
         - name: ui-url
           value: $(params.giteaBase)/bifrost-ui.git
         - name: ui-commit
-          value: $(tasks.clone-ui.results.commit)
+          value: $(tasks.clone.results.ui-commit)
         - name: shard
           value: "2"
         - name: shards
@@ -627,13 +504,13 @@ spec:
         - name: ui-url
           value: $(params.giteaBase)/bifrost-ui.git
         - name: ui-commit
-          value: $(tasks.clone-ui.results.commit)
+          value: $(tasks.clone.results.ui-commit)
         - name: shard
           value: "3"
         - name: shards
           value: "3"
     - name: code-health
-      runAfter: [clone, clone-infra]
+      runAfter: [clone]
       taskRef:
         name: bifrost-code-health
       params:
@@ -648,7 +525,7 @@ spec:
     # progress-blocks skill catalog agrees with the block registry (gen_catalog.py --check),
     # against the infra commit this run cloned. Both scripts exit 0; onError keeps it so.
     - name: ui-blocks
-      runAfter: [clone, clone-ui, clone-infra]
+      runAfter: [clone]
       workspaces:
         - name: source
           workspace: source

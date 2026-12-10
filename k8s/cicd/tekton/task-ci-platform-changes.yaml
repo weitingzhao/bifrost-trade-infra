@@ -25,7 +25,7 @@
 # (console/src/test/), a snapshot, more than 60 paths or 3000 characters, any failure.
 # test-console adds the tests that read files from disk, which no import graph shows.
 # ui-commit, infra-commit (I67, 2026-12-07): the commits this run checks the platform with
-# (resolve-ui, resolve-infra). Given as pins, the platform also answers "units <module>" for a
+# (task clone). Given as pins, the platform also answers "units <module>" for a
 # module whose keys changed but whose every task passed as a unit on exactly those keys, when
 # the pins' trees are the ones its plan used: the module does not run, the unit runs stand for
 # it. A value that is not a full SHA is not sent, and nothing is vouched for by units.

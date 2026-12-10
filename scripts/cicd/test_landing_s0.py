@@ -1,7 +1,9 @@
 """S0: exercise the real CI shell and keep clone identities in run results."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 
 import yaml
 
@@ -23,37 +25,106 @@ def test_actual_clone_results_are_auditable():
     spec = pipeline()
     tasks = {t["name"]: t for t in spec["tasks"]}
     results = {r["name"]: r["value"] for r in spec["results"]}
-    for result, task in [("platform-commit", "clone"), ("ui-commit", "clone-ui"),
-                         ("infra-commit", "clone-infra")]:
-        assert results[result] == "$(tasks." + task + ".results.commit)"
-        assert tasks[task]["taskRef"]["name"] == "bifrost-git-clone-gitea"
+    assert tasks["clone"]["taskRef"]["name"] == "bifrost-ci-platform-clone"
+    for result, name in [("platform-commit", "commit"), ("ui-commit", "ui-commit"),
+                         ("infra-commit", "infra-commit")]:
+        assert results[result] == "$(tasks.clone.results." + name + ")"
     assert [r["name"] for r in spec["results"]].count("platform-tree") == 1
     assert results["platform-tree"] == "$(tasks.clone.results.tree)"
-    clone = yaml.safe_load((PIPELINE.parent / "task-git-clone-gitea.yaml").read_text())
-    assert {"commit", "tree"} <= {r["name"] for r in clone["spec"]["results"]}
+    assert [r["name"] for r in clone_task()["results"]] == ["commit", "tree", "ui-commit", "infra-commit"]
+
+
+def clone_task():
+    return yaml.safe_load((PIPELINE.parent / "task-ci-platform-clone.yaml").read_text())["spec"]
+
+
+T50 = "5a8edd550aaa49474a320eb15ed7c9c33f0e1bc5"
+
+
+# 2026-12-10 (I96): one Pod makes every checkout. Run on real repositories, with the
+# Gitea address answered from a folder; origin of the case: the change itself.
+def run_clone(tmp_path, ui="main", infra="pinned", break_ui=False):
+    base = "http://gitea.cicd.svc.cluster.local:3000/bifrost"
+    out, lib, pins, results, bin_ = (tmp_path / n for n in ("ws", "lib", "pins", "results", "bin"))
+    for d in (out, lib, pins, results, bin_):
+        d.mkdir()
+    (out / "bifrost-ui").mkdir()
+    (out / "bifrost-ui" / "left-over").write_text("from a run before")
+    heads = {}
+    for repo in ("bifrost-trade-infra", "bifrost-ui", "bifrost-platform"):
+        src = tmp_path / "gitea" / (repo + ".git")
+        src.mkdir(parents=True)
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(src), *a],
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q", "-b", "main")
+        git("config", "uploadpack.allowAnySHA1InWant", "true")
+        (src / "bifrost.units.yaml").write_text("  bifrost-trade-infra: { commit: %s }\n" % heads.get("bifrost-trade-infra"))
+        git("add", "bifrost.units.yaml")
+        git("commit", "-qm", "one")
+        heads[repo] = git("rev-parse", "HEAD")
+        git("commit", "-q", "--allow-empty", "-m", "two")
+    heads["ui main"] = git("--git-dir", str(tmp_path / "gitea/bifrost-ui.git/.git"), "rev-parse", "main")
+    real = shutil.which("git")
+    (bin_ / "git").write_text('#!/bin/sh\nexec "%s" -c url.file://%s/gitea/.insteadOf=%s/ "$@"\n' % (real, tmp_path, base))
+    (bin_ / "git").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "GIT_USERNAME": "u", "GIT_PASSWORD": "p", "OUT": str(out),
+           "LIB": str(lib), "PINS": str(pins), "BASE": base, "UI": ui, "INFRA": infra,
+           "URL": base + "/bifrost-platform.git", "REVISION": heads["bifrost-platform"]}
+    if break_ui:
+        shutil.rmtree(tmp_path / "gitea/bifrost-ui.git")
+    for step in clone_task()["steps"]:
+        script = step["script"].replace(T50, heads["bifrost-platform"])
+        for name in ("commit", "tree", "ui-commit", "infra-commit"):
+            script = script.replace("$(results." + name + ".path)", str(results / name))
+        path = tmp_path / ("step-" + step["name"])
+        path.write_text(script)
+        done = subprocess.run([sys.executable if "python" in step["image"] else "sh", str(path)],
+                              env=env, capture_output=True, text=True)
+        if done.returncode:
+            return heads, out, results, done
+    return heads, out, results, done
+
+
+def test_one_task_makes_every_checkout(tmp_path):
+    heads, out, results, done = run_clone(tmp_path)
+    assert done.returncode == 0, done.stderr
+    got = {p.name: p.read_text() for p in results.iterdir()}
+    # The platform commit asked for, the infra commit it pins, the ui branch's head.
+    assert got["commit"] == heads["bifrost-platform"]
+    assert got["infra-commit"] == heads["bifrost-trade-infra"]
+    assert got["ui-commit"] == heads["ui main"] != heads["bifrost-ui"]
+    assert len(got["tree"]) == 40
+    assert (out / "legacy-5a8edd55/bifrost.units.yaml").exists()
+    assert not (out / "bifrost-ui/left-over").exists()
+
+
+def test_a_checkout_that_fails_fails_the_task(tmp_path):
+    _heads, _out, results, done = run_clone(tmp_path, break_ui=True)
+    assert done.returncode != 0 and "a checkout failed" in done.stderr
+    assert not (results / "ui-commit").exists()
+
+
+def test_a_short_commit_is_refused(tmp_path):
+    _heads, _out, _results, done = run_clone(tmp_path, ui="abc1234")
+    assert done.returncode != 0 and "SHA must have 40 hex characters: abc1234" in done.stderr
 
 
 def test_t50_receives_a_pinned_baseline_before_api_tests():
     tasks = {t["name"]: t for t in pipeline()["tasks"]}
-    legacy = tasks["clone-legacy"]
-    assert legacy["taskRef"]["name"] == "bifrost-git-clone-gitea"
-    params = {p["name"]: p["value"] for p in legacy["params"]}
-    assert params["url"] == "$(params.giteaBase)/bifrost-platform.git"
-    assert params["revision"] == "5a8edd550aaa49474a320eb15ed7c9c33f0e1bc5"
-    assert params["subdir"] != "bifrost-platform"
-    assert legacy["workspaces"] == [{"name": "output", "workspace": "source"}]
+    (line,) = [l for l in clone_task()["steps"][-1]["script"].splitlines() if "bifrost-platform.git" in l]
+    assert line == 'checkout "$BASE/bifrost-platform.git" ' + T50 + ' legacy-5a8edd55 & c=$!'
     api = tasks["test-api"]
-    assert set(api["runAfter"]) == {"clone", "clone-legacy"}
+    assert set(api["runAfter"]) == {"clone"}
     step = api["taskSpec"]["steps"][0]
     env = {e["name"]: e.get("value") for e in step["env"]}
-    assert env["AGENTRT_T50_LEGACY_SRC"] == "$(workspaces.source.path)/" + params["subdir"] + "/api"
+    assert env["AGENTRT_T50_LEGACY_SRC"] == "$(workspaces.source.path)/legacy-5a8edd55/api"
     assert env["AGENTRT_TEST_REQUIRED"] == "1"
     credentials = {e['name']: e['valueFrom']['secretKeyRef'] for e in step['env'] if 'valueFrom' in e}
     assert credentials == {
         'GIT_USERNAME': {'name': 'gitea-ci-reader', 'key': 'username'},
         'GIT_PASSWORD': {'name': 'gitea-ci-reader', 'key': 'password'},
     }
-    assert "when" not in legacy and "onError" not in legacy
+    assert "when" not in tasks["clone"] and "onError" not in tasks["clone"]
 
 
 def test_build_cache_is_one_shared_claim_and_keys_on_the_database_version():

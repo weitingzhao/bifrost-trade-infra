@@ -1,4 +1,4 @@
-"""test-console is pinned whole: the task equals a literal, and so do its clones.
+"""test-console is pinned whole: the task equals a literal, and so does its clone.
 
 The four commands, in order, --maxWorkers equal to the CPU limit, the CPU
 request equal to that limit, and the key allow-lists are why the literal is
@@ -10,8 +10,8 @@ The script is compared after stripping trailing whitespace per line. Every
 other key and value is exact. A 1s timeout, another image, a workspace
 subPath or a different memory size fails that equality.
 
-clone and clone-ui are pinned the same way: they produce what test-console
-reads. clone-infra and the other tasks do not, so they are not pinned.
+clone is pinned the same way, and so are the lines of its Task that check out what
+test-console reads (the platform tree and bifrost-ui). The other tasks are not.
 
 The task, its taskSpec and its one step may only use the keys listed below.
 when, onError, retries, a sidecar or a second step fail by the key's
@@ -167,7 +167,7 @@ ALLOWED_TASK_KEYS = frozenset({"name", "runAfter", "timeout", "params", "workspa
 # ci-build-cache, pinned exactly in EXPECTED_CONSOLE below.
 ALLOWED_TASKSPEC_KEYS = frozenset({"params", "workspaces", "volumes", "steps"})
 ALLOWED_STEP_KEYS = frozenset({"name", "image", "volumeMounts", "computeResources", "env", "script"})
-WANTED_RUN_AFTER = ["clone", "clone-ui"]
+WANTED_RUN_AFTER = ["clone"]
 
 # The whole test-console task. A deliberate change edits this literal in the
 # same commit as the YAML. script is CANONICAL; everything else is exact.
@@ -177,7 +177,7 @@ EXPECTED_CONSOLE = {
                {"name": "run-modules", "value": "$(tasks.changes.results.run-modules)"},
                {"name": "console-files", "value": "$(tasks.changes.results.console-files)"}],
     "timeout": "40m0s",
-    "runAfter": ["clone", "clone-ui"],
+    "runAfter": ["clone"],
     "workspaces": [
         {"name": "source", "workspace": "source"},
     ],
@@ -208,35 +208,46 @@ EXPECTED_CONSOLE = {
     },
 }
 
-# clone and clone-ui produce what test-console reads: the platform tree and
-# bifrost-ui. clone-infra feeds other tasks, so it is not pinned here.
+# clone produces what test-console reads: the platform tree and bifrost-ui.
 EXPECTED_CLONE = {
     "name": "clone",
-    "taskRef": {"name": "bifrost-git-clone-gitea"},
+    "taskRef": {"name": "bifrost-ci-platform-clone"},
     "params": [
         # W-31 B5: P is cloned from the run's repo-url (its identity), not giteaBase.
         {"name": "url", "value": "$(params.repo-url)"},
         {"name": "revision", "value": "$(params.revision)"},
-        {"name": "subdir", "value": "bifrost-platform"},
+        {"name": "gitea-base", "value": "$(params.giteaBase)"},
+        # R0E (2026-11-25): the ui the console is tested with is the stable pin when
+        # uiRevision is "stable" and uiRevision itself otherwise.
+        {"name": "ui-revision", "value": "$(params.uiRevision)"},
+        {"name": "infra-revision", "value": "$(params.infraRevision)"},
     ],
     "workspaces": [
         {"name": "output", "workspace": "source"},
     ],
 }
-EXPECTED_CLONE_UI = {
-    "name": "clone-ui",
-    "taskRef": {"name": "bifrost-git-clone-gitea"},
-    "params": [
-        {"name": "url", "value": "$(params.giteaBase)/bifrost-ui.git"},
-        # R0E (2026-11-25): the ui the console is tested with is resolve-ui's answer, the
-        # stable pin when uiRevision is "stable" and uiRevision itself otherwise.
-        {"name": "revision", "value": "$(tasks.resolve-ui.results.revision)"},
-        {"name": "subdir", "value": "bifrost-ui"},
-    ],
-    "workspaces": [
-        {"name": "output", "workspace": "source"},
-    ],
-}
+CLONE_TASK = ROOT / "k8s/cicd/tekton/task-ci-platform-clone.yaml"
+# Step, its environment and the line of its script that checks the tree out.
+EXPECTED_CHECKOUTS = (
+    ("clone", {"URL": "$(params.url)", "REVISION": "$(params.revision)", "OUT": "$(workspaces.output.path)"},
+     'checkout "$URL" "$REVISION" bifrost-platform'),
+    ("pins", {"UI": "$(params.ui-revision)", "PINS": "/pins"}, None),
+    ("clone-others", {"BASE": "$(params.gitea-base)", "PINS": "/pins", "OUT": "$(workspaces.output.path)"},
+     'checkout "$BASE/bifrost-ui.git" "$ui" bifrost-ui & a=$!'),
+)
+
+
+def checkouts_match(task: dict) -> bool:
+    steps = {step["name"]: step for step in task["spec"]["steps"]}
+    if list(steps) != [name for name, _env, _line in EXPECTED_CHECKOUTS]:
+        return False
+    for name, want, line in EXPECTED_CHECKOUTS:
+        env = {item["name"]: item.get("value") for item in steps[name]["env"]}
+        if any(env.get(key) != value for key, value in want.items()) or "onError" in steps[name]:
+            return False
+        if line and steps[name]["script"].splitlines().count(line) != 1:
+            return False
+    return True
 
 
 def _invokes(line: str, command: str) -> bool:
@@ -451,8 +462,8 @@ def _task(doc: dict, name: str) -> dict | None:
 
 
 def clones_match(doc: dict) -> bool:
-    """clone and clone-ui equal their literals. No other task is compared."""
-    return _task(doc, "clone") == EXPECTED_CLONE and _task(doc, "clone-ui") == EXPECTED_CLONE_UI
+    """clone equals its literal. No other task is compared."""
+    return _task(doc, "clone") == EXPECTED_CLONE
 
 
 def _console_tasks(doc: dict) -> list[dict]:
@@ -571,15 +582,15 @@ def _with_edit(kind: str) -> dict:
         # Always false: the step would be skipped. The key alone is enough.
         task["when"] = [{"input": "false", "operator": "in", "values": ["true"]}]
     elif kind == "runAfter":
-        task["runAfter"] = ["clone"]
+        task["runAfter"] = ["reuse"]
     elif kind == "duplicate":
         tasks.append(copy.deepcopy(task))
-    elif kind == "drop-clone-ui":
-        doc["spec"]["tasks"] = [item for item in tasks if item.get("name") != "clone-ui"]
+    elif kind == "drop-clone":
+        doc["spec"]["tasks"] = [item for item in tasks if item.get("name") != "clone"]
     elif kind == "revision-main":
         _set_param(_task(doc, "clone"), "revision", "main")
-    elif kind == "subdir":
-        _set_param(_task(doc, "clone-ui"), "subdir", "somewhere")
+    elif kind == "ui-main":
+        _set_param(_task(doc, "clone"), "ui-revision", "main")
     else:
         raise AssertionError(kind)
     return doc
@@ -589,7 +600,7 @@ def _with_edit(kind: str) -> dict:
 SHAPE_EDITS = (
     ("onError: continue on the step", "onError", "unexpected step key: onError"),
     ("when on the task", "when", "unexpected task key: when"),
-    ("runAfter changed to [clone]", "runAfter", "runAfter is ['clone']"),
+    ("runAfter changed to [reuse]", "runAfter", "runAfter is ['reuse']"),
     ("a second task named test-console", "duplicate", "2 tasks named test-console"),
 )
 
@@ -602,12 +613,12 @@ VALUE_EDITS = (
     ("requests.memory: 1Ti", "requests-memory"),
 )
 
-# clone-ui removed makes the DAG invalid. A fixed revision or a different
-# subdir makes test-console read the wrong tree.
+# clone removed makes the DAG invalid. A fixed revision makes test-console read the
+# wrong tree.
 CLONE_EDITS = (
-    ("clone-ui removed", "drop-clone-ui"),
+    ("clone removed", "drop-clone"),
     ("clone revision set to main", "revision-main"),
-    ("clone-ui subdir changed", "subdir"),
+    ("ui revision set to main", "ui-main"),
 )
 
 
@@ -683,10 +694,16 @@ class ConsoleGateTests(unittest.TestCase):
         for label, kind, _needle in SHAPE_EDITS:
             self.assertFalse(console_matches(_with_edit(kind)), label)
 
-    def test_clone_and_clone_ui_equal_the_literals(self) -> None:
+    def test_the_clone_equals_the_literal(self) -> None:
         doc = _load()
         self.assertEqual(_task(doc, "clone"), EXPECTED_CLONE)
-        self.assertEqual(_task(doc, "clone-ui"), EXPECTED_CLONE_UI)
+        self.assertTrue(checkouts_match(yaml.safe_load(CLONE_TASK.read_text())))
+        text = CLONE_TASK.read_text()
+        for old, new in (('"$REVISION" bifrost-platform', 'main bifrost-platform'),
+                         ('"$ui" bifrost-ui &', '"$ui" somewhere &'),
+                         ('value: $(params.ui-revision)', 'value: main')):
+            self.assertEqual(text.count(old), 1, old)
+            self.assertFalse(checkouts_match(yaml.safe_load(text.replace(old, new))), old)
         for label, kind in CLONE_EDITS:
             self.assertFalse(clones_match(_with_edit(kind)), label)
 

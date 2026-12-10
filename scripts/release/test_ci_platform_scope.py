@@ -74,12 +74,14 @@ def git(cwd: Path, *args: str) -> str:
 # --- the pipeline's wiring -------------------------------------------------
 
 
-def test_only_the_console_shards_may_be_skipped():
+def test_only_the_console_shards_and_the_daily_probe_may_be_skipped():
     # A run with a skipped task ends with reason Completed: readers go by status True.
     doc = yaml.safe_load(PIPELINE.read_text())
     assert "finally" not in doc["spec"]
     for task in doc["spec"]["tasks"]:
-        assert ("when" in task) == task["name"].startswith("test-console-shard-"), task["name"]
+        probe = task["name"] in ("clone-engine", "page-layout")  # full runs only, and they fail nothing
+        assert ("when" in task) == (probe or task["name"].startswith("test-console-shard-")), task["name"]
+        assert not probe or task["onError"] == "continue"
 
 
 def test_the_run_says_its_scope_in_a_result():
@@ -98,7 +100,7 @@ def test_test_api_takes_its_scope_from_changes():
     t = pipeline_tasks()
     scope = {"name": "scope", "value": "$(tasks.changes.results.api-scope)"}
     # R5:5.7-5: test-api is the rest of the packages and go vet, test-api-store the store
-    # package alone; both take the scope changes chose and run after the same clones.
+    # package alone; both take the scope changes chose and run after the same clone.
     api, store = t["test-api"], t["test-api-store"]
     # ISSUE-22 (2026-11-15): a backend-only landing's CI is 67–128 s and 49–111 s of it is the whole Go suite;
     # the landing gate takes main as its base like the infra gate. Both parts are told so (landing-base).
@@ -106,7 +108,7 @@ def test_test_api_takes_its_scope_from_changes():
                {"name": "landing-base", "value": "main"}]  # off 2026-11-15 14:20, on again 2026-11-16: see the pipeline
     assert (api["params"], store["params"]) == ([{"name": "reuse", "value": "$(tasks.reuse.results.reuse)"}, scope, *landing, {"name": "part", "value": "rest"}],
                                                 [{"name": "reuse", "value": "$(tasks.reuse.results.reuse)"}, scope, *landing, {"name": "part", "value": "store"}])
-    assert api["runAfter"] == store["runAfter"] == ["clone", "clone-legacy"] and api["taskSpec"] == store["taskSpec"]
+    assert api["runAfter"] == store["runAfter"] == ["clone"] and api["taskSpec"] == store["taskSpec"]
     assert [(p["name"], p.get("default")) for p in api["taskSpec"]["params"]] == [
         ("reuse", "no"), ("scope", "full"), ("part", "all"), ("base", ""), ("api-scope-request", ""), ("landing-base", "")]
     env = {e["name"]: e.get("value") for e in api["taskSpec"]["steps"][0]["env"]}
@@ -971,7 +973,7 @@ def test_the_shards_run_exactly_when_test_console_leaves_vitest_to_them(tmp_path
         assert params["run-modules"] == "$(tasks.changes.results.run-modules)"
         assert params["reuse"] == "$(tasks.reuse.results.reuse)"
         assert params["platform-commit"] == "$(tasks.clone.results.commit)"
-        assert params["ui-commit"] == "$(tasks.clone-ui.results.commit)"
+        assert params["ui-commit"] == "$(tasks.clone.results.ui-commit)"
         # A skipped shard makes no Pod, so this must let through every run whose vitest
         # test-console leaves to the shards: "*" and, as its ${CONSOLE_FILES:-*}, "".
         assert tasks[name]["when"] == [
