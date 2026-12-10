@@ -119,7 +119,7 @@
 | 登记一件外部工作（让人看得见谁在干什么） | 2-lineage | 派 Codex 时 `dispatch.sh` 自动登记；别的走 `POST /api/v1/agentrt/external-work`（及 events），描述先用 `put_artifact` 传 | 登记不授权、submitted 不等于做完 | `MCP`、`CH/2-lineage.md`、`infra:scripts/agent-host/dispatch.sh` |
 | 查一个提交是谁改的、落地没有 | 2-lineage | `get_commit_lineage`；`git log --all --grep='Claude-Session: local_…'`；按 `Change-Id` 判落地，不按标题 | — | `MCP`、`CM` §5「提交血缘」、`CARD/2-lineage.yaml` |
 | 「X 归谁」、新包要加归属行 | 0-2-catalog | `get_owner`（repo、path，可带 domain）或 `GET /api/v1/catalog/owner?repo=&path=`；没主的路径给出可粘贴的那一行 | 和改动放同一个提交 | `infra:scripts/landing/admission.yaml`、`CH/0-2-catalog.md` |
-| 按事找该用哪个工具 | 0-2-catalog | `find_by_task`（`?task=`）；领域 `self` 指向的 admission.yaml 由它给出去 | 现在有自我说明的：verification 和 delivery（合入，共用 CI 那份）、station（领活） | MCP `find_by_task`、`infra:scripts/station/README.md` |
+| 按事找该用哪个工具 | 0-2-catalog | 找工具用 `find_capability`；领域 `self` 指向的 admission.yaml 由读口 `/api/v1/catalog/domain?task=` 给出去 | 现在有自我说明的：verification 和 delivery（合入，共用 CI 那份）、station（领活） | MCP `find_capability`、`infra:scripts/station/README.md` |
 | 全系统有哪些 API 路由、MCP 工具、动作，领域之间耦合多少，高内聚低耦合做到没有 | 0-2-catalog（数）、SDK · Widget 外壳（块） | `get_brief` `b=line-capabilities`：不带 line 是全部线，`scope=domains` 按领域加耦合，`scope=area-<区域>` 一个区域，`line=<席位 id>` 逐项 | 先读块再扫仓库；怎么判见 skill `system-structure` | `plat:console/src/pages/brief/capabilityBlocks.ts` |
 | 某领域有什么、开放什么、健康吗；图外有什么；某包、某仓库谁在用 | 0-2-catalog | `get_domain`、`get_domain_status`、`get_catalog_index`、`get_unperceived`、`get_package_users`、`get_repo_users`（clone、build、governance、cluster-object 四种，退役仓库也查） | 读口不在请求时列集群；status 里另有 daily（每天一个点）和 criteria（完成标准计数） | MCP 同名工具、`CARD/0-2-catalog.yaml` |
 | 哪个线程坐在哪个领域、哪个席位；名册原样、身份卡 | 0-2-catalog | `get_seats` 或 `GET /api/v1/catalog/seats`（名册五段原样加 cards，数据是工坊的 `seats.yaml`，地图每 10 分钟存一份） | 名册改了，下一轮扫描就跟着变 | `plat` 3f804e06、f2744415 |
@@ -159,7 +159,7 @@
 ### foundation（0-foundation-decouple + 0-2-catalog；总线由 8-2 维护）
 - 管：底座包（eventlog、actor 等）、agentrt 迁移和 schema、包之间的墙（codeguard、repoguard）、platform 里没人认领的代码；地图线管归属表、总目录、无法感知池。`CARD/0-foundation-decouple.yaml`、`CH/0-2-catalog.md`
 - 口子：包间函数 `eventlog.Append/InTx/Declare`、`actor.CheckWriter/IdempotentAs/Register*`；地图读口 `/api/v1/catalog/{unperceived,owner,index,status,domain,users,seats,repo-users}` 和对应 MCP；集群、网络、遥测、审计等读口（`DOM` foundation request_response）。底座线自己说「没有自己的路由和 MCP 工具」（`CH/0-foundation-decouple.md`），但 `DOM` 把集群、遥测、目录等读口登在 foundation 名下【冲突：登记表和章程口径不同】。
-- 能为别人做的事：答「这个包归谁、能不能直接引用」「加表删表怎么落」；给新包一行归属（`get_owner` 给可粘贴的行）；按事找工具（`find_by_task`）；看领域健康；读集群、读 Prometheus、读审计日志（`get_audit_log`）。
+- 能为别人做的事：答「这个包归谁、能不能直接引用」「加表删表怎么落」；给新包一行归属（`get_owner` 给可粘贴的行）；按事找工具（`find_capability`）；看领域健康；读集群、读 Prometheus、读审计日志（`get_audit_log`）。
 
 ### plan（1-plan，11-23 起是「立法」：法的名录、修法票、闭环、计划树）
 - 管：计划树（`agentrt.plan_node` 等）、进展投影。`CH/1-plan.md`
