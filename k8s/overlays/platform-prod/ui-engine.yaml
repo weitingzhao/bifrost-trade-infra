@@ -24,7 +24,7 @@ spec:
           # bifrost-engine:b46624abd897e885908d1a135cdd796068d66b8c (the image STG runs and step0 passed on, 2026-12-09),
           # by digest at the registry's NodePort as the platform's own images: the node's kubelet cannot resolve
           # registry.cicd.svc.cluster.local (2026-11-24, ImagePullBackOff for 21 minutes).
-          image: 192.168.10.73:30500/bifrost-engine@sha256:17006bb6301e7460b58506500e7eceb97363fbff4abb4b418f0d6b03c5731677
+          image: 192.168.10.73:30500/bifrost-engine@sha256:dcc15368a763037f97788b126c100f45e1a32f1869dbf2a0e512271635b71a22
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8796}]
           env:
