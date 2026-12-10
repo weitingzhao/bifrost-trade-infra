@@ -114,8 +114,8 @@
 
 | 要办的事 | 归哪条线 | 怎么办 | 要带什么 / 前提 | 出处 |
 |---|---|---|---|---|
-| 看计划 | 1-plan（立法线） | `get_plan`、`get_plan_view` | 计划树不是领活入口 | `MCP`、`CH/1-plan.md`、`infra:docs/AGENT_WORK.md` §1 |
-| 改计划、记进展 | 做事的那条线自己 | 写自己线的台账：`put_ledger_entry`（目标、标准、轮、事项）。旧计划树的写口 12-06 起回 410，`propose_plan_change`、`post_plan_note`、`propose_plan_import` 已下线 | 只写自己线的；读旧计划树仍可用 `get_plan` | `MCP`、`PLI`、`CH/1-plan.md` |
+| 看计划 | 各线自己 | `get_ledger line=<线>` | 旧计划树的 MCP 读口 12-09 下线，只剩 `GET /agentrt/plan*` 路由 | `MCP` |
+| 改计划、记进展 | 做事的那条线自己 | 写自己线的台账：`put_ledger_entry`（目标、标准、轮、事项）。旧计划树的写口 12-06 起回 410，`propose_plan_change`、`post_plan_note`、`propose_plan_import` 已下线 | 只写自己线的 | `MCP`、`PLI`、`CH/1-plan.md` |
 | 登记一件外部工作（让人看得见谁在干什么） | 2-lineage | 先 `put_artifact` 传描述（9 个字段的 JSON），再 `register_external_work`；过程用 `record_external_work_event`（started / heartbeat / submitted…）。派 Codex 时 `dispatch.sh` 自动登记 | 登记不授权、submitted 不等于做完 | `MCP`、`CH/2-lineage.md`、`infra:scripts/agent-host/dispatch.sh` |
 | 查一个提交是谁改的、落地没有 | 2-lineage | `get_commit_lineage`；`git log --all --grep='Claude-Session: local_…'`；按 `Change-Id` 判落地，不按标题 | — | `MCP`、`CM` §5「提交血缘」、`CARD/2-lineage.yaml` |
 | 「X 归谁」、新包要加归属行 | 0-2-catalog | `get_owner`（repo、path，可带 domain）或 `GET /api/v1/catalog/owner?repo=&path=`；没主的路径给出可粘贴的那一行 | 和改动放同一个提交 | `infra:scripts/landing/admission.yaml`、`CH/0-2-catalog.md` |
@@ -163,7 +163,7 @@
 
 ### plan（1-plan，11-23 起是「立法」：法的名录、修法票、闭环、计划树）
 - 管：计划树（`agentrt.plan_node` 等）、进展投影。`CH/1-plan.md`
-- 口子：`GET /plan`、`/plan-view`、`/plan-pace`、`/progress`；写口 `POST /plan/proposals`、`notes`、`imports` 12-06 起回 410，计划和进度改写在各线台账（`put_ledger_entry`）；MCP 读口 `get_plan`、`get_plan_view` 仍在。`CH/1-plan.md`
+- 口子：`GET /plan`、`/plan-view`、`/plan-pace`、`/progress`；写口 `POST /plan/proposals`、`notes`、`imports` 12-06 起回 410，计划和进度改写在各线台账（`put_ledger_entry`）；MCP 读口 12-09 已下线。`CH/1-plan.md`
 - 也管：法的名录（`GET /agentrt/laws`、MCP `get_laws`）；Owner 的原话和议题簿（`/agentrt/owner-said`、`/owner-issues`，MCP `get_owner_said`、`get_owner_issues`，Console「Owner's issues」「Law effect」）；法的扫描（`infra:scripts/laws/residual_scan.py`）。
 - 能为别人做的事：读计划、收计划变更提议、记笔记；查法和 Owner 的议题。自己定、必须答见身份卡（`CARD/1-plan.yaml`，infra 3208d50b）。
 

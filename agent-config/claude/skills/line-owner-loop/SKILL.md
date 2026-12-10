@@ -24,7 +24,7 @@ v2：12-06 6-compute 只凭 v1 写 R1（m_01M95QGSA0GXABWEX9QE247PRF），13 次
 
 ## 一、开一轮
 
-一条线就是一种常做的工作，它的计划页叫 Board（内部 id 仍是 plan：`preset=plan`、`get_plan`），板挂在席位上，换会话板不断。上岗顺序：身份卡 → 读自己的 Board（目标、当前轮、Backlog、在等谁、打分卡）→ 记忆和信箱。
+一条线就是一种常做的工作，它的计划页叫 Board（内部 id 仍是 plan：`preset=plan`），板挂在席位上，换会话板不断。上岗顺序：身份卡 → 读自己的 Board（目标、当前轮、Backlog、在等谁、打分卡）→ 记忆和信箱。
 条目之间不挂靠：事项、轮、标准都不写 `parent`，轮不写 `goals`、`standards`（写了回执拒绝并说为什么）。
 
 ### 目标（G，独立条目）

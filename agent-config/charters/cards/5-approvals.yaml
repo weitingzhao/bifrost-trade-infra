@@ -5,7 +5,7 @@ as_of: 2026-12-08
 laws: [D10, 根 CLAUDE.md §5 STG 发布 A]
 layer: base
 serves: 计划：Board、计划树、等待登记的存储和读写；事务审批：daily 通道的卡、执行口、ask_owner；立法：law 通道的修法票，法批了落成计划条目；缓冲：Backlog 和待验的 V 队列本身
-contract: /approvals、/questions、/plan* 路由；request_action、get_plan 等工具
+contract: /approvals、/questions、/plan* 路由；request_action、get_ledger 等工具
 phase: 自举
 self_build:
   building: 日常卡降到 0；去掉目标层（12-08 已上 PROD，剩 Console 换读源后删旧视图，5-approvals/I44）；交付状态落库、发布前对照（ledgerdiff）
