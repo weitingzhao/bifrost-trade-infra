@@ -50,7 +50,7 @@ data:
         env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
                     "GIT_CONFIG_VALUE_0": "Authorization: Basic " + base64.b64encode(pair.encode()).decode()})
     except OSError:
-        print("no Gitea reader mounted: clones will be refused", file=sys.stderr)
+        print("no Gitea reader mounted: clones will be refused", flush=True)
     env["GIT_TERMINAL_PROMPT"] = "0"
 
     def git(*a):
@@ -86,7 +86,7 @@ data:
             names.append(repo)
         except RuntimeError as e:  # one repository that cannot be read must not hide the others
             missed.append(repo)
-            print(repo, "not read:", e, file=sys.stderr)
+            print(repo, "not read:", e, flush=True)
     if not names:
         sys.exit("no repository of the universe could be read")
     # bifrost-trade-frontend is not in the universe (Trade's repositories are not the catalog's), yet
@@ -97,7 +97,7 @@ data:
             shutil.rmtree(root / "bifrost-trade-frontend", ignore_errors=True)
             git("clone", "-q", "--depth", "1", "--branch", "main", f"{GITEA}/bifrost-trade-frontend.git", str(root / "bifrost-trade-frontend"))
         except RuntimeError as e:  # its scan reads unmeasured, the others go on
-            print("bifrost-trade-frontend not read:", e, file=sys.stderr)
+            print("bifrost-trade-frontend not read:", e, flush=True)
     # The scans run from infra main (the rule version they report), the repositories
     # they read stay at the universe's commits.
     tools = WORK / "tools"
@@ -129,7 +129,7 @@ data:
             laws_file.write_text(json.dumps(call("GET", "/api/v1/agentrt/laws")["laws"]))
             laws_arg = ["--laws", str(laws_file)]
         except Exception as e:  # without the register clause_refs is left out and reads unmeasured
-            print("register not read:", e, file=sys.stderr)
+            print("register not read:", e, flush=True)
             laws_arg = []
         scans_out = WORK / "law-scans.json"
         law_scans = []
@@ -138,7 +138,7 @@ data:
                             "--repos", *names, *laws_arg, "--json", str(scans_out)], check=True, stdout=subprocess.DEVNULL)
             law_scans = json.loads(scans_out.read_text())
         except Exception as e:
-            print("law scans did not run:", e, file=sys.stderr)
+            print("law scans did not run:", e, flush=True)
         # ZONE-2's counts (scripts/ui-blocks/scan.py), the same kind of record: the scanner of the
         # platform commit the universe names, reading bifrost-ui, bifrost-trade-frontend and the
         # skills of infra at theirs. A repository it could not read gets no record and reads unmeasured.
@@ -152,7 +152,7 @@ data:
                                 "--records", str(ui_out)], check=True, stdout=subprocess.DEVNULL)
                 law_scans += json.loads(ui_out.read_text())
             except Exception as e:
-                print("ui-blocks scan did not run:", e, file=sys.stderr)
+                print("ui-blocks scan did not run:", e, flush=True)
         now = universe_now()
         moved = [r for r in names if now.get(r) and now[r] != at[r]]
         if not moved:
@@ -163,7 +163,7 @@ data:
                 clone(r, now[r])
                 at[r] = now[r]
             except RuntimeError as e:  # its records stay at the old commit and read stale
-                print(r, "not read again:", e, file=sys.stderr)
+                print(r, "not read again:", e, flush=True)
     failed = 0
     for rec in law_scans:
         try:
