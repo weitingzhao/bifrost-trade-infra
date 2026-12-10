@@ -1,0 +1,47 @@
+# The Lobby in bifrost-platform-stg: an application of its own, at /lobby/ of the host (bifrost-platform
+# console/lobby; built by the pipeline bifrost-build-lobby). Its server passes the platform's API on itself, so it
+# works with the Console down, and nothing here is the Console's. A release of it is the image line below.
+# No ServiceAccount token, no RBAC, no Secret: it serves files and forwards the viewer's own sign-in.
+# Rollback: the digest before this one; or revert the commit that added this file (Argo prunes it all).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lobby
+  labels: {app.kubernetes.io/name: lobby, app.kubernetes.io/component: lobby}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: lobby}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: lobby, app.kubernetes.io/component: lobby}
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: bifrost-default-nonpreempting
+      containers:
+        - name: lobby
+          # bifrost-lobby:59d640afc33a84d7f707bca468a4c6d89ddd8763, by digest at the registry's NodePort
+          # as the platform's own images (the node's kubelet cannot resolve registry.cicd.svc.cluster.local).
+          image: 192.168.10.73:30500/bifrost-lobby@sha256:e6c166e0ad46ab0715ea702a13ad2e25fd8a35a1b90dd411254d06997306e7a9
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /lobby/, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /lobby/, port: http}, initialDelaySeconds: 10, periodSeconds: 20}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lobby
+  labels: {app.kubernetes.io/name: lobby}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: lobby}
+  ports: [{name: http, port: 80, targetPort: http}]
