@@ -688,12 +688,26 @@
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): platform PROD deployment"
     },
+    "k8s/overlays/platform-prod/ui-engine.yaml": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-10 map line (foundation 0.2): the manifest and image of ui's own workload (the platform's table names bifrost-platform-prod/ui-engine ui), which the engine's seat changes (LAW-10)"
+    },
     "k8s/overlays/platform-stg": {
       "domains": [
         "delivery"
       ],
       "status": "assigned",
       "basis": "2026-11-21 CI line (verification, delivery), Owner via coordinator 2026-11-20: each line writes its repositories' tables; boundary only (LAW-10): platform STG deployment"
+    },
+    "k8s/overlays/platform-stg/ui-engine.yaml": {
+      "domains": [
+        "ui"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-10 map line (foundation 0.2): the manifest and image of ui's own workload (the platform's table names bifrost-platform-stg/ui-engine ui), which the engine's seat changes (LAW-10)"
     },
     "k8s/owner-exec": {
       "domains": [
