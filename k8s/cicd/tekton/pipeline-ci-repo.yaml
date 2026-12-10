@@ -66,7 +66,7 @@ spec:
         workspaces:
           - name: source
         steps:
-          # wall: tekton.ci-repo.test law: LAW-17 二 owner: verification reviewed: 2026-12-10 guards: a change that does not pass its repository's own tests reaching main revoke: when these repositories' tests run as units blocks_as: ci_red:test basis: wall_blocks
+          # wall: tekton.ci-repo.test law: LAW-17 二 owner: verification reviewed: 2026-12-10 guards: a change that does not pass its repository's own tests reaching main revoke: when these repositories' tests run as units basis: wall_blocks
           - name: test
             # node:22-alpine, the digest bifrost-ci-engine runs.
             image: docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a

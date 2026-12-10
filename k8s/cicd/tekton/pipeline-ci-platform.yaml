@@ -270,7 +270,7 @@ spec:
             persistentVolumeClaim:
               claimName: ci-build-cache
         steps:
-          # wall: tekton.ci-platform.console law: LAW-17 二 owner: verification reviewed: 2026-11-30 guards: a console change that does not type-check, lint, test or build reaching main revoke: when console tests run as units blocks_as: ci_red:test-console basis: wall_blocks
+          # wall: tekton.ci-platform.console law: LAW-17 二 owner: verification reviewed: 2026-11-30 guards: a console change that does not type-check, lint, test or build reaching main revoke: when console tests run as units blocks_as: ci_red:test-console, ci_red:test-console-shard-1, ci_red:test-console-shard-2, ci_red:test-console-shard-3 basis: wall_blocks
           - name: typecheck-lint-test-build
             image: node:20-slim
             volumeMounts:
