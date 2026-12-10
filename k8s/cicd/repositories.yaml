@@ -44,4 +44,4 @@ repositories:
   - {name: bifrost-platform-plugin-flex-query, tier: payload, domain: payload, public: true, ready: false, purpose: "the IB Flex Query plugin"}
   - {name: bifrost-finance, tier: payload, domain: payload, public: false, ready: false, purpose: "the Finance application (finance-stg, finance-prod)"}
   - {name: bifrost-analytics, tier: retired, domain: payload, public: false, ready: false, purpose: "archived 2026-08-21, merged into bifrost-research (dbt); not in Gitea"}
-  - {name: bifrost-factory-trial, tier: experiment, domain: foundation, public: false, ready: true, ci: repo, purpose: "a trial of the repository factory, to be retired"}
+  - {name: bifrost-factory-trial, tier: retired, domain: foundation, public: false, ready: false, ci: repo, purpose: "a trial of the repository factory, to be retired"}
