@@ -97,8 +97,14 @@ spec:
     - name: install
       description: How the install went, "<seconds> <hit|miss|off> <errno or ->" (the first 64 bytes)
   volumes:
+    # In memory (2026-12-10): with the database's, a unit's files were most of the
+    # 125 MB it wrote to the node's disk beside Tekton's own 64 MB, 4,000 units a day.
+    # A checkout is about 80 MB; one that installs packages adds 620 MB. Over the
+    # limit a write fails and the unit says so.
     - name: src
-      emptyDir: {}
+      emptyDir:
+        medium: Memory
+        sizeLimit: 2Gi
     - name: result
       emptyDir: {}
     # The shared build cache (pvc-ci-build-cache.yaml, NFS ReadWriteMany). A
@@ -107,7 +113,10 @@ spec:
       persistentVolumeClaim:
         claimName: ci-build-cache
     - name: pgdata
-      emptyDir: {}
+      # A whole suite of database tests in one server peaked at 0.42 GiB (2026-11-19).
+      emptyDir:
+        medium: Memory
+        sizeLimit: 1Gi
     # The run step writes steps-done here however it ends; the postgres sidecar
     # then stops its server, writes sidecar-stopped and exits 0 (see its script).
     - name: sidecar-stop
