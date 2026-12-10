@@ -284,6 +284,9 @@ def relay_delivery(message, tasks, work, session, go):
     task = next((t for t in tasks if t['task_id'] == mid and t['to'] == f'thread:{session}'), None)
     if message.get('type') != 'deliver' or not task or not (original or (run_dir(work, mid) / 'BRIEF.md').exists()):
         return False
+    if task['state'] in ('withdrawn', 'cancelled'):
+        print(f'{mid}: {message["message_id"]} delivers a {task["state"]} task; acknowledged, not relayed')
+        return True
     parts = message.get('deliver') or {}
     if not all(parts.get(k) for k in ('done', 'evidence', 'where', 'unverified', 'cost', 'after')):
         return False

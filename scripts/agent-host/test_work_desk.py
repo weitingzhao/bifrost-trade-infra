@@ -464,6 +464,18 @@ class Desk(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 wd.relay_delivery(msg, [task], t, 'desk', True)
 
+    # 2026-12-09: a Codex delivered a task its sender had withdrawn; the letter stayed unread and read as an unheard thread.
+    def test_result_of_a_withdrawn_task_is_acknowledged_not_relayed(self):
+        for state in ('withdrawn', 'cancelled'):
+            task = {'task_id': 'm_task', 'from': 'thread:owner', 'to': 'thread:desk', 'state': state}
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as t, patch.object(wd, 'mcp') as client:
+                d = wd.run_dir(t, 'm_task')
+                d.mkdir()
+                (d / 'BRIEF.md').write_text('test')
+                msg = {'message_id': 'm_result', 'task_id': 'm_task', 'type': 'deliver', 'deliver': {}}
+                self.assertTrue(wd.relay_delivery(msg, [task], t, 'desk', True))
+                client.assert_not_called()
+
     # 2026-12-03 batching: partial or failed reads must never acknowledge mail or start an executor.
     def test_read_batch_failure_has_no_side_effects(self):
         good = {'tool': 'list_tasks', 'text': '{"tasks": []}'}
