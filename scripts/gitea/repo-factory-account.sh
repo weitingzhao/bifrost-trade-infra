@@ -5,8 +5,9 @@
 #
 # The account bifrost-repo-factory is not an administrator. Its team may create repositories in the
 # organisation (Gitea makes a creator the administrator of that repository, and of no other) and
-# write bifrost-trade-infra, whose main refuses it. The Owner's administrator token is read from its
-# Secret into this shell for the team's four calls; nothing here prints it or the new one.
+# write bifrost-trade-infra, whose main refuses it. Making the team needs an administrator: a
+# temporary one, made here with a random password and deleted when the script ends, however it ends
+# (the Owner's own credentials are not read). Nothing prints a password or the token.
 #
 # Undo: delete the Secret, then the account (gitea admin user delete --username bifrost-repo-factory).
 set -euo pipefail
@@ -21,10 +22,18 @@ if ! in_gitea gitea admin user list 2>/dev/null | awk '{print $2}' | grep -qx "$
     --random-password --must-change-password=false > /dev/null 2>&1
   echo "account created"
 fi
-admin="$(kubectl -n gitea-admin get secret gitea-bootstrap -o go-template='{{index .data "gitea_admin_token" | base64decode}}')"
-# curl reads the token from its config on stdin; -w prints the status alone.
+SETUP=repo-factory-setup
+drop_setup() { in_gitea gitea admin user delete --username "$SETUP" > /dev/null 2>&1 || true; }
+trap drop_setup EXIT
+drop_setup
+# --random-password and not --password: an exec's arguments are in the API server's audit log.
+password="$(in_gitea gitea admin user create --admin --username "$SETUP" --email "$SETUP@bifrost.lan" \
+  --random-password --must-change-password=false 2>/dev/null | sed -n "s/^generated random password is '\(.*\)'.*/\1/p")"
+[ -n "$password" ] || { echo "FAIL: no temporary administrator"; exit 1; }
+basic="$(printf '%s:%s' "$SETUP" "$password" | base64 | tr -d '\n')"; unset password
+# curl reads the credential from its config on stdin; -w prints the status alone.
 api() { # method path [json]
-  printf 'header = "Authorization: token %s"\nheader = "Content-Type: application/json"\n' "$admin" |
+  printf 'header = "Authorization: Basic %s"\nheader = "Content-Type: application/json"\n' "$basic" |
     in_gitea curl -sS -K - -X "$1" ${3:+--data "$3"} -w '\n%{http_code}' "http://localhost:3000/api/v1$2"
 }
 good() { case "${1##*$'\n'}" in 2??) ;; *) echo "FAIL: $2 answered ${1##*$'\n'}"; exit 1 ;; esac; }
@@ -38,7 +47,8 @@ fi
 [ -n "$team" ] || { echo "FAIL: no team id"; exit 1; }
 good "$(api PUT "/teams/$team/members/$USER_NAME")" "adding the member"
 good "$(api PUT "/teams/$team/repos/bifrost/bifrost-trade-infra")" "adding infra"
-unset admin
+unset basic
+drop_setup
 token="$(in_gitea gitea admin user generate-access-token --username "$USER_NAME" \
   --token-name "repo-factory-$(date +%Y%m%d%H%M%S)" --scopes write:repository,write:organization --raw 2>/dev/null | tail -1 | tr -d '[:space:]')"
 [ "${#token}" -eq 40 ] || { echo "FAIL: no token made"; exit 1; }
@@ -50,4 +60,6 @@ type: kubernetes.io/basic-auth
 stringData: {username: $USER_NAME, password: "$token"}
 MANIFEST
 unset token
+left="$(in_gitea gitea admin user list 2>/dev/null | grep -cw "$SETUP" || true)"
+[ "$left" = 0 ] || { echo "FAIL: the temporary administrator $SETUP is still there; delete it"; exit 1; }
 echo "OK: account $USER_NAME, team repo-factory ($team), Secret cicd/gitea-repo-factory"
