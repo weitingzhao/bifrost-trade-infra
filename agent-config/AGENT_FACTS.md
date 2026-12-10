@@ -71,7 +71,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 
 ---
 
-## 2. 活跃 Repo 清单（18 个，另列 3 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
+## 2. 活跃 Repo 清单（17 个，另列 4 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
 
 | Repo | 包名 / 语言 | 域 | 备注 |
 |------|------------|----|------|
@@ -92,7 +92,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 | `repo-template` | — | 地基 | 新仓库从它生成（main 规则、CI 钩子）；改它算改裁判；私有 |
 | `bifrost-factory-trial` | — | **已归档** | 只读 |
 | `bifrost-package-trial` | — | 试验 | A trial of publishing a package；私有 |
-| `bifrost-package-user` | — | 试验 | A trial of using a package；私有 |
+| `bifrost-package-user` | — | **已归档** | 只读 |
 | `bifrost-hello-charts` | — | **已归档** | 只读 |
 | `bifrost-stranger-trial` | — | 试验 | A trial repository made by a newcomer, to be retired the same day；私有 |
 | `bifrost-analytics` | — | **已归档** | 见 §4 |
