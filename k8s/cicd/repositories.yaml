@@ -47,4 +47,4 @@ repositories:
   - {name: bifrost-factory-trial, tier: retired, domain: foundation, public: false, ready: false, ci: repo, purpose: "A trial of making one"}
   - {name: bifrost-package-trial, tier: experiment, domain: foundation, public: false, ready: true, ci: repo, purpose: "A trial of publishing a package"}
   - {name: bifrost-package-user, tier: experiment, domain: foundation, public: false, ready: true, ci: repo, purpose: "A trial of using a package"}
-  - {name: bifrost-hello-charts, tier: experiment, domain: ui, public: false, ready: true, ci: repo, purpose: "A trial: small charts"}
+  - {name: bifrost-hello-charts, tier: retired, domain: ui, public: false, ready: false, ci: repo, purpose: "A trial: small charts"}
