@@ -32,13 +32,6 @@ spec:
       services:
         - name: ui-engine
           port: 8796
-    # The Lobby (lobby.yaml): an application of its own, so it answers when the Console does not.
-    - match: Host(`stg.ops.bifrost.lan`) && PathPrefix(`/lobby`)
-      kind: Rule
-      priority: 50
-      services:
-        - name: lobby
-          port: 80
     - match: Host(`stg.ops.bifrost.lan`)
       kind: Rule
       priority: 10
