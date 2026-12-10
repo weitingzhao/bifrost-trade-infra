@@ -47,9 +47,9 @@
  *
  * Collector mode (R5:5.5-12 S1-4) is off until a collector token is configured
  * (PLATFORM_COLLECTOR_TOKEN, or ~/.config/bifrost/collector.token). Without
- * one, every request is the one this script sent before. With one, heartbeats
- * use that token, the host id (BIFROST_HOST_ID or ~/.config/bifrost/host-id),
- * no title, the session fields and epochs of collector-session.js, and its
+ * one, every request is the one this script sent before, except that a host id
+ * (BIFROST_HOST_ID or ~/.config/bifrost/host-id) names the machine in both
+ * modes. With one, heartbeats use that token, no title, the session fields and epochs of collector-session.js, and its
  * extra events (SessionStart, PreCompact, SessionEnd, StopFailure). Progress
  * documents keep the reporter token in both modes.
  */
@@ -156,8 +156,13 @@ function baseURL() {
   return (process.env.PLATFORM_HEARTBEAT_URL || DEFAULT_URL).replace(/\/+$/, '')
 }
 
+/** This machine's name, given (BIFROST_HOST_ID or ~/.config/bifrost/host-id) before the hostname: a Mac takes that from the network it joins. */
 function hostName() {
-  return (os.hostname().split('.')[0] || 'unknown').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64)
+  try {
+    return require('./collector-session.js').hostIdentity().host
+  } catch {
+    return (os.hostname().split('.')[0] || 'unknown').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64)
+  }
 }
 
 function readJSON(file) {

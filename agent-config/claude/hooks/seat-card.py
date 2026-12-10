@@ -233,7 +233,16 @@ def reporter_token():
 
 
 def hooks_host():
-    """This machine's short name, as the platform takes a host: letters, digits and _.- only."""
+    """This machine's name, as thread-heartbeat.js reports it: BIFROST_HOST_ID, else ~/.config/bifrost/host-id,
+    else the short hostname (a Mac takes that from the network it joins); letters, digits and _.- only."""
+    named = os.environ.get('BIFROST_HOST_ID', '').strip()
+    if not named:
+        try:
+            named = (pathlib.Path.home() / '.config' / 'bifrost' / 'host-id').read_text().split('\n')[0].strip()
+        except OSError:
+            pass
+    if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,47}', named):
+        return named
     return re.sub(r'[^A-Za-z0-9_.-]', '-', socket.gethostname().split('.')[0])[:48] or 'unknown'
 
 

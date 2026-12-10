@@ -35,6 +35,23 @@ const CURSOR_ID = '0f549e24-a80b-48a6-9799-f23e4c2926e8'
 const claude = (ev, extra = {}) => ({ session_id: CLAUDE_ID, transcript_path: `/x/${CLAUDE_ID}.jsonl`, hook_event_name: ev, ...extra })
 const cursor = (ev, extra = {}) => ({ conversation_id: CURSOR_ID, session_id: CURSOR_ID, hook_event_name: ev, ...extra })
 
+// Origin: 2026-12-10, Lobby hooks widget: one Mac read as three hosts (Mac, Visions-MBP, Visions-MacBook-Pro),
+// its hostname following the network it joined.
+function namedHost() {
+  const { hostName } = require('./thread-heartbeat.js')
+  const file = path.join(tmp, '.config', 'bifrost', 'host-id')
+  assert.equal(hostName(), os.hostname().split('.')[0].replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64))
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, 'desk-mac\n')
+  try {
+    assert.equal(hostName(), 'desk-mac')
+    assert.equal(beatFor('claude', claude('Stop')).host, 'desk-mac')
+  } finally {
+    fs.unlinkSync(file)
+  }
+}
+namedHost()
+
 function mapping() {
   // Claude: Bash declares its timeout in ms.
   const pre = beatFor('claude', claude('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'sleep 2', timeout: 600000 } }))

@@ -174,6 +174,20 @@ class McpFreshness(unittest.TestCase):
         self.m.STATE = self.tmp / 'state'
         self.list = self.m.PLATFORM / self.m.TOOL_LIST
 
+    # 2026-12-10, Lobby hooks widget: one Mac read as three hosts, its hostname following the network it joined.
+    def test_a_given_host_id_names_the_machine_before_its_hostname(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ), mock.patch.object(pathlib.Path, 'home', return_value=self.tmp), \
+                mock.patch.object(self.m.socket, 'gethostname', return_value='Mac.lan'):
+            os.environ.pop('BIFROST_HOST_ID', None)
+            self.assertEqual(self.m.hooks_host(), 'Mac')
+            given = self.tmp / '.config/bifrost/host-id'
+            given.parent.mkdir(parents=True)
+            given.write_text('desk-mac\n')
+            self.assertEqual(self.m.hooks_host(), 'desk-mac')
+            given.write_text('not a name\n')
+            self.assertEqual(self.m.hooks_host(), 'Mac')
+
     def write(self, *names):
         self.list.write_text('export const X = [\n' + ''.join(f"  '{n}',\n" for n in names) + ']\n')
 

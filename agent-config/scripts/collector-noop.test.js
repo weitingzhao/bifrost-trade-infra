@@ -91,9 +91,8 @@ function seedHome(home) {
   fs.writeFileSync(path.join(home, '.cache', 'bifrost', 'lineage-titles.json'), JSON.stringify({ [SID]: { custom: 'W-31 decisions' } }))
   fs.mkdirSync(path.join(home, '.codex'), { recursive: true })
   fs.writeFileSync(path.join(home, '.codex', 'session_index.jsonl'), `${JSON.stringify({ id: 'codex-1', thread_name: 'W-54 heartbeat' })}\n`)
-  // A host id on disk changes nothing without a collector token.
+  // No host id: since 2026-12-10 one names the machine in reporter mode too (thread-heartbeat.test.js namedHost).
   fs.mkdirSync(path.join(home, '.config', 'bifrost'), { recursive: true })
-  fs.writeFileSync(path.join(home, '.config', 'bifrost', 'host-id'), 'h1\n')
 }
 
 // The real server issues a key on a registration; later beats present it.
@@ -132,7 +131,7 @@ async function runEvents(variant, name, events, extraEnv = {}, setup = seedHome)
   const srv = await h.fakeServer(respond)
   try {
     for (const [i, ev] of events.entries()) {
-      const env = h.cleanEnv(home, srv.url, { PLATFORM_REPORTER_TOKEN: h.REPORTER, BIFROST_HOST_ID: 'h1', NODE_OPTIONS: `--require ${PRELOAD}`, COLLECTOR_TEST_SEED: `${name}:${i}`, ...extraEnv, ...ev.env })
+      const env = h.cleanEnv(home, srv.url, { PLATFORM_REPORTER_TOKEN: h.REPORTER, NODE_OPTIONS: `--require ${PRELOAD}`, COLLECTOR_TEST_SEED: `${name}:${i}`, ...extraEnv, ...ev.env })
       const r = await h.runHook(path.join(dir, 'thread-heartbeat.js'), ev.vendor, ev.payload, env)
       assert.deepEqual([r.code, r.out, r.err], [0, '', ''], `${variant} ${name}:${i}`)
       if (variant === 'current' && NEW_EVENTS.has(ev.payload.hook_event_name)) assert.ok(r.ms < 2000, `${name}:${i} took ${r.ms} ms`)
