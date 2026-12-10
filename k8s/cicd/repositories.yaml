@@ -20,7 +20,11 @@
 # (config/catalog-review.json in bifrost-platform). Field names are the ones
 # the map reads (catalog reconcile, platform f5b63b43).
 #
-# Adding a repository: one entry here. Making it public (GitHub) is the
+# ci: repo: made by the pipeline bifrost-repo-factory (scripts/cicd/repo_factory.py,
+# which writes and retires the row); CI and landing follow from the row, with no
+# Tekton object of its own.
+#
+# Adding a repository: start that pipeline, or one entry here. Making it public (GitHub) is the
 # Owner's card, and then its line in gitea-primary.txt.
 
 repositories:

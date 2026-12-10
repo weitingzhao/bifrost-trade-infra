@@ -336,7 +336,8 @@ def webhook_repos(root=ROOT):
     triggers, templates, _ = tekton(root)
     routed = set().union(*(t.repos for t in triggers)) if triggers else set()
     lands = any((templates.get(t.template) or Template("", "", "")).pipeline == LAND_PIPELINE for t in triggers)
-    return [r["name"] for r in registry(root) if active(r) and
+    # ci: repo: the repository factory sets its own hook (repo_factory.py HOOK_URL); a second one would start every run twice.
+    return [r["name"] for r in registry(root) if active(r) and r.get("ci") != "repo" and
             (r["name"] in routed or r.get("public") is True or (lands and (r.get("ready") or r.get("landing")) is True))]
 
 

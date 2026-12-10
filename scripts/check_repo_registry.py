@@ -9,6 +9,7 @@ purpose; this compares each with the registry entry by entry:
   public: true          <-> the read-primaries.py arguments in
                             k8s/cicd/github-sync/cronjob-reconcile.yaml (GitHub follows)
   ready: true           <-> the keys of LANDING_REPOS in k8s/cicd/tekton/pipeline-land.yaml
+                            (not a ci: repo row: the landing reads that row itself)
   tier is not retired   <-> the repository table of agent-config/AGENT_FACTS.md section 2
 
 It also reports a tier raised since the base commit (--base, default HEAD~1)
@@ -117,7 +118,7 @@ def differences(root):
     rows = registry(root)
     want_active = {r["name"] for r in rows if active(r)}
     want_public = {r["name"] for r in rows if r.get("public") and active(r)}
-    want_landing = {r["name"] for r in rows if (r.get("ready") or r.get("landing")) and active(r)}
+    want_landing = {r["name"] for r in rows if (r.get("ready") or r.get("landing")) and active(r) and r.get("ci") != "repo"}
     out = []
     for where, have, want, what in (
         (PRIMARY, primary(root), want_public, "public"),
