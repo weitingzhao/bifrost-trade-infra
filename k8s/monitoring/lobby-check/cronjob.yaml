@@ -1,14 +1,14 @@
 # Every hour: does each widget of the Lobby show the number its source gives.
 # The check is bifrost-platform console/src/pages/brief/check/, built into the
-# Console's image as lobby-check.mjs; this job fetches the one of the Console
-# that is running, so the check and the page are always of one commit, and runs
-# it with the image's Node. It reads platform-api and puts each widget's answer
+# Lobby's image as lobby-check.mjs; this job fetches the one of the Lobby that
+# is running, so the check and the page are always of one commit, and runs it
+# with the image's Node. It reads platform-api and puts each widget's answer
 # there (PUT /api/v1/agentrt/brief/checks), where the widgets' Trust reads it.
 #
 # Writes nothing in the cluster. Its one credential is
 # bifrost-platform-reporter-token, platform-api's own Secret in this namespace.
-# A Console from before the check has no such file: the job says so and ends, and
-# the widgets read Not checked.
+# A Lobby with no such file: the job says so and ends, and the widgets read Not
+# checked.
 #
 # Not under Argo: apply with plan_manifest / apply_manifest. Remove with the
 # same, or delete the CronJob; nothing else depends on it.
@@ -47,15 +47,15 @@ spec:
             - name: check
               image: 192.168.10.73:30500/bifrost-ci-infra-tools@sha256:9d80f7f121db286bc7b08eee29a5694e80ba7e9e9c347acabebe839e4a9f7617
               imagePullPolicy: IfNotPresent
-              # The Console answers any address it has no file for with its page, so
+              # The Lobby answers any address it has no file for with its page, so
               # the file is known by its type.
               command:
                 - sh
                 - -ec
                 - |
-                  type=$(curl -fsS --retry 3 -o /work/lobby-check.mjs -w '%{content_type}' http://platform-console/lobby-check.mjs) || type=none
+                  type=$(curl -fsS --retry 3 -o /work/lobby-check.mjs -w '%{content_type}' http://lobby/lobby/lobby-check.mjs) || type=none
                   case "$type" in
-                    none|*html*) echo "the Console running has no lobby-check.mjs ($type)" ;;
+                    none|*html*) echo "the Lobby running has no lobby-check.mjs ($type)" ;;
                     *) exec node /work/lobby-check.mjs ;;
                   esac
               env:
