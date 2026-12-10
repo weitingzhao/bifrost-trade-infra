@@ -149,8 +149,8 @@ PROMPT = """The Claude desktop app on this Mac may just have restarted. Every se
 
 1. Run: python3 {script} after
    Each line is "<session id> <name>". No line: say "nothing to wake" and stop.
-2. List this app's sessions (ccd_session_mgmt list_sessions, limit 100). Drop the ids it does not list.
-3. Send each remaining session this message (SendMessage, to = the session id), eight at a time, about 30 seconds between groups:
+2. List this app's sessions (mcp__ccd_session_mgmt__list_sessions, limit 100). Drop the ids it does not list.
+3. Send each remaining session this message with mcp__ccd_session_mgmt__send_message (session_id = the session id; not SendMessage, which is refused in a run nobody opened), eight at a time, about 30 seconds between groups:
    "桌面应用重启了，你的门铃断了。请先读完信箱（wait_for_messages timeout_seconds=0，处理后 ack_messages），再在工作区根用 Bash 的 run_in_background 重挂门铃：{arm}。重启前的活接着做。不用回这条消息。"
 4. Wait 5 minutes, run step 1 again, and send the message once more to any session still listed that did not say "queued" or "delivered" the first time.
 5. Reply in Chinese, one line: how many were woken, and the names still without a doorbell."""
