@@ -170,9 +170,6 @@ class McpFreshness(unittest.TestCase):
         spec.loader.exec_module(self.m)
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.m.PLATFORM = self.tmp / 'bifrost-platform'
-        (self.m.PLATFORM / 'mcp/platform/src').mkdir(parents=True)
-        self.m.STATE = self.tmp / 'state'
-        self.list = self.m.PLATFORM / self.m.TOOL_LIST
 
     # 2026-12-10, Lobby hooks widget: one Mac read as three hosts, its hostname following the network it joined.
     def test_a_given_host_id_names_the_machine_before_its_hostname(self):
@@ -188,20 +185,17 @@ class McpFreshness(unittest.TestCase):
             given.write_text('not a name\n')
             self.assertEqual(self.m.hooks_host(), 'Mac')
 
-    def write(self, *names):
-        self.list.write_text('export const X = [\n' + ''.join(f"  '{n}',\n" for n in names) + ']\n')
-
-    def test_added_tools_are_named_after_a_compaction(self):
-        self.write('send_message')
-        self.assertEqual(self.m.mcp_freshness({'session_id': 's1', 'source': 'startup'}), [])
-        self.write('send_message', 'get_laws')
-        out = self.m.mcp_freshness({'session_id': 's1', 'source': 'compact'})
-        self.assertTrue(out and 'get_laws' in out[0] and '/mcp' in out[0], out)
-
-    def test_unchanged_list_says_nothing(self):
-        self.write('send_message')
-        self.m.mcp_freshness({'session_id': 's2', 'source': 'startup'})
-        self.assertEqual(self.m.mcp_freshness({'session_id': 's2', 'source': 'resume'}), [])
+    # 2026-12-10, the SDK line's delivery: the shared MCP servers tell open sessions their tools changed, so the
+    # hint asks only for the checkout to move, never for a new session.
+    def test_a_checkout_behind_main_is_named_and_asks_for_no_new_session(self):
+        from unittest import mock
+        done = subprocess.CompletedProcess([], 0, stdout='3\n', stderr='')
+        with mock.patch.object(self.m.subprocess, 'run', return_value=done):
+            out = self.m.mcp_freshness()
+        self.assertTrue(len(out) == 1 and ' 3 ' in out[0] and '新开会话' not in out[0], out)
+        done.stdout = '0\n'
+        with mock.patch.object(self.m.subprocess, 'run', return_value=done):
+            self.assertEqual(self.m.mcp_freshness(), [])
 
 
 class PlatformCard(unittest.TestCase):

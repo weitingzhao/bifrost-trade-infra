@@ -48,7 +48,6 @@ CARDS = AGENT_CONFIG / 'charters' / 'cards'
 RENDER = AGENT_CONFIG / 'scripts' / 'render-card.py'
 WORKSPACE = AGENT_CONFIG.parents[1]
 PLATFORM = WORKSPACE / 'bifrost-platform'
-TOOL_LIST = 'mcp/platform/src/stdioToolNames.ts'
 STATE = pathlib.Path(tempfile.gettempdir()) / 'bifrost-seat-card'
 PLATFORM_URL = os.environ.get('PLATFORM_LINEAGE_URL', 'http://192.168.10.73:30876').rstrip('/')
 
@@ -188,38 +187,17 @@ def ask_reminder(seat, session_id=''):
     return '\n'.join(lines + [ASK_TAIL])
 
 
-def tool_names(text):
-    return set(re.findall(r"^  '([a-z_]+)',", text or '', re.M))
-
-
-def mcp_freshness(payload):
-    """Standard 4 of the MCP plan: a session's MCP tool list is fixed when its servers start. At startup the
-    shared checkout's list is recorded; after a compaction or resume a changed list is named, with the way to
-    load it. Also names a shared checkout that is behind origin/main in the MCP code (the MCP runs from it)."""
+def mcp_freshness():
+    """Names a shared checkout that is behind origin/main in the MCP code: the shared MCP servers run from it,
+    so no session here has the new tools yet. A session whose servers took new code is told by them
+    (tools/list_changed) and needs no hint."""
     out = []
-    path = PLATFORM / TOOL_LIST
-    try:
-        now = path.read_text()
-    except OSError:
-        return out
-    sid = re.sub(r'[^A-Za-z0-9_.-]', '', str(payload.get('session_id') or ''))
-    state = STATE / f'{sid}.json' if sid else None
-    if payload.get('source', 'startup') == 'startup' or not (state and state.is_file()):
-        if state:
-            STATE.mkdir(parents=True, exist_ok=True)
-            state.write_text(json.dumps({'tools': sorted(tool_names(now))}))
-    else:
-        before = set(json.loads(state.read_text()).get('tools', []))
-        added = sorted(tool_names(now) - before)
-        if added:
-            out.append('MCP：这个会话开的时候还没有这些工具：' + '、'.join(added[:12]) + ('…' if len(added) > 12 else '')
-                       + '。要用它们：终端里的 claude 在 /mcp 重连 bifrost-platform；桌面版已连着的服务器没有 Reconnect，新开会话才拿得到（12-08 实测），手上的活不急就不用为它换会话。')
     r = subprocess.run(['git', '-C', str(PLATFORM), 'rev-list', '--count', 'HEAD..origin/main', '--', 'mcp/platform/src'],
                        capture_output=True, text=True, timeout=5)
     behind = r.stdout.strip()
     if r.returncode == 0 and behind not in ('', '0'):
         out.append(f'MCP：共享检出 bifrost-platform 落后 origin/main {behind} 个改 MCP 的提交，新工具这里看不到；'
-                   '快进（git -C bifrost-platform merge --ff-only origin/main）后重连 /mcp（桌面版：新开会话）。')
+                   '快进它（git -C bifrost-platform merge --ff-only origin/main），各会话自己换上新工具，不用重开。')
     return out
 
 
@@ -295,9 +273,9 @@ def domain_memories(seat):
             f'或 get_memories domain={domain} q=<关键词>；不带 q 会返回整个领域的正文。标题：'] + ['  - ' + t for t in titles[:10]] + (['  …'] if len(titles) > 10 else [])
 
 
-def extras(payload, seat):
+def extras(seat):
     lines = ['开工、发信和交接、进 main、记东西按什么顺序调哪几个工具：bifrost-trade-infra/docs/AGENT_FLOWS.md。'] if seat else []
-    for fn in (lambda: mcp_freshness(payload), lambda: domain_memories(seat) if seat else []):
+    for fn in (mcp_freshness, lambda: domain_memories(seat) if seat else []):
         try:
             lines += fn()
         except Exception:
@@ -389,7 +367,7 @@ def context_for(payload, session_id):
         seat = seat_for(session_id)  # the platform may have named a seat this checkout does not know yet
         if not card and seat:
             card = full_card(seat)
-        more = list(extras(payload, seat)) + doorbell_line(seat)
+        more = list(extras(seat)) + doorbell_line(seat)
         more += ledger_hint(seat, session_id, deadline)
         return ((card or WAY_IN.format(sid=session_id or '无')) + '\n' + SERVICE
                 + ('\n' + '\n'.join(law_prompts.STARTUP) if law_prompts else '')
