@@ -325,21 +325,46 @@ def git_in(root, *args):
     return done.stdout.strip()
 
 
+REQUEST = re.compile(r"ready/repo-(?:add|change|retire)-(.+)-[0-9a-f]{8}")
+
+
+def fetch(root, *what):
+    """git fetch, tried again: the checkout is shared, and two fetches at once fail on the ref's lock."""
+    for left in (4, 3, 2, 1, 0):
+        try:
+            return git_in(root, "fetch", "-q", "origin", *what)
+        except Refused:
+            if not left:
+                raise
+            time.sleep(1)
+
+
 def landing(root):
-    """The request branches of the last hour; an older one was refused and waits for nobody."""
-    found = [line.split("\t") for line in git_in(root, "ls-remote", "origin", "refs/heads/ready/repo-*").splitlines()]
-    found = [(sha, ref) for sha, ref in found if re.match(r"refs/heads/ready/repo-(add|change|retire)-", ref)]
-    if found:
-        git_in(root, "fetch", "-q", "origin", *(sha for sha, _ in found))
-    return [ref[len("refs/heads/"):] for sha, ref in found
-            if time.time() - int(git_in(root, "log", "-1", "--format=%ct", sha)) < 3600]
+    """{repository: (branch, minutes since)} of the requests not on main yet. A branch whose Change-Id main has is
+    on main, though landing clears the branch later (2026-12-10: twelve minutes later, the request behind it
+    held up); one of over an hour ago was refused and holds up nobody."""
+    out = {}
+    for line in git_in(root, "ls-remote", "origin", "refs/heads/ready/repo-*").splitlines():
+        sha, branch = line.split("\trefs/heads/")
+        asked = REQUEST.fullmatch(branch)
+        if not asked:
+            continue
+        try:
+            fetch(root, sha)
+        except Refused:  # cleared since it was listed
+            continue
+        minutes = (time.time() - int(git_in(root, "log", "-1", "--format=%ct", sha))) / 60
+        change = re.search(r"^Change-Id: \S+$", git_in(root, "log", "-1", "--format=%B", sha), re.M)
+        if minutes < 60 and not (change and git_in(root, "log", "-1", "--format=%h", "--fixed-strings", f"--grep={change[0]}", "origin/main")):
+            out[asked[1]] = branch, round(minutes)
+    return out
 
 
 def state(root, name, row, waiting):
     """Where a repository is, and the address it is cloned from."""
     url = git_in(root, "remote", "get-url", "origin")
     url = f"{url.rpartition(INFRA)[0]}{name}.git" if INFRA in url else ""
-    if any(re.fullmatch(r"ready/repo-[a-z]+-%s-[0-9a-f]{8}" % re.escape(name), b) for b in waiting):
+    if name in waiting:
         return "a request for it is landing", url
     if row is None:
         return "not there", url
@@ -358,10 +383,10 @@ def request(root, op, name, tier="", domain="", purpose="", who="", reason="", c
     """Say what stands against a request; with check off and nothing against it, push the registry's
     change to infra's ready/. Works in a worktree of root's origin/main, so the checkout it is run
     from is not touched."""
-    git_in(root, "fetch", "-q", "origin", "main")
-    waiting = landing(root)
+    fetch(root, "main")
     main = lambda path: git_in(root, "show", f"origin/main:{path}") + "\n"  # noqa: E731
     registry = rows(main(REGISTRY))
+    waiting = landing(root)
     row = registry.get(name)
     where, url = state(root, name, row, waiting)
     out = {"name": name, "state": where, "clone": url, **({"row": row} if row else {})}
@@ -370,9 +395,13 @@ def request(root, op, name, tier="", domain="", purpose="", who="", reason="", c
     if op == "add":
         tier = tier or "experiment"
     bad = against(op, name, tier, domain, purpose, reason, registry, domain_ids(main(SEATS)))
-    if waiting:
-        bad.append(f"another request is landing ({', '.join(waiting)}); one lands at a time, ask again in five minutes")
+    queue = [f"{branch}, asked for {minutes} minutes ago" for branch, minutes in waiting.values()]
+    if queue and not bad and not check:
+        bad.append(f"another request is landing ({'; '.join(queue)}); one lands at a time, usually in about five "
+                   "minutes: ask again then")
     out |= {"op": op, "ok": not bad, "against": bad}
+    if queue and check:
+        out["first"] = f"another request lands before this one could be asked for: {'; '.join(queue)}"
     if bad or check:
         return out
     with tempfile.TemporaryDirectory() as tmp:

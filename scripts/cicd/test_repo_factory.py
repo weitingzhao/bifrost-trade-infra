@@ -180,7 +180,10 @@ def test_a_row_is_added_changed_retired_and_brought_back(infra):
         "ci": "repo", "purpose": "a sample of the factory"}
     assert git("status", "--porcelain") == "" and len(git("worktree", "list").splitlines()) == 1
     waits = rf.request(root, "add", "bifrost-other", *ROW[1:])
-    assert not waits["ok"] and "one lands at a time" in waits["against"][0]
+    assert not waits["ok"] and "one lands at a time" in waits["against"][0] and "0 minutes ago" in waits["against"][0]
+    checked = rf.request(root, "add", "bifrost-other", *ROW[1:], check=True)
+    assert checked["ok"] and "ready/repo-add-bifrost-sample-" in checked["first"]
+    assert "domain" in rf.request(root, "add", "bifrost-other", "shared", "lobby", ROW[3])["against"][0]
     assert rf.request(root, None, "bifrost-sample")["state"] == "a request for it is landing"
     land(git, bare, "ready/repo-add-bifrost-sample")
     assert "taken" in rf.request(root, "add", *ROW)["against"][0]
@@ -202,6 +205,30 @@ def test_a_row_is_added_changed_retired_and_brought_back(infra):
     assert (row("main")["tier"], row("main")["ready"]) == ("experiment", True)
     assert rf.SECTION.search(git("show", f"main:{rf.FACTS}", cwd=bare)).groups() == rf.SECTION.search(
         rf.facts_with(FACTS, "bifrost-sample", "shared", "x")).groups()
+
+
+# Origin: 2026-12-10, m_01M9GS1PSFRD1H933394T61BZA (a request on main was said to be landing while its branch was left).
+def test_a_request_on_main_is_not_landing_though_its_branch_is_there(infra):
+    root, git, bare = infra
+    got = rf.request(root, "add", *ROW)
+    other = git("commit-tree", f"{got['commit']}^{{tree}}", "-p", "main", "-m", git("log", "-1", "--format=%B", got["commit"], cwd=bare), cwd=bare).strip()
+    git("update-ref", "refs/heads/main", other, cwd=bare)
+    assert "bifrost-sample" in git("for-each-ref", "refs/heads/ready/", cwd=bare)
+    assert rf.request(root, None, "bifrost-sample")["state"] != "a request for it is landing"
+    assert rf.request(root, "retire", "bifrost-sample", check=True).get("first") is None
+
+
+def test_a_fetch_that_met_a_lock_is_tried_again(infra, monkeypatch):
+    real, met = rf.git_in, []
+
+    def git_in(root, *args):
+        if args[0] == "fetch" and len(met) < 2:
+            met.append(args)
+            raise rf.Refused("git fetch: cannot lock ref 'refs/remotes/origin/main'")
+        return real(root, *args)
+    monkeypatch.setattr(rf, "git_in", git_in)
+    monkeypatch.setattr(rf.time, "sleep", lambda _: None)
+    assert rf.request(infra[0], "add", *ROW, check=True)["ok"] and len(met) == 2
 
 
 def test_a_request_that_never_landed_holds_up_nobody(infra):
