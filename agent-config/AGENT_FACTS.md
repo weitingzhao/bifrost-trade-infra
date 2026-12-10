@@ -71,7 +71,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 
 ---
 
-## 2. 活跃 Repo 清单（16 个，另列 5 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
+## 2. 活跃 Repo 清单（15 个，另列 6 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
 
 | Repo | 包名 / 语言 | 域 | 备注 |
 |------|------------|----|------|
@@ -94,7 +94,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 | `bifrost-package-trial` | — | **已归档** | 只读 |
 | `bifrost-package-user` | — | **已归档** | 只读 |
 | `bifrost-hello-charts` | — | **已归档** | 只读 |
-| `bifrost-stranger-trial` | — | 试验 | A trial repository made by a newcomer, to be retired the same day；私有 |
+| `bifrost-stranger-trial` | — | **已归档** | 只读 |
 | `bifrost-analytics` | — | **已归档** | 见 §4 |
 
 非 repo 目录：`Research-workspace/`（分析案例草稿）。PG dump 不放工作区，在 `~/bifrost-backups/`（10-06 起）。
