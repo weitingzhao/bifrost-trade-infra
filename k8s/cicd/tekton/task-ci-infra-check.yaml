@@ -27,6 +27,14 @@ spec:
   - name: failed-tests
   workspaces:
   - name: source
+  volumes:
+  # The quick tests' files in memory (2026-12-10): they wrote 0.56 GB a run to the node's
+  # disk, 170 runs a day. Measured locally, every test file's peak added up is 0.39 GB.
+  # Over the limit a test fails and says so.
+  - name: quick-tmp
+    emptyDir:
+      medium: Memory
+      sizeLimit: 1Gi
   # wall: tekton.ci-infra.check law: LAW-17 二 owner: verification reviewed: 2026-12-03 guards: an infra change whose statics, landing, release or manifest checks fail reaching main revoke: when infra checks run as units blocks_as: ci_red:check basis: wall_blocks
   steps:
   - name: tools
@@ -139,6 +147,9 @@ spec:
       limits:
         cpu: '4'
         memory: 2Gi
+    volumeMounts:
+    - name: quick-tmp
+      mountPath: /tmp
     script: |
       #!/usr/bin/env bash
       set -euo pipefail
