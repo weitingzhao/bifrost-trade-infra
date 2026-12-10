@@ -18,7 +18,7 @@
 # cluster); the map does not count it missing from Gitea.
 # domain is a domain id of the ownership table and the map's claim
 # (config/catalog-review.json in bifrost-platform). Field names are the ones
-# the map reads (catalog reconcile, platform f5b63b43).
+# the map reads (catalog reconcile, platform f5b63b43). purpose is shown to the Owner as written.
 #
 # ci: repo: the pipeline bifrost-repo-factory makes it when the row reaches main,
 # and archives it when the row turns tier: retired (scripts/cicd/repo_factory.py);
@@ -28,20 +28,20 @@
 # Owner's card, and then its line in gitea-primary.txt.
 
 repositories:
-  - {name: bifrost-platform, tier: foundation, domain: foundation, public: true, ready: true, purpose: "the control plane (Go api, React console, MCP); holds 14 domains"}
-  - {name: bifrost-trade-infra, tier: foundation, domain: foundation, public: true, ready: true, purpose: "every manifest, Tekton, the governance layer (agent-config), scripts"}
-  - {name: primary-probe, tier: foundation, domain: delivery, public: false, ready: false, purpose: "probes Gitea's branch protection (Gitea primary, step 1)"}
-  - {name: repo-template, tier: foundation, domain: delivery, public: false, ready: false, purpose: "the template new repositories are created from (main rules, CI hooks)"}
-  - {name: bifrost-engine, tier: shared, domain: ui, public: false, ready: true, purpose: "the UI engine backend every view reads (City, Signals, Agents, Ledger, Console); R0C, repo pause lifted for it alone (decision 2026-11-24)"}
-  - {name: bifrost-ui, tier: shared, domain: ui, public: true, ready: false, purpose: "@bifrost/ui: shared components and the City frame"}
-  - {name: bifrost-trade-core, tier: shared, domain: payload, public: true, ready: false, purpose: "the Trade Python library (bifrost-core) api, worker and flex-query use"}
-  - {name: bifrost-trade-api, tier: payload, domain: payload, public: true, ready: false, purpose: "the Trade API"}
-  - {name: bifrost-trade-worker, tier: payload, domain: payload, public: true, ready: false, purpose: "the Trade daemon (D10: STG at 0 replicas)"}
-  - {name: bifrost-trade-frontend, tier: payload, domain: payload, public: true, ready: false, purpose: "the Trade UI"}
-  - {name: bifrost-research, tier: payload, domain: payload, public: true, ready: false, purpose: "Research OLAP, dbt, research-api"}
-  - {name: bifrost-platform-plugin, tier: payload, domain: payload, public: true, ready: false, purpose: "the IB Gateway plugin"}
-  - {name: bifrost-platform-plugin-market-data, tier: payload, domain: payload, public: true, ready: false, purpose: "the Massive market data plugin"}
-  - {name: bifrost-platform-plugin-flex-query, tier: payload, domain: payload, public: true, ready: false, purpose: "the IB Flex Query plugin"}
-  - {name: bifrost-finance, tier: payload, domain: payload, public: false, ready: false, purpose: "the Finance application (finance-stg, finance-prod)"}
-  - {name: bifrost-analytics, tier: retired, domain: payload, public: false, ready: false, purpose: "archived 2026-08-21, merged into bifrost-research (dbt); not in Gitea"}
-  - {name: bifrost-factory-trial, tier: retired, domain: foundation, public: false, ready: false, ci: repo, purpose: "a trial of the repository factory, to be retired"}
+  - {name: bifrost-platform, tier: foundation, domain: foundation, public: true, ready: true, purpose: "The control plane: its service, this Console, the tools agents call"}
+  - {name: bifrost-trade-infra, tier: foundation, domain: foundation, public: true, ready: true, purpose: "What the cluster runs, the pipelines, the rules"}
+  - {name: primary-probe, tier: foundation, domain: delivery, public: false, ready: false, purpose: "Tests that main is protected"}
+  - {name: repo-template, tier: foundation, domain: delivery, public: false, ready: false, purpose: "What a new repository starts from"}
+  - {name: bifrost-engine, tier: shared, domain: ui, public: false, ready: true, purpose: "The readings behind every view"}
+  - {name: bifrost-ui, tier: shared, domain: ui, public: true, ready: false, purpose: "The parts every page is made of"}
+  - {name: bifrost-trade-core, tier: shared, domain: payload, public: true, ready: false, purpose: "Trade's shared Python code"}
+  - {name: bifrost-trade-api, tier: payload, domain: payload, public: true, ready: false, purpose: "The Trade service"}
+  - {name: bifrost-trade-worker, tier: payload, domain: payload, public: true, ready: false, purpose: "Trade's daemon; live orders are frozen"}
+  - {name: bifrost-trade-frontend, tier: payload, domain: payload, public: true, ready: false, purpose: "The Trade pages"}
+  - {name: bifrost-research, tier: payload, domain: payload, public: true, ready: false, purpose: "Analysis of the market, and its data"}
+  - {name: bifrost-platform-plugin, tier: payload, domain: payload, public: true, ready: false, purpose: "The IB gateway"}
+  - {name: bifrost-platform-plugin-market-data, tier: payload, domain: payload, public: true, ready: false, purpose: "Market data from Massive"}
+  - {name: bifrost-platform-plugin-flex-query, tier: payload, domain: payload, public: true, ready: false, purpose: "Account reports from IB"}
+  - {name: bifrost-finance, tier: payload, domain: payload, public: false, ready: false, purpose: "The finance application"}
+  - {name: bifrost-analytics, tier: retired, domain: payload, public: false, ready: false, purpose: "Went into bifrost-research"}
+  - {name: bifrost-factory-trial, tier: retired, domain: foundation, public: false, ready: false, ci: repo, purpose: "A trial of making one"}
