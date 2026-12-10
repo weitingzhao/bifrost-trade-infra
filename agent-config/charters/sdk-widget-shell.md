@@ -18,6 +18,12 @@ Bifrost SDK · Brief：广场 → summary → widget 三层，积木登记过、
 
 本线定规范、做清单、当裁判；卡片外框、尺寸档和 tab 的代码也由本线照自己的规范写，在本机给 Owner 看过再上（Owner 12-08 晚）；页面取数编排的代码归 ui-console。line-capabilities 的内容呈现归 Map 接口（sdk-map-ui），体检读数和跟进归 0-2-catalog，跨领域拆合归参谋长，验收归 12-audit。
 
+## Lobby 的发布和后悔药
+
+Lobby 是独立应用（12-10 起，m_01M9H1VK8D）：镜像由流水线 `bifrost-build-lobby` 造，`k8s/overlays/platform-{stg,prod}/lobby.yaml` 按 digest 钉版本，Argo 同步，不跟 platform 的发布走。
+
+后悔药（LAW-6 一）：在 infra revert 改 digest 的那个提交（或加它的那个提交，Argo 会把它整个删掉，`/lobby` 回到 Console 的页面），经 `ready/` 合入、Argo 同步，窗口约 5 分钟。12-10 在 STG 真撤过一次（c76d22fe，推上去到撤完 2 分钟），PROD 没撤过。
+
 ## 检查的档次
 
 本线加的检查一律先做探针（LAW-17.6 一）；升成拦截或只减不增的棘轮要 Owner 批（LAW-1.8）。
