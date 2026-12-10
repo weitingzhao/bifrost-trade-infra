@@ -10,7 +10,7 @@
 
 ## 2. 对外露哪些口子
 - **路由**【量】：`POST /api/v1/agentrt/external-work`、`POST …/external-work/{id}/events`、`GET …/external-work/{id}`、`POST /api/v1/agent/threads/heartbeat`、`GET /api/v1/agent/threads`（`server/collector_routes.go:20-28`）；`PUT /api/v1/lineage/thread-title`、`PUT …/transcript-title`（`actions/coverage.go:118-119`）；`GET /api/v1/lineage`。
-- **MCP 工具**【量】：`get_commit_lineage`（`mcp/catalog.go:210`）；`register_external_work`、`record_external_work_event`（在工具清单里，目录行号未逐一核）。
+- **MCP 工具**【量】：`get_commit_lineage`（`mcp/catalog.go:210`）。
 - **包间函数**【量，来自 domains-review】：store 的 external-work 和在线组 2,490 行，被 store 外用 20 个、被别的组用 24 个。
 
 ## 3. 谁用它，它用谁

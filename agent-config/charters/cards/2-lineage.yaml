@@ -16,7 +16,7 @@ owns:
 promises:
   - 收信：roster:2-lineage（信经 liaison 寄到 Foundation）
   - 路由：POST /api/v1/agentrt/external-work（及 events、GET）、/agent/threads/heartbeat、GET /api/v1/lineage、PUT lineage 线程标题
-  - MCP：get_commit_lineage、register_external_work、record_external_work_event
+  - MCP：get_commit_lineage
   - workregistration 四个读（RecentStreams、RecentRecords、HasWork、Registrants）：改返回算改合约
 decide_alone:
 must_answer:
