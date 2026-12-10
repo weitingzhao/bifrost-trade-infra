@@ -1,6 +1,6 @@
 # Makes the repositories k8s/cicd/repositories.yaml lists with ci: repo, and archives the ones it
 # retires (scripts/cicd/repo_factory.py says what each step does). To ask for one, or retire one:
-#   python3 scripts/cicd/repo_factory.py request --help      (in an infra checkout)
+#   MCP request_repository (it runs that script's request)
 # which lands the row; trigger repo-factory (trigger-trade-ci.yaml) starts this run on every push to infra's main. A run that
 # stopped is finished by the next: start_pipeline_run bifrost-repo-factory, no parameters.
 #

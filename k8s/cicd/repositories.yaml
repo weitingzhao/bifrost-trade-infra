@@ -24,7 +24,7 @@
 # and archives it when the row turns tier: retired (scripts/cicd/repo_factory.py);
 # CI and landing follow from the row, with no Tekton object of its own.
 #
-# Adding a repository: scripts/cicd/repo_factory.py request, or one entry here. Making it public (GitHub) is the
+# Adding, changing, retiring one: MCP check_repository, request_repository (scripts/cicd/repo_factory.py). Making it public (GitHub) is the
 # Owner's card, and then its line in gitea-primary.txt.
 
 repositories:

@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import repo_factory as rf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-REG, FACTS = (ROOT / rf.REGISTRY).read_text(), (ROOT / rf.FACTS).read_text()
+FACTS = (ROOT / rf.FACTS).read_text()
+# main's registry without the repositories already made this way: the tests make their own.
+REG = "".join(l for l in (ROOT / rf.REGISTRY).read_text().splitlines(keepends=True) if f", ci: {rf.CI}," not in l)
 ARGS = ("bifrost-sample", "a sample of the factory")
 ROW = ("bifrost-sample", "shared", "ui", "a sample of the factory")
 LISTED = rf.registry_with(REG, *ROW)
@@ -116,7 +118,7 @@ def test_a_retired_row_archives(gitea):
     assert not any(m == "DELETE" for m, _ in gitea.writes)
     gitea.writes.clear()
     assert rf.reconcile(gitea, RETIRED) == [] and gitea.writes == []
-    assert rf.reconcile(gitea, LISTED) != []
+    assert rf.reconcile(gitea, LISTED) == [] and gitea.repos["bifrost-sample"]["archived"] is False
 
 
 def test_another_repository_is_left_alone(gitea):
@@ -134,7 +136,9 @@ def test_one_failure_does_not_stop_the_others(gitea):
     assert len(rf.reconcile(gitea, both)) == 1 and "bifrost-second" in gitea.repos
 
 
-def test_request_pushes_the_row_to_ready(tmp_path):
+@pytest.fixture
+def infra(tmp_path):
+    """(a checkout of infra, git in it, its origin)."""
     bare, root = tmp_path / "bare", tmp_path / "infra"
 
     def git(*args, cwd=root):
@@ -146,25 +150,78 @@ def test_request_pushes_the_row_to_ready(tmp_path):
     git("remote", "add", "origin", str(bare))
     for key, value in (("user.name", "t"), ("user.email", "t@x")):
         git("config", key, value)
-    for path, text in ((rf.REGISTRY, REG), (rf.FACTS, FACTS)):
+    for path, text in ((rf.REGISTRY, REG), (rf.FACTS, FACTS), (rf.SEATS, (ROOT / rf.SEATS).read_text())):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text)
     git("add", ".")
     git("commit", "-q", "-m", "seed")
     git("push", "-q", "origin", "HEAD:refs/heads/main")
+    return root, git, bare
+
+
+def land(git, bare, branch):
+    """A request's branch, by its name without the commit's, on main."""
+    branch = git("for-each-ref", "--format=%(refname:short)", f"refs/heads/{branch}-*", cwd=bare).strip()
+    git("update-ref", "refs/heads/main", f"refs/heads/{branch}", cwd=bare)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=bare)
+
+
+# Origin: 2026-12-10, m_01M9GN499GQ6GD0DKVAQK6J6HX (agents make, change and retire repositories by a tool).
+def test_a_row_is_added_changed_retired_and_brought_back(infra):
+    root, git, bare = infra
     who = "thread:local_51a4cfcc-2dbc-4b85-b74e-0112d7351053"
-    branch = rf.request(root, *ROW, False, who)
-    assert branch == "ready/repo-add-bifrost-sample"
-    assert rf.rows(git("show", f"{branch}:{rf.REGISTRY}", cwd=bare))["bifrost-sample"] == {
+    row = lambda ref: rf.rows(git("show", f"{ref}:{rf.REGISTRY}", cwd=bare))["bifrost-sample"]  # noqa: E731
+    got = rf.request(root, "add", *ROW, who, "a tool for X")
+    assert got["ok"] and got["done"].startswith("pushed ready/repo-add-bifrost-sample-"), got
+    said = git("log", "-1", "--format=%B", got["commit"], cwd=bare)
+    assert "Claude-Session: 51a4cfcc" in said and "Asked for: a tool for X" in said and "To take it back: retire it" in said
+    assert row(got["commit"]) == {
         "name": "bifrost-sample", "tier": "shared", "domain": "ui", "public": False, "ready": True,
         "ci": "repo", "purpose": "a sample of the factory"}
-    assert "Claude-Session: 51a4cfcc" in git("log", "-1", "--format=%B", branch, cwd=bare)
     assert git("status", "--porcelain") == "" and len(git("worktree", "list").splitlines()) == 1
-    git("update-ref", "refs/heads/main", f"refs/heads/{branch}", cwd=bare)
-    assert rf.request(root, *ROW, False, who) == ""
-    branch = rf.request(root, "bifrost-sample", "", "", "", True, who)
-    row = rf.rows(git("show", f"{branch}:{rf.REGISTRY}", cwd=bare))["bifrost-sample"]
-    assert (row["tier"], row["ready"]) == ("retired", False)
+    waits = rf.request(root, "add", "bifrost-other", *ROW[1:])
+    assert not waits["ok"] and "one lands at a time" in waits["against"][0]
+    assert rf.request(root, None, "bifrost-sample")["state"] == "a request for it is landing"
+    land(git, bare, "ready/repo-add-bifrost-sample")
+    assert "taken" in rf.request(root, "add", *ROW)["against"][0]
+    assert rf.request(root, "change", "bifrost-sample", purpose="another line for it")["ok"]
+    land(git, bare, "ready/repo-change-bifrost-sample")
+    assert row("main")["purpose"] == "another line for it" and "| another line for it；私有 |" in git("show", f"main:{rf.FACTS}", cwd=bare)
+    assert "already" in rf.request(root, "change", "bifrost-sample", purpose="another line for it")["done"]
+    rf.request(root, "retire", "bifrost-sample")
+    land(git, bare, "ready/repo-retire-bifrost-sample")
+    assert (row("main")["tier"], row("main")["ready"]) == ("retired", False)
+    assert rf.request(root, None, "bifrost-sample")["state"] == "archived"
+    assert "archived repository has it" in rf.request(root, "add", *ROW)["against"][0]
+    assert "give a tier" in rf.request(root, "change", "bifrost-sample", purpose="a third line")["against"][0]
+    before = git("rev-parse", "main", cwd=bare)
+    assert rf.request(root, "change", "bifrost-sample", tier="experiment", check=True)["ok"]
+    assert git("for-each-ref", "refs/heads/ready/", cwd=bare) == "" and git("rev-parse", "main", cwd=bare) == before
+    rf.request(root, "change", "bifrost-sample", tier="experiment")
+    land(git, bare, "ready/repo-change-bifrost-sample")
+    assert (row("main")["tier"], row("main")["ready"]) == ("experiment", True)
+    assert rf.SECTION.search(git("show", f"main:{rf.FACTS}", cwd=bare)).groups() == rf.SECTION.search(
+        rf.facts_with(FACTS, "bifrost-sample", "shared", "x")).groups()
+
+
+def test_a_request_that_never_landed_holds_up_nobody(infra):
+    root, git, bare = infra
+    old = rf.subprocess.run(["git", "commit-tree", "main^{tree}", "-m", "old"], cwd=root, capture_output=True, text=True, check=True,
+                            env={**rf.os.environ, "GIT_COMMITTER_DATE": "2026-12-01T00:00:00Z"}).stdout.strip()
+    for ref in ("repo-add-bifrost-old-12345678", "repo-factory-3"):
+        git("push", "-q", "origin", f"{old}:refs/heads/ready/{ref}")
+    assert rf.request(root, "add", *ROW, check=True)["ok"]
+
+
+def test_a_request_says_all_that_is_wrong_and_what_would_be_right(infra):
+    got = rf.request(infra[0], "add", "My Charts", "big", "charts", "short", check=True)
+    said = " / ".join(got["against"])
+    assert not got["ok"] and len(got["against"]) == 4, said
+    for right in ("bifrost-price-charts", "experiment", "foundation", "10 to 200"):
+        assert right in said
+    assert "by hand" in rf.request(infra[0], "retire", "bifrost-platform")["against"][0]
+    assert "no such repository" in rf.request(infra[0], "retire", "bifrost-nothing")["against"][0]
+    assert infra[1]("for-each-ref", "refs/heads/ready/", cwd=infra[2]) == ""
 
 
 @pytest.mark.parametrize("bad", [

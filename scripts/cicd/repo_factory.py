@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Make the repositories the registry lists, and retire the ones it retires.
+"""Make the repositories the registry lists, change their rows, and retire the ones it retires.
 
 The request is a row of k8s/cicd/repositories.yaml with ci: repo; nothing else has to be done:
 
-  request   run by whoever wants the repository, in an infra checkout: adds the row (or makes it
-            tier: retired with --retire), and the repository's line in AGENT_FACTS.md, and pushes
-            that to infra's ready/ with the caller's own Git access.
-              repo_factory.py request --name bifrost-x --tier shared --domain ui --purpose "what it is for"
-              repo_factory.py request --name bifrost-x --retire        (read get_repo_users first)
+  request   run by whoever wants the repository (agents through MCP request_repository), in an infra
+            checkout: adds the row, changes it or makes it tier: retired, with the repository's line in
+            AGENT_FACTS.md, and pushes that to infra's ready/ with the caller's own Git access.
+              repo_factory.py request --op add --name bifrost-x --tier shared --domain ui --purpose "what it is for"
+              repo_factory.py request --op change --name bifrost-x --purpose "another line"
+              repo_factory.py request --op retire --name bifrost-x     (read get_repo_users first)
+            change of a retired one brings it back. One request lands at a time. --check says what would
+            be done and everything that stands against it, and pushes nothing (MCP check_repository).
+            Both answer one JSON object.
   reconcile run by Pipeline bifrost-repo-factory (k8s/cicd/tekton/pipeline-repo-factory.yaml) when
             infra's main moves. For a row not made yet: the repository,
             private, with its first commit from templates/repo-<kind>, main's rule and the CI
             webhook; then one commit of its own through ready/ to main, which proves push, CI and
-            landing. For a retired row: the repository is archived (read-only, nothing deleted;
-            Gitea's unarchive takes it back). What is there already is read and left alone, so a run
+            landing. For a retired row: the repository is archived (read-only, nothing deleted); a
+            row no longer retired takes it out of the archive. What is there already is read and left alone, so a run
             that stopped half way is finished by the next one (start_pipeline_run, no parameters).
 
 The registry is the request because a pipeline started through the platform takes commit ids only,
@@ -73,15 +77,26 @@ class Refused(Exception):
     """A request that is not carried out, or a step that did not end well; the message says why."""
 
 
-def checked(name, tier, domain, purpose):
+def wrong(name, tier, domain, purpose, domains=None):
+    """Everything wrong with a row, each with what would be right."""
+    out = []
     if not NAME.fullmatch(name):
-        raise Refused(f"not a repository name: {name!r} (bifrost-<lower case, digits, dashes>)")
+        out.append(f"name {name!r}: bifrost- and then lower case letters, digits and dashes, at most 60 more characters "
+                   "(bifrost-price-charts)")
     if tier not in TIERS:
-        raise Refused(f"tier {tier!r}; a new repository is {', '.join(TIERS)} (foundation is the Owner's card)")
-    if not DOMAIN.fullmatch(domain):
-        raise Refused(f"not a domain id: {domain!r}")
+        out.append(f"tier {tier!r}: experiment (temporary), payload (a business application or plugin) or shared (several "
+                   "repositories depend on it); foundation is the Owner's card")
+    if not DOMAIN.fullmatch(domain) or (domains and domain not in domains):
+        out.append(f"domain {domain!r}: whose it is, one of {', '.join(sorted(domains)) if domains else 'the domain ids'}")
     if not 10 <= len(purpose) <= 200 or not purpose.isprintable() or re.search(r'["\\|`#{}]', purpose):
-        raise Refused('purpose: one line of 10 to 200 characters, none of " \\ | ` # { }')
+        out.append('purpose: one line of 10 to 200 characters saying what it is for, none of " \\ | ` # { }')
+    return out
+
+
+def checked(name, tier, domain, purpose):
+    bad = wrong(name, tier, domain, purpose)
+    if bad:
+        raise Refused("; ".join(bad))
 
 
 # The registry's text ------------------------------------------------------------------------------
@@ -105,20 +120,28 @@ def registry_with(text, name, tier, domain, purpose):
     return out
 
 
-def registry_retired(text, name):
+def registry_changed(text, name, **fields):
+    """The registry with fields of the repository's row set to others."""
     before = rows(text)
     row = before.get(name)
     if row is None or row.get("ci") != CI:
         raise Refused(f"{name} is not a repository this pipeline made ({REGISTRY})")
-    if row["tier"] == "retired":
+    want = {**row, **fields}
+    if want == row:
         return text
     lines = text.splitlines(keepends=True)
     (at,) = [i for i, line in enumerate(lines) if re.match(r"\s*- \{name: %s," % re.escape(name), line)]
-    lines[at] = lines[at].replace(f"tier: {row['tier']},", "tier: retired,", 1).replace("ready: true", "ready: false", 1)
+    for key, value in fields.items():
+        new = {True: "true", False: "false"}.get(value, f'"{value}"' if key == "purpose" else value)
+        lines[at] = re.sub(r'\b%s: ("[^"]*"|[^,}]*)' % key, lambda m: f"{key}: {new}", lines[at], count=1)
     out = "".join(lines)
-    if rows(out) != {**before, name: {**row, "tier": "retired", "ready": False}}:
-        raise Refused(f"{REGISTRY}: the retired row did not parse back")
+    if rows(out) != {**before, name: want}:
+        raise Refused(f"{REGISTRY}: the changed row did not parse back")
     return out
+
+
+def registry_retired(text, name):
+    return registry_changed(text, name, tier="retired", ready=False)
 
 
 SECTION = re.compile(r"(^## 2\. [^\n]*?)(\d+)( 个，另列 )(\d+)( 个已归档)", re.M)
@@ -135,11 +158,19 @@ def facts_with(text, name, tier, purpose):
     return SECTION.sub(lambda m: f"{m[1]}{int(m[2]) + 1}{m[3]}{m[4]}{m[5]}", out, count=1)
 
 
-def facts_retired(text, name):
-    out, n = re.subn(r"^\| `%s` \|.*\n" % re.escape(name), f"| `{name}` | — | **已归档** | 只读 |\n", text, flags=re.M)
-    if out == text or n != 1:
+def facts_changed(text, name, tier, purpose):
+    """The fact table with the repository's line as its row says; the counts follow it in or out of retirement."""
+    line = re.search(r"^\| `%s` \|.*\n" % re.escape(name), text, re.M)
+    if line is None:
         return text
-    return SECTION.sub(lambda m: f"{m[1]}{int(m[2]) - 1}{m[3]}{int(m[4]) + 1}{m[5]}", out, count=1)
+    new = f"| `{name}` | — | **已归档** | 只读 |\n" if tier == "retired" else f"| `{name}` | — | {AREA[tier]} | {purpose}；私有 |\n"
+    out = text[:line.start()] + new + text[line.end():]
+    n = ("已归档" in line[0]) - (tier == "retired")
+    return SECTION.sub(lambda m: f"{m[1]}{int(m[2]) + n}{m[3]}{int(m[4]) - n}{m[5]}", out, count=1)
+
+
+def facts_retired(text, name):
+    return facts_changed(text, name, "retired", "")
 
 
 def template(kind, values):
@@ -163,12 +194,12 @@ def main_rule():
             "enable_merge_whitelist": True, "merge_whitelist_teams": [TEAM], "merge_whitelist_usernames": users}
 
 
-def commit_message(subject, who=""):
+def commit_message(subject, who="", body=""):
     trailers = [f"Change-Id: I{uuid.uuid4().hex}{uuid.uuid4().hex[:8]}", f"Work: {WORK}"]
     session = re.fullmatch(r"(?:thread:)?local_([0-9a-f-]{36})", who or "")
     if session:
         trailers.append(f"Claude-Session: {session[1]}")
-    return subject + "\n\n" + "\n".join(trailers) + "\n"
+    return "\n\n".join(p for p in (subject, body, "\n".join(trailers)) if p) + "\n"
 
 
 # Gitea --------------------------------------------------------------------------------------------
@@ -248,39 +279,129 @@ def say(text):
     print(text, flush=True)
 
 
-def request(root, name, tier, domain, purpose, retire, who):
-    """Push the registry's change to infra's ready/; returns the branch. Works in a worktree of
-    root's origin/main, so the checkout it is run from is not touched."""
-    if not retire:
-        checked(name, tier, domain, purpose)
+SEATS = "agent-config/charters/seats.yaml"
+TAKES_BACK = {"add": "retire it", "change": "change it back", "retire": "change it with a tier, which brings it back"}
 
-    def git(*args, cwd=root):
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-        if done.returncode:
-            raise Refused(f"git {args[0]}: {done.stderr.strip()[-400:]}")
-        return done.stdout.strip()
 
-    git("fetch", "-q", "origin", "main")
+def domain_ids(text):
+    """The domains the seats sit."""
+    out = set()
+    for one, several in re.findall(r"domain_id: ([a-z0-9-]+)|also_domain_ids: \[([^]]*)\]", text):
+        out |= {one} | {d.strip() for d in several.split(",")}
+    return out - {"", "null"}
+
+
+def against(op, name, tier, domain, purpose, reason, registry, domains):
+    """Everything that stands against a request, by the rules and the registry."""
+    row = registry.get(name)
+    out = []
+    if len(reason) > 300 or not reason.isprintable():
+        out.append("reason: one line of at most 300 characters (it goes into a commit others read)")
+    if op == "add":
+        if row and row.get("tier") == "retired":
+            out.append(f"name {name}: an archived repository has it; take another name, or bring that one back with change and a tier")
+        elif row:
+            out.append(f"name {name}: taken, it is there ({row['purpose']}); take another name, or use that one")
+        return out + wrong(name, tier, domain, purpose, domains)
+    if row is None:
+        return out + [f"name {name}: no such repository; they are {', '.join(registry)}"]
+    if row.get("ci") != CI:
+        return out + [f"{name} was not made this way; its row is changed by hand in infra {REGISTRY}"]
+    if op == "change":
+        if not (tier or domain or purpose):
+            out.append("nothing to change: give purpose, domain or tier")
+        new = tier or row["tier"], domain or row["domain"], purpose or row["purpose"]
+        if not tier and row["tier"] == "retired":
+            out.append("it is archived; give a tier too and it comes back")
+        else:
+            out += wrong(name, *new, domains)
+    return out
+
+
+def git_in(root, *args):
+    done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if done.returncode:
+        raise Refused(f"git {args[0]}: {done.stderr.strip()[-400:]}")
+    return done.stdout.strip()
+
+
+def landing(root):
+    """The request branches of the last hour; an older one was refused and waits for nobody."""
+    found = [line.split("\t") for line in git_in(root, "ls-remote", "origin", "refs/heads/ready/repo-*").splitlines()]
+    found = [(sha, ref) for sha, ref in found if re.match(r"refs/heads/ready/repo-(add|change|retire)-", ref)]
+    if found:
+        git_in(root, "fetch", "-q", "origin", *(sha for sha, _ in found))
+    return [ref[len("refs/heads/"):] for sha, ref in found
+            if time.time() - int(git_in(root, "log", "-1", "--format=%ct", sha)) < 3600]
+
+
+def state(root, name, row, waiting):
+    """Where a repository is, and the address it is cloned from."""
+    url = git_in(root, "remote", "get-url", "origin")
+    url = f"{url.rpartition(INFRA)[0]}{name}.git" if INFRA in url else ""
+    if any(re.fullmatch(r"ready/repo-[a-z]+-%s-[0-9a-f]{8}" % re.escape(name), b) for b in waiting):
+        return "a request for it is landing", url
+    if row is None:
+        return "not there", url
+    if row.get("tier") == "retired":
+        return "archived", url
+    try:
+        refs = git_in(root, "ls-remote", url) if url else ""
+    except Refused:
+        refs = ""
+    if "refs/heads/main" not in refs or "refs/heads/ready/first-" in refs:
+        return "being made", url
+    return "ready", url
+
+
+def request(root, op, name, tier="", domain="", purpose="", who="", reason="", check=False):
+    """Say what stands against a request; with check off and nothing against it, push the registry's
+    change to infra's ready/. Works in a worktree of root's origin/main, so the checkout it is run
+    from is not touched."""
+    git_in(root, "fetch", "-q", "origin", "main")
+    waiting = landing(root)
+    main = lambda path: git_in(root, "show", f"origin/main:{path}") + "\n"  # noqa: E731
+    registry = rows(main(REGISTRY))
+    row = registry.get(name)
+    where, url = state(root, name, row, waiting)
+    out = {"name": name, "state": where, "clone": url, **({"row": row} if row else {})}
+    if not op:
+        return out
+    if op == "add":
+        tier = tier or "experiment"
+    bad = against(op, name, tier, domain, purpose, reason, registry, domain_ids(main(SEATS)))
+    if waiting:
+        bad.append(f"another request is landing ({', '.join(waiting)}); one lands at a time, ask again in five minutes")
+    out |= {"op": op, "ok": not bad, "against": bad}
+    if bad or check:
+        return out
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "infra"
-        git("worktree", "add", "-q", "--detach", str(tree), "origin/main")
+        git_in(root, "worktree", "add", "-q", "--detach", str(tree), "origin/main")
         try:
-            row, line = (tree / REGISTRY).read_text(), (tree / FACTS).read_text()
-            if retire:
-                new = registry_retired(row, name), facts_retired(line, name)
+            old = (tree / REGISTRY).read_text(), (tree / FACTS).read_text()
+            if op == "add":
+                new = registry_with(old[0], name, tier, domain, purpose), facts_with(old[1], name, tier, purpose)
             else:
-                new = registry_with(row, name, tier, domain, purpose), facts_with(line, name, tier, purpose)
-            if new[0] == row:
-                return ""
+                want = {"tier": "retired"} if op == "retire" else {k: v for k, v in
+                        (("tier", tier), ("domain", domain), ("purpose", purpose)) if v}
+                now = {**row, **want}
+                new = (registry_changed(old[0], name, **want, ready=now["tier"] != "retired"),
+                       facts_changed(old[1], name, now["tier"], now["purpose"]))
+            if new[0] == old[0]:
+                return out | {"done": "main's registry says this already"}
             (tree / REGISTRY).write_text(new[0])
             (tree / FACTS).write_text(new[1])
-            git("add", REGISTRY, FACTS, cwd=tree)
-            git("commit", "-q", "-m", commit_message(f"repos: {'retire' if retire else 'add'} {name}", who), cwd=tree)
-            branch = f"ready/repo-{'retire' if retire else 'add'}-{name}"
-            git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", cwd=tree)
-            return branch
+            git_in(tree, "add", REGISTRY, FACTS)
+            body = "\n".join(line for line in (f"Asked for: {reason}" if reason else "",
+                             "Checked: the name, the row's fields and that no other request was landing.",
+                             f"To take it back: {TAKES_BACK[op]}.") if line)
+            git_in(tree, "commit", "-q", "-m", commit_message(f"repos: {op} {name}", who, body))
+            branch = f"ready/repo-{op}-{name}-{git_in(tree, 'rev-parse', 'HEAD')[:8]}"
+            git_in(tree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+            return out | {"done": f"pushed {branch}", "commit": git_in(tree, "rev-parse", "HEAD"), "take_back": TAKES_BACK[op]}
         finally:
-            git("worktree", "remove", "--force", str(tree))
+            git_in(root, "worktree", "remove", "--force", str(tree))
 
 
 def create(g, name, purpose):
@@ -292,7 +413,8 @@ def create(g, name, purpose):
     elif not ours(made):
         raise Refused(f"{name} is there and this pipeline did not make it")
     elif made.get("archived"):
-        raise Refused(f"{name} is archived and its row is not retired")
+        g.call("PATCH", f"/repos/{ORG}/{name}", {"archived": False})
+        say(f"{name}: out of the archive")
     elif g.branch(name, "main") and len(g.call("GET", f"/repos/{ORG}/{name}/commits?sha=main&limit=2&stat=false")) > 1:
         say(f"{name}: made")
         return
@@ -374,23 +496,21 @@ def reconcile(g, registry):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    sub = ap.add_subparsers(dest="op", required=True)
-    ask = sub.add_parser("request", help="add or retire a repository's row, through infra's ready/")
-    ask.add_argument("--name", required=True)
-    ask.add_argument("--tier", default="")
-    ask.add_argument("--domain", default="")
-    ask.add_argument("--purpose", default="")
-    ask.add_argument("--retire", action="store_true")
+    sub = ap.add_subparsers(dest="do", required=True)
+    ask = sub.add_parser("request", help="add, change or retire a repository's row, through infra's ready/")
+    ask.add_argument("--op", choices=("add", "change", "retire"), help="left out: only where the repository is")
+    for field in ("name", "tier", "domain", "purpose", "reason"):
+        ask.add_argument("--" + field, required=field == "name", default="")
+    ask.add_argument("--check", action="store_true", help="say what stands against it; push nothing")
     ask.add_argument("--who", default=os.environ.get("CLAUDE_SESSION_ID", ""), help="the caller's session, for the commit")
     run = sub.add_parser("reconcile", help="make and archive what the registry says (the pipeline)")
     run.add_argument("--credentials", type=Path, default=Path("/etc/gitea-repo-factory"))
     a = ap.parse_args(argv)
     try:
-        if a.op == "request":
-            branch = request(ROOT, a.name, a.tier, a.domain, a.purpose, a.retire, a.who)
-            say(f"pushed {branch}; once it lands, bifrost-repo-factory does the rest" if branch else
-                f"{a.name}: main's registry says this already")
-            return 0
+        if a.do == "request":
+            out = request(ROOT, a.op, a.name, a.tier, a.domain, a.purpose, a.who, a.reason, a.check)
+            say(json.dumps(out, ensure_ascii=False))
+            return 0 if out.get("ok", True) else 1
         g = Gitea((a.credentials / "username").read_text().strip(), (a.credentials / "password").read_text().strip())
         failed = reconcile(g, (ROOT / REGISTRY).read_text())
         for line in failed:
