@@ -123,6 +123,62 @@ def test_the_pipeline_names_no_repository_and_every_row_is_complete():
         assert module()["row"](table(), name) is None, name
 
 
+# 2026-12-10, m_01M9GD5WA3VR573WBAQW7FFA0G: a repository the factory makes lands by its registry row.
+def registry_where():
+    (value,) = [e["value"] for e in land_task()["taskSpec"]["steps"][0]["env"] if e["name"] == "LANDING_REGISTRY"]
+    return json.loads(value)
+
+
+def registered(rows, repo="sdk-trial", code=200):
+    import base64
+    scope, asked = module(), []
+    text = rows if isinstance(rows, str) else yaml.safe_dump({"repositories": rows})
+
+    def call(token, method, url, body=None):
+        asked.append((method, url))
+        return code, {"content": base64.b64encode(text.encode()).decode()}
+    scope["call"] = call
+    return scope["registered"]("t", registry_where(), repo), asked, scope
+
+
+MADE = {"name": "sdk-trial", "tier": "experiment", "domain": "delivery", "ready": True, "ci": "repo"}
+
+
+def test_a_factory_repository_lands_by_its_registry_row_with_the_one_ci():
+    (entry, problem), asked, scope = registered([{"name": "bifrost-ui", "tier": "shared", "ready": False}, MADE])
+    assert problem == "" and entry == {"ci": {"pipeline": "bifrost-ci-repo", "params": {"repo": "sdk-trial"}},
+                                       "merger": "gitea-merger", "rerun": "overlap"}
+    assert asked == [("GET", scope["GITEA"] + "/api/v1/repos/bifrost/bifrost-trade-infra/contents/"
+                      "k8s/cicd/repositories.yaml?ref=main")]
+    assert (ROOT / registry_where()["path"]).exists()
+    assert scope["row"]({"sdk-trial": entry}, "sdk-trial") == entry
+    # only a run of the one CI for this very repository counts
+    def run(repo):
+        return {"spec": {"pipelineRef": {"name": "bifrost-ci-repo"}, "params": [
+            {"name": "repo", "value": repo}, {"name": "revision", "value": SHA}]},
+            "status": {"conditions": [{"type": "Succeeded", "status": "True"}]}}
+    assert scope["verdict"]([run("sdk-trial")], SHA, entry["ci"], MAIN) == "green"
+    assert scope["verdict"]([run("other")], SHA, entry["ci"], MAIN) == "wait"
+
+
+@pytest.mark.parametrize("change", [
+    {"name": "another"}, {"tier": "retired"}, {"tier": None}, {"ready": False}, {"ready": "true"}, {"ci": "node"}, {"ci": None}])
+def test_a_repository_without_such_a_row_does_not_land(change):
+    assert registered([dict(MADE, **change)])[0] == (None, "")
+
+
+def test_an_unreadable_registry_refuses_and_names_why():
+    for rows, code in (([MADE], 404), ("repositories: [", 200), ("x: 1", 200), ([{"tier": "shared"}], 200)):
+        (entry, problem), _, scope = registered(rows, code=code)
+        assert entry is None and scope["refusal_id"](problem) == "gitea-read-failed", (rows, code)
+
+
+def test_no_registered_repository_changes_hands_today():
+    """The listed rows are used as they are; of the registry's rows none lands by its row yet."""
+    rows = yaml.safe_load((ROOT / registry_where()["path"]).read_text())["repositories"]
+    assert not {r["name"] for r in rows if r.get("ci") == "repo"} & set(table())
+
+
 # --- who starts a landing ---------------------------------------------------------
 
 

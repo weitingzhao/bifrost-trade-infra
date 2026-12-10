@@ -1,7 +1,8 @@
 # LAW-7 三 (2026-11-12 / 2026-11-13): main takes a change through this pipeline, and nobody clicks
 # merge. (2026-11-12 it was "only through a pull request"; since 2026-11-13 (决定 2026-11-13),
 # the pull request is still opened but the last step is the merging account's
-# fast-forward push of the tested commit.) A push to refs/heads/ready/<name> of a repository listed in LANDING_REPOS below
+# fast-forward push of the tested commit.) A push to refs/heads/ready/<name> of a repository listed in LANDING_REPOS below,
+# or registered as made by the factory (LANDING_REGISTRY below),
 # starts that repository's CI gate and this pipeline beside it (trigger-trade-ci.yaml `land`).
 # It opens the pull request, brings a branch that is behind main up to date (a rebase by
 # Gitea, which this same run then follows: one push, one run, Succeeded means on main), waits
@@ -31,7 +32,7 @@ spec:
   params:
     - name: repo
       type: string
-      description: The repository's name; a key of LANDING_REPOS, nothing else is taken from it.
+      description: The repository's name; a key of LANDING_REPOS or a registered factory repository, nothing else is taken from it.
     - name: revision
       type: string
       description: The pushed commit (40 hex).
@@ -219,6 +220,21 @@ spec:
                 value: $(params.branch)
               - name: RUN
                 value: $(context.pipelineRun.name)
+              # A repository with no row in LANDING_REPOS lands when its row in the registry on main (repo, path) says
+              # ready: true and ci: repo and it is not retired: the factory's repositories, which all run
+              # the one CI (pipeline-ci-repo.yaml), so a new one needs no change here. `row` is the row
+              # they land by; its CI must be a run for that repository (the run's repo param).
+              - name: LANDING_REGISTRY
+                value: |
+                  {
+                    "repo": "bifrost-trade-infra",
+                    "path": "k8s/cicd/repositories.yaml",
+                    "row": {
+                      "ci": {"pipeline": "bifrost-ci-repo", "params": {}},
+                      "merger": "gitea-merger",
+                      "rerun": "overlap"
+                    }
+                  }
             script: |
               #!/usr/bin/env python3
               """Land a green ready/ branch: pull request, up to date with main, CI green, merge."""
@@ -291,6 +307,28 @@ spec:
                   """The repository's row, or None: only a listed repository lands."""
                   found = table.get(repo) if isinstance(repo, str) and re.fullmatch(r'[a-z0-9-]{1,100}', repo) else None
                   return found if isinstance(found, dict) and isinstance(found.get('ci'), dict) else None
+
+              def registered(token, where, repo, gitea=GITEA):
+                  """(the row a repository the factory made lands by, ''), (None, '') for any other, or
+                  (None, refusal) when the registry could not be read. The registry is read at main as
+                  it is now, so a repository lands from the moment its row is there."""
+                  if not re.fullmatch(r'[a-z0-9-]{1,100}', repo or ''):
+                      return None, ''
+                  code, got = call(token, 'GET', gitea + '/api/v1/repos/bifrost/%s/contents/%s?ref=main'
+                                   % (where['repo'], where['path']))
+                  try:
+                      if code != 200:
+                          raise ValueError('Gitea answered %s' % code)
+                      import yaml  # only here: a repository of LANDING_REPOS lands without it
+                      rows = yaml.safe_load(base64.b64decode(got['content']))['repositories']
+                      mine = [r for r in rows if r['name'] == repo]
+                  except Exception as err:
+                      return None, 'refused: could not read the registry of repositories (%s); push ready/ again' % str(err)[:200]
+                  if len(mine) != 1 or mine[0].get('ready') is not True or mine[0].get('ci') != 'repo' \
+                          or mine[0].get('tier') in (None, 'retired'):
+                      return None, ''
+                  entry = where['row']
+                  return dict(entry, ci=dict(entry['ci'], params=dict(entry['ci']['params'], repo=repo))), ''
 
               def resolver():
                   """The nameservers this Pod asks, for the log of a failed lookup: errno -3 (EAI_AGAIN) is
@@ -1324,7 +1362,8 @@ spec:
                       return {}, 'refused: not a ready/ branch with a full commit id'
                   entry = row(table, repo)
                   if entry is None:
-                      return {}, 'refused: this repository is not in LANDING_REPOS (pipeline-land.yaml)'
+                      return {}, ('refused: this repository is not in LANDING_REPOS (pipeline-land.yaml), nor registered '
+                                  'as ready: true with ci: repo')
                   branch, api = found.group(1), gitea + '/api/v1/repos/bifrost/' + repo
                   # The pull request is opened only at this run's turn: every open one is tested
                   # again by Gitea whenever main moves. The wait for the turn has its own limit and
@@ -1570,10 +1609,14 @@ spec:
                   with open(TOKEN_FILE) as handle, open(USER_FILE) as name, open(POLICY) as signed:
                       secret, user = handle.read().strip(), name.read().strip()
                       table, policy, repo = json.loads(os.environ['LANDING_REPOS']), json.load(signed), os.environ['REPO']
+                      unread = ''
+                      if row(table, repo) is None:
+                          made, unread = registered(secret, json.loads(os.environ['LANDING_REGISTRY']), repo)
+                          table = dict(table, **{repo: made}) if made else table
                       most = os.environ.get('LAND_TRAIN_MAX', '1')
                       most = int(most) if re.fullmatch(r'[0-9]{1,2}', most) else 1  # anything else: each lands alone
                       api, remote = GITEA + '/api/v1/repos/bifrost/' + repo, GITEA + '/bifrost/' + repo + '.git'
-                      landed, problem = land(secret, table, policy,
+                      landed, problem = ({}, unread) if unread else land(secret, table, policy,
                                              os.environ['REPO'], os.environ['BRANCH'], os.environ['COMMIT'],
                                              push=lambda repo, commit, depth: fast_forward(
                                                  user, secret, GITEA + '/bifrost/' + repo + '.git', commit, depth),

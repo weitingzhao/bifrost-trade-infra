@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TRIGGER = ROOT / "k8s/cicd/tekton/trigger-trade-ci.yaml"
 ZERO = "0" * 40
 SHA = "a" * 40
-CI = ["python-ci", "frontend-ci", "frontend-ci-ui", "engine-ci", "platform-ci", "platform-ci-ui", "platform-ci-ready", "land"]
+CI = ["python-ci", "frontend-ci", "frontend-ci-ui", "engine-ci", "platform-ci", "platform-ci-ui", "platform-ci-ready", "land", "repo-ci"]
 
 
 class Obj(dict):
@@ -32,7 +32,7 @@ def filters():
     return out
 
 
-def evaluate(expr, body):
+def evaluate(expr, body, url="/"):
     py = " ".join(expr.split())
     # CEL has checks field presence without reading a possibly missing field.
     py = re.sub(r"has\(([\w.]+)\.([\w]+)\)", r"_has(\1, '\2')", py)
@@ -40,13 +40,13 @@ def evaluate(expr, body):
     py = re.sub(r"([\w.]+)\.matches\(('[^']*')\)", r"_m(\1, \2)", py)
     py = py.replace("&&", " and ").replace("||", " or ").replace(".startsWith(", ".startswith(")
     py = re.sub(r"!(?!=)", " not ", py)
-    scope = {"body": Obj(body), "_m": lambda value, pattern: re.search(pattern, value) is not None,
+    scope = {"body": Obj(body), "requestURL": url, "_m": lambda value, pattern: re.search(pattern, value) is not None,
              "_has": lambda obj, key: key in obj}
     return bool(eval(py, {"__builtins__": {}}, scope))  # noqa: S307 - our own file's filters
 
 
-def fired(body):
-    return sorted(name for name, expr in filters().items() if evaluate(expr, body))
+def fired(body, url="/"):
+    return sorted(name for name, expr in filters().items() if evaluate(expr, body, url))
 
 
 def push(repo, ref, after=SHA, mirror=False):
@@ -217,3 +217,24 @@ def test_ci_run_records_the_pushed_branch(template, param, bound):
     body = push("bifrost-platform", "refs/heads/ready/train/land-abcde")
     body["pusher"] = {"login": "bifrost-merger", "username": "bifrost-merger"}
     assert "platform-ci-ready" in fired(body) and "land" not in fired(body)
+
+
+# 2026-12-10, m_01M9GD5WA3VR573WBAQW7FFA0G: a repository the factory makes gets CI with no Tekton object of its own.
+def test_a_push_posted_to_the_factory_path_runs_the_one_ci():
+    for url in ("/factory", "http://el-bifrost-ci.cicd.svc.cluster.local:8080/factory"):
+        assert fired(push("sdk-trial", "refs/heads/main"), url) == ["repo-ci"], url
+        assert fired(push("sdk-trial", "refs/heads/ready/x"), url) == ["land", "repo-ci"], url
+        assert fired(push("sdk-trial", "refs/tags/v1"), url) == []
+    for url in ("/", "/factory/x", "/x/factory", "/factoryx", "/?a=/factory"):
+        assert fired(push("sdk-trial", "refs/heads/main"), url) == [], url
+    assert fired(push("a;b", "refs/heads/main"), "/factory") == []
+
+
+def test_the_one_ci_gives_the_repositorys_code_no_secret_and_no_token():
+    docs = [d for d in yaml.safe_load_all((TRIGGER.parent / "pipeline-ci-repo.yaml").read_text()) if d]
+    (test,) = [t for t in docs[0]["spec"]["tasks"] if t["name"] == "test"]
+    assert "secret" not in str(test).lower()
+    assert [x for x in test["taskSpec"]["steps"][0]["script"].splitlines() if x.startswith("npm ")] == [
+        "npm ci --no-audit --no-fund", "npm run typecheck", "npm test", "npm run build"]
+    run = docs[1]["spec"]["resourcetemplates"][0]["spec"]
+    assert run["taskRunSpecs"] == [{"pipelineTaskName": "test", "podTemplate": {"automountServiceAccountToken": False}}]

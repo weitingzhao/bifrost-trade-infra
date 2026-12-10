@@ -54,8 +54,8 @@ spec:
 
 ---
 # --- TriggerBinding and TriggerTemplate: a ready/ push → bifrost-land (pipeline-land.yaml) ---
-# The one landing pipeline for every repository listed in LANDING_REPOS (pipeline-land.yaml).
-# The repository's name is passed on only to be looked up there. The binding names no
+# The one landing pipeline for every repository listed in LANDING_REPOS, or registered as made by
+# the factory (pipeline-land.yaml). The repository's name is passed on only to be looked up there. The binding names no
 # `base`: the bifrost-platform CI run of a ready/ push tests the whole suite (or the console
 # scope, which is measured from main), never the increment since the last push to the branch.
 apiVersion: triggers.tekton.dev/v1beta1
@@ -514,6 +514,24 @@ spec:
         - ref: bifrost-gitea-push
       template:
         ref: bifrost-ci-engine-template
+    # Every repository the factory created (pipeline-ci-repo.yaml): its webhook posts to /factory on this
+    # listener, so a new one needs no trigger. The name is pinned to a plain one and is data.
+    - name: repo-ci
+      interceptors:
+        - ref:
+            name: "cel"
+          params:
+            - name: filter
+              value: >-
+                body.ref.startsWith('refs/heads/') &&
+                body.after.matches('^[0-9a-f]{40}$') &&
+                body.after != '0000000000000000000000000000000000000000' &&
+                requestURL.matches('(^|:[0-9]+)/factory$') &&
+                body.repository.name.matches('^[a-z0-9-]{1,100}$')
+      bindings:
+        - ref: bifrost-gitea-push
+      template:
+        ref: bifrost-ci-repo-template
     # Landing CI already checked the commit promoted to main by agentrt-lander.
     - name: infra-ci
       interceptors:
@@ -593,7 +611,8 @@ spec:
         - ref: bifrost-ci-node
       template:
         ref: bifrost-ci-platform-template
-    # One landing trigger for every repository: which ones land is LANDING_REPOS (pipeline-land.yaml), read
+    # One landing trigger for every repository: which ones land is LANDING_REPOS or, for a factory-made one,
+    # its registry row (pipeline-land.yaml), read
     # by the pipeline; the name is pinned to a plain one and is data. A repository's CI gate
     # starts beside it from its own trigger (bifrost-trade-infra: infra-ci above, whose clone
     # task takes main as the base of a commit that heads a ready/ branch).

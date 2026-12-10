@@ -270,7 +270,7 @@ STG 的 `rollout` 引用 `bifrost-rollout-verify-platform`，先重启并等待�
 
 它不收的两样：改交易守护路径的提交（签名发布规则里 `no_d10_paths` 那一组）；没有 `Change-Id` 尾注的提交。Secret 清单由 CI 的 statics 段拒。
 
-哪些仓库走这条路只写在一处：`pipeline-land.yaml` 里的 `LANDING_REPOS`。加一个仓库是那里加一行、应用一次这个流水线，再由 Owner 在 Gitea 把合入账号加进那个仓库的合并白名单。
+哪些仓库走这条路：`pipeline-land.yaml` 里的 `LANDING_REPOS`；工厂建的仓库（`bifrost-repo-factory`）不用加行，infra main 的 `k8s/cicd/repositories.yaml` 里它那行写着 `ready: true`、`ci: repo` 就收，CI 是通用的 `bifrost-ci-repo`（`npm ci`、`typecheck`、`test`、`build`）。其他仓库要加：在 `LANDING_REPOS` 加一行、应用一次这个流水线，再由 Owner 在 Gitea 把合入账号加进那个仓库的合并白名单。
 
 改坏了：revert 那个提交，同样推 `ready/`。
 

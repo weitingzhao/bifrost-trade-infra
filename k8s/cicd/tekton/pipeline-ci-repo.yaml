@@ -1,0 +1,160 @@
+# The one CI every repository the factory creates runs (bifrost-repo-factory; task
+# m_01M9GD5WA3VR573WBAQW7FFA0G, 2026-12-10): no Tekton object is added for a new repository.
+# The repository is a Node package and its package.json declares the tests: npm ci, then its
+# scripts typecheck, test and build, each of which it must have. No image is built. The test step
+# runs the repository's own code, so it gets no Secret and no service account token; the clone
+# before it reads Gitea with the reader account, as every CI's clone does.
+#
+# The EventListener's repo-ci trigger (trigger-trade-ci.yaml) starts it for a push webhook
+# posted to the listener's /factory path, and bifrost-land counts its run for a repository
+# whose registry row (k8s/cicd/repositories.yaml) says ready: true and ci: repo. A repository
+# with a pipeline of its own (scripts/cicd/new_repo_ci.py) uses neither.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: bifrost-ci-repo
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: ci
+spec:
+  description: Clone a factory-made repository at the pushed commit and run its package's typecheck, test and build.
+  params:
+    - name: repo
+      type: string
+      description: The repository's name in the bifrost organisation; the landing counts a run by it.
+    - name: revision
+      type: string
+      description: The pushed commit (40 hex).
+    - name: giteaBase
+      type: string
+      default: http://gitea.cicd.svc.cluster.local:3000/bifrost
+  workspaces:
+    - name: source
+  results:
+    # What the run tested, for the evidence ledger (as bifrost-ci-engine's).
+    - name: source-commit
+      value: $(tasks.clone.results.commit)
+    - name: source-tree
+      value: $(tasks.clone.results.tree)
+  tasks:
+    # Every task after the freeze check, as in every pipeline (scripts/release/freeze_chain.py).
+    - name: freeze-check
+      taskRef:
+        name: bifrost-release-freeze-check
+    - name: clone
+      runAfter: [freeze-check]
+      taskRef:
+        kind: Task
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/$(params.repo).git
+        - name: revision
+          value: $(params.revision)
+        - name: subdir
+          value: repo
+      workspaces:
+        - name: output
+          workspace: source
+    - name: test
+      runAfter: [clone]
+      timeout: 20m0s
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          # wall: tekton.ci-repo.test law: LAW-17 二 owner: verification reviewed: 2026-12-10 guards: a change that does not pass its repository's own tests reaching main revoke: when these repositories' tests run as units blocks_as: ci_red:test basis: wall_blocks
+          - name: test
+            # node:22-alpine, the digest bifrost-ci-engine runs.
+            image: docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+            workingDir: $(workspaces.source.path)/repo
+            env:
+              - name: HOME
+                value: /tmp
+              - name: npm_config_cache
+                value: /tmp/npm
+              - name: CI
+                value: "true"
+            script: |
+              #!/bin/sh
+              set -eu
+              npm ci --no-audit --no-fund
+              npm run typecheck
+              npm test
+              npm run build
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: bifrost-ci-repo-template
+  namespace: cicd
+  labels:
+    bifrost.io/purpose: ci-trigger
+spec:
+  params:
+    - name: repo
+    - name: revision
+    - name: ref
+      default: ""
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: ci-repo-
+        namespace: cicd
+        labels:
+          tekton.dev/pipeline: bifrost-ci-repo
+          bifrost.io/trigger: gitea-webhook
+          bifrost.io/repo: $(tt.params.repo)
+        annotations:
+          # The pushed ref, recorded for the platform's pipeline_seen `batch` field.
+          bifrost.io/branch: $(tt.params.ref)
+      spec:
+        pipelineRef:
+          name: bifrost-ci-repo
+        params:
+          - name: repo
+            value: $(tt.params.repo)
+          - name: revision
+            value: $(tt.params.revision)
+        taskRunSpecs:
+          # The repository's own code runs here: no token that can reach the Kubernetes API.
+          - pipelineTaskName: test
+            podTemplate:
+              automountServiceAccountToken: false
+        taskRunTemplate:
+          podTemplate:
+            # As the other CI templates: never the etcd node, amd64, outside batch=deny when possible.
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: node-role.kubernetes.io/etcd
+                          operator: NotIn
+                          values: ["true"]
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - key: bifrost.io/batch
+                          operator: NotIn
+                          values: [deny]
+            nodeSelector:
+              kubernetes.io/arch: amd64
+            tolerations:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+                effect: NoSchedule
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                storageClassName: local-path
+                resources:
+                  requests:
+                    storage: 1Gi
