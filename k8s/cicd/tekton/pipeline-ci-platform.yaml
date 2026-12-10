@@ -650,6 +650,41 @@ spec:
               esac
               echo "==> page layout: $(cat "$(results.outcome.path)") (exit $status; a probe: the run is not failed for it)"
               exit "$status"
+    # Once a day, in the full CI of main: Go's build cache loses the entries unused for five
+    # days and an hour, Go's own rule, in place of whichever go command would trim it next
+    # (task-ci-platform-test-api.yaml, trim.txt). It fails nothing. Sixteen folders at once:
+    # one after another they took 8 minutes over NFS.
+    - name: cache-trim
+      onError: continue
+      timeout: 15m0s
+      when:
+        - input: $(params.api-scope-request)
+          operator: in
+          values: ["full"]
+      taskSpec:
+        volumes:
+          - name: build-cache
+            persistentVolumeClaim:
+              claimName: ci-build-cache
+        steps:
+          - name: trim
+            image: alpine/git:2.45.2
+            volumeMounts:
+              - name: build-cache
+                mountPath: /ci-cache
+            env:
+              - name: CACHE
+                value: /ci-cache/go
+            script: |
+              #!/bin/sh
+              set -eu
+              cd "$CACHE/build"
+              date +%s > trim.txt.new
+              mv -f trim.txt.new trim.txt
+              ls -d [0-9a-f][0-9a-f] | xargs -n 1 -P 16 sh -c '
+                find "$0" -type f -mmin +7260 -print -exec rm -f {} + | wc -l' > /tmp/removed
+              awk '{ n += $1 } END { print "==> removed " n + 0 " entries of GOCACHE unused for 5 days" }' /tmp/removed
+              date +%s > "$CACHE/trimmed"
     # A probe, not a gate (LAW-17 six; LANE-CI-MCPTESTS): the MCP server's own tests
     # (mcp/platform, node --test), which no CI task ran before 2026-12-06 (c3560ac00
     # turned them red on main and nobody saw). It runs them and writes the outcome; a

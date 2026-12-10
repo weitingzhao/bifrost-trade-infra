@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -74,12 +75,12 @@ def git(cwd: Path, *args: str) -> str:
 # --- the pipeline's wiring -------------------------------------------------
 
 
-def test_only_the_console_shards_and_the_daily_probe_may_be_skipped():
+def test_only_the_console_shards_and_the_daily_tasks_may_be_skipped():
     # A run with a skipped task ends with reason Completed: readers go by status True.
     doc = yaml.safe_load(PIPELINE.read_text())
     assert "finally" not in doc["spec"]
     for task in doc["spec"]["tasks"]:
-        probe = task["name"] in ("clone-engine", "page-layout")  # full runs only, and they fail nothing
+        probe = task["name"] in ("clone-engine", "page-layout", "cache-trim")  # full runs only, and they fail nothing
         assert ("when" in task) == (probe or task["name"].startswith("test-console-shard-")), task["name"]
         assert not probe or task["onError"] == "continue"
 
@@ -1010,3 +1011,39 @@ def test_the_shards_run_exactly_when_test_console_leaves_vitest_to_them(tmp_path
     assert res["requests"]["cpu"] == res["limits"]["cpu"] == "2"
     (line,) = [l.strip() for l in step["script"].splitlines() if l.strip().startswith("npx vitest")]
     assert line == 'npx vitest run --shard="${SHARD}/${SHARDS}" --maxWorkers=2'
+
+
+# 2026-12-10 (I97): a go command that had its answer trimmed the cache for 8 minutes more.
+@pytest.mark.parametrize("age_days, stamped", [(None, False), (0, True), (2, True), (4, False)])
+def test_a_run_keeps_go_from_trimming_only_while_the_daily_trim_works(tmp_path, age_days, stamped):
+    script = api_script()
+    part = script[script.index('if [ -n "$(find "${cache}/trimmed"'):]
+    part = part[:part.index("\nfi\n") + 4]
+    (tmp_path / "build").mkdir()
+    if age_days is not None:
+        (tmp_path / "trimmed").write_text("1")
+        when = time.time() - age_days * 86400 - 60
+        os.utime(tmp_path / "trimmed", (when, when))
+    subprocess.run(["bash", "-euc", part], check=True, env={**os.environ, "cache": str(tmp_path), "GOCACHE": str(tmp_path / "build")})
+    stamp = tmp_path / "build" / "trim.txt"
+    assert stamp.exists() == stamped
+    if stamped:
+        assert abs(int(stamp.read_text()) - time.time()) < 60
+    assert [p.name for p in (tmp_path / "build").iterdir()] == (["trim.txt"] if stamped else [])
+
+
+def test_the_daily_trim_removes_only_what_go_would(tmp_path):
+    (task,) = [t for t in yaml.safe_load(PIPELINE.read_text())["spec"]["tasks"] if t["name"] == "cache-trim"]
+    (step,) = task["taskSpec"]["steps"]
+    build = tmp_path / "build"
+    for name, hours in (("00/old-a", 122), ("ff/old-d", 200), ("00/kept-a", 120), ("7e/kept-d", 1), ("testexpire.txt", 500)):
+        path = build / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+        when = time.time() - hours * 3600
+        os.utime(path, (when, when))
+    done = subprocess.run(["sh", "-c", step["script"]], env={**os.environ, "CACHE": str(tmp_path)}, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "removed 2 entries" in done.stdout
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()) == [
+        "build/00/kept-a", "build/7e/kept-d", "build/testexpire.txt", "build/trim.txt", "trimmed"]

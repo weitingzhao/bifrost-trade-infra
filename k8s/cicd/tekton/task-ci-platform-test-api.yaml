@@ -263,8 +263,8 @@ spec:
         # the package directory (the workspace is /workspace/source in every
         # run) and, for a test result, by the environment variables and files
         # the test read (see the mtimes below). go test has no -count=1, so a
-        # package whose inputs did not change reports (cached). Go trims GOCACHE itself: entries unused for 5 days
-        # go. The module cache is never trimmed, so it has a directory per
+        # package whose inputs did not change reports (cached). Entries unused for 5 days
+        # go (see trim.txt below). The module cache is never trimmed, so it has a directory per
         # month, and a run deletes only the months before last, which no
         # running run uses. Nothing clears or locks the directory in use; Go's
         # caches are safe for concurrent use by many go commands.
@@ -275,6 +275,14 @@ spec:
         export GOCACHE="${cache}/build" GOMODCACHE="${cache}/mod/${month}"
         if [ -d /gotmp ]; then export GOTMPDIR=/gotmp; fi   # the memory volume above; absent where the script runs elsewhere
         mkdir -p "${GOCACHE}" "${GOMODCACHE}"
+        # Go trims GOCACHE at the end of one go command a day, the first to find
+        # trim.txt a day old. On this NFS claim that reads every file: the command
+        # had its answer and held the run 8 minutes more (2026-12-10, I97). The
+        # daily full CI trims instead (task cache-trim); while its last trim is
+        # under three days old, this keeps trim.txt fresh. Older: Go trims itself.
+        if [ -n "$(find "${cache}/trimmed" -mtime -3 2>/dev/null)" ]; then
+          { date +%s > "${GOCACHE}/trim.txt.$$" && mv -f "${GOCACHE}/trim.txt.$$" "${GOCACHE}/trim.txt"; } 2>/dev/null || true
+        fi
         for old in "${cache}/mod"/*; do
           case "${old##*/}" in "${month}"|"${last}") continue ;; esac
           [ -d "${old}" ] || continue

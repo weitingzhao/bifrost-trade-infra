@@ -126,6 +126,11 @@
     },
     {
       "pipeline": "bifrost-ci-platform",
+      "task": "cache-trim",
+      "taskspec_sha256": "b4de73c741b8905fc09c2e6402af25bfdb9ca88baa3dfb58940c8792243035c4"
+    },
+    {
+      "pipeline": "bifrost-ci-platform",
       "task": "page-layout",
       "taskspec_sha256": "e91e3952b0706cc40feee06c9d9024c4500fc5fad89a295e0eb776fd238dcc6a"
     },
