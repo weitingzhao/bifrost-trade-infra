@@ -37,8 +37,10 @@ spec:
           readinessProbe: {httpGet: {path: /engine/v1/live, port: http}, initialDelaySeconds: 2, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /engine/v1/live, port: http}, initialDelaySeconds: 10, periodSeconds: 20}
           resources:
-            requests: {cpu: 25m, memory: 64Mi}
-            limits: {cpu: 250m, memory: 192Mi}
+            requests: {cpu: 100m, memory: 128Mi}
+            # A whole core: at 250m the kernel held the process in 15% of its periods (PROD, 2026-12-11) while it parsed
+            # answers of megabytes; memory peaked at 161Mi of 192Mi.
+            limits: {cpu: "1", memory: 384Mi}
           securityContext:
             runAsNonRoot: true
             # The image's USER is the name node, which the kubelet cannot check against runAsNonRoot;
