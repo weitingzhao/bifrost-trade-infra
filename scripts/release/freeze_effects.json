@@ -42,7 +42,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "test-console",
-      "taskspec_sha256": "95adea4e3bb32488b15703d0853d4f596c2432ecef0b11c83e374c6d8d828d85"
+      "taskspec_sha256": "9a83b1f4d5500716aa2709fd7a15d4f0a2ee8cb9ca36f301f6c1e0752af93f08"
     },
     {
       "pipeline": "bifrost-ci-python",

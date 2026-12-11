@@ -423,9 +423,10 @@ spec:
               - name: build-cache
                 mountPath: /ci-cache
             computeResources:
+              # The Pod asks for its steps' sum, and one runs at a time: this one has the share the step above asks for.
               requests:
-                cpu: "4"
-                memory: 1Gi
+                cpu: 100m
+                memory: 256Mi
               limits:
                 cpu: "4"
                 memory: 4Gi
