@@ -107,7 +107,7 @@ spec:
           - name: build-and-push
             image: gcr.io/kaniko-project/executor:v1.23.2
             args:
-              - --dockerfile=bifrost-platform/console/lobby/Dockerfile
+              - --dockerfile=bifrost-platform/lobby/Dockerfile
               - --context=$(workspaces.source.path)
               - --destination=$(params.image)
               - --digest-file=$(results.digest.path)
@@ -115,9 +115,9 @@ spec:
               - --insecure
               - --skip-tls-verify
               - --insecure-registry=registry.cicd.svc.cluster.local:5000
-              # The Console's layer cache: the first stage is the Console's, line for line.
+              # A layer cache of its own.
               - --cache=true
-              - --cache-repo=registry.cicd.svc.cluster.local:5000/cache/bifrost-platform-console
+              - --cache-repo=registry.cicd.svc.cluster.local:5000/cache/bifrost-lobby
               - --cache-ttl=168h
             computeResources:
               requests:

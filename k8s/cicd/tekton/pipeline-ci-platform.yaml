@@ -270,7 +270,7 @@ spec:
             persistentVolumeClaim:
               claimName: ci-build-cache
         steps:
-          # wall: tekton.ci-platform.console law: LAW-17 二 owner: verification reviewed: 2026-11-30 guards: a console change that does not type-check, lint, test or build reaching main revoke: when console tests run as units blocks_as: ci_red:test-console, ci_red:test-console-shard-1, ci_red:test-console-shard-2, ci_red:test-console-shard-3 basis: wall_blocks
+          # wall: tekton.ci-platform.console law: LAW-17 二 owner: verification reviewed: 2026-11-30 guards: a console or lobby change that does not type-check, lint, test or build reaching main revoke: when console tests run as units blocks_as: ci_red:test-console, ci_red:test-console-shard-1, ci_red:test-console-shard-2, ci_red:test-console-shard-3 basis: wall_blocks
           - name: typecheck-lint-test-build
             image: node:20-slim
             volumeMounts:
@@ -412,6 +412,51 @@ spec:
               npm run build
 
               echo "==> Console type-check, lint, tests and build passed"
+          # The Lobby (bifrost-platform lobby/), another application with packages of its own, whose pages were
+          # the Console's until 2026-12-10 (LANE-SDK-ANYWHERE). The same four checks, so what stopped a change to
+          # them still does. After the Console's, in its Pod: bifrost-ui beside them is installed once. A commit
+          # with no lobby/ runs nothing here. Every test, on a branch too: 25 s on a laptop.
+          # The wall of the step above (tekton.ci-platform.console) covers it: a red here is test-console's.
+          - name: lobby
+            image: node:20-slim
+            volumeMounts:
+              - name: build-cache
+                mountPath: /ci-cache
+            computeResources:
+              requests:
+                cpu: "4"
+                memory: 1Gi
+              limits:
+                cpu: "4"
+                memory: 4Gi
+            env:
+              - name: REUSE
+                value: $(params.reuse)
+              - name: RUN_MODULES
+                value: $(params.run-modules)
+              - name: MODULE
+                value: lobby
+            script: |
+              #!/usr/bin/env bash
+              set -euo pipefail
+              [ "${REUSE:-no}" != yes ] || exit 0
+              ws="$(workspaces.source.path)"
+              [ -f "${ws}/bifrost-platform/lobby/package.json" ] || { echo "==> no lobby in this commit"; exit 0; }
+              case "${RUN_MODULES:-*}" in
+                "*" | *" ${MODULE} "*) ;;
+                *) echo "==> ${MODULE}: not among the modules that run (${RUN_MODULES}); its keys are the base's, whose CI passed"; exit 0 ;;
+              esac
+              cd "${ws}/bifrost-platform/lobby"
+              UNIT_CACHE=/ci-cache UNIT_SRC="${ws}" UNIT_RESULT_DIR="$(mktemp -d)" sh ../scripts/ci/unit-node install
+              echo "==> tsc --noEmit"
+              npm run type-check
+              echo "==> npm run lint"
+              npm run lint
+              echo "==> vitest run"
+              npx vitest run --maxWorkers=4
+              echo "==> npm run build"
+              npm run build
+              echo "==> Lobby type-check, lint, tests and build passed"
     # 2026-12-08 (3-4-verify-release-ci/I63 e): the Console's vitest suite in three
     # shards side by side on a run of every test; each clones the two commits this run
     # resolved and installs on its own, no shared workspace (sized with 6-compute).
@@ -565,7 +610,7 @@ spec:
                 printf failed > "$(results.tests.path)"
               fi
     # A probe, not a gate (LAW-17 six; LANE-CI-PAGELAYOUT): the Console's Lobby pages drawn in
-    # a real browser at 15 widths (console/scripts/page-layout.mts), what is cut, laid over
+    # a real browser at 15 widths (lobby/scripts/page-layout.mts), what is cut, laid over
     # another thing or out of the window in the step's log. Once a day, in the full CI of main
     # (api-scope-request=full): about two minutes and an 800 MB image. The pages read the saved
     # readings through bifrost-engine's main. onError on both tasks: not even an image that
@@ -589,7 +634,7 @@ spec:
         - name: output
           workspace: source
     - name: page-layout
-      # After test-console: it leaves the built Console (console/dist) in this workspace.
+      # After test-console: it leaves the built Lobby (lobby/dist) in this workspace.
       runAfter: [test-console, clone-engine]
       onError: continue
       timeout: 20m0s
@@ -625,7 +670,7 @@ spec:
             volumeMounts:
               - name: tools
                 mountPath: /tools
-            workingDir: $(workspaces.source.path)/bifrost-platform/console
+            workingDir: $(workspaces.source.path)/bifrost-platform
             computeResources:
               requests:
                 cpu: "1"
@@ -641,6 +686,8 @@ spec:
             script: |
               #!/bin/sh
               printf not-run > "$(results.outcome.path)"
+              # In console/ until 2026-12-10.
+              cd lobby 2>/dev/null || cd console
               # The script gives up by itself after ten minutes; timeout covers one that does not.
               timeout -k 10 660 /tools/node scripts/page-layout.mts "$(workspaces.source.path)/bifrost-engine"
               status=$?
@@ -690,9 +737,9 @@ spec:
     # turned them red on main and nobody saw). It runs them and writes the outcome; a
     # red does not fail the run. Making it block is the Owner's call (LAW-9 three).
     - name: test-mcp
-      # After test-console: get_brief's tests compile the Console's brief modules with
-      # tsx against console/node_modules, which test-console installs in this same
-      # workspace. Run beside that install, every test-mcp of 2026-12-06 18:23-18:29Z
+      # After test-console: get_brief's tests compile the Lobby's brief modules with
+      # tsx against lobby/node_modules (console/'s until 2026-12-10), which test-console
+      # installs in this same workspace. Run beside that install, every test-mcp of 2026-12-06 18:23-18:29Z
       # hung (one test took 143 s, the next never ended).
       runAfter: [clone, test-console]
       workspaces:
@@ -703,7 +750,7 @@ spec:
           - name: source
         results:
           - name: outcome
-            description: passed, failed, timeout (stopped after 300 s), no-console (console not installed this run), or not-run (the install failed)
+            description: passed, failed, timeout (stopped after 300 s), no-console (the Lobby not installed this run), or not-run (the install failed)
         volumes:
           - name: build-cache
             persistentVolumeClaim:
@@ -720,10 +767,11 @@ spec:
               #!/bin/sh
               printf not-run > "$(results.outcome.path)"
               # test-console reused its base's result and installed nothing: get_brief's
-              # tests cannot load the Console's modules. Say so instead of a false red.
-              if [ ! -d ../../console/node_modules ]; then
+              # tests cannot load the Lobby's modules. Say so instead of a false red.
+              home=lobby; [ -f ../../lobby/package.json ] || home=console
+              if [ ! -d "../../${home}/node_modules" ]; then
                 printf no-console > "$(results.outcome.path)"
-                echo "==> MCP tests not run: console/node_modules is not installed in this run"
+                echo "==> MCP tests not run: ${home}/node_modules is not installed in this run"
                 exit 0
               fi
               # The console task's npm cache (its month directory; that task trims old months).

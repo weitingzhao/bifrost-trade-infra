@@ -42,7 +42,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "test-console",
-      "taskspec_sha256": "828a191c95c30f74c02cea0e6b121c2f92256d1b8dd059b85edabd460bd3db79"
+      "taskspec_sha256": "95adea4e3bb32488b15703d0853d4f596c2432ecef0b11c83e374c6d8d828d85"
     },
     {
       "pipeline": "bifrost-ci-python",
@@ -122,7 +122,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "test-mcp",
-      "taskspec_sha256": "c025cf5e98e5951f387c284e27db2db1d1df9951c572c11d780f56d38f6802e7"
+      "taskspec_sha256": "2f0da3cc8fa0e4135146b2b518b80f8318c503f6a6714389db7889a431b07220"
     },
     {
       "pipeline": "bifrost-ci-platform",
@@ -132,7 +132,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "page-layout",
-      "taskspec_sha256": "e91e3952b0706cc40feee06c9d9024c4500fc5fad89a295e0eb776fd238dcc6a"
+      "taskspec_sha256": "e91a23395228bb05f1e757f0dfcf7e623ab3ceff1eeab171eee227d457141ce2"
     },
     {
       "pipeline": "bifrost-ci-frontend",

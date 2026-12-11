@@ -352,9 +352,9 @@ fi
 # exemption: a new honest hit is paid for by removing one elsewhere, and raising
 # the baseline is the Owner's. Rules: ops-hardcoded-facts.awk.
 if want bifrost-platform; then
-ops_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'api/internal/*.go' \
+ops_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'lobby/src/*.ts' 'lobby/src/*.tsx' 'api/internal/*.go' \
   ':(exclude)*_test.go' ':(exclude)*.test.ts' ':(exclude)*.test.tsx' ':(exclude)*.spec.ts' ':(exclude)*.spec.tsx' \
-  ':(exclude)*/testdata/*' ':(exclude)*/__fixtures__/*' ':(exclude)*/__tests__/*' ':(exclude)console/src/test/*' \
+  ':(exclude)*/testdata/*' ':(exclude)*/__fixtures__/*' ':(exclude)*/__tests__/*' ':(exclude)console/src/test/*' ':(exclude)lobby/src/test/*' \
   ':(exclude,icase)*fixture*' ':(exclude)*/agentrttest/*' ':(exclude)*/rptest/*')"
 ops_facts="$(cd "$ROOT/bifrost-platform" && xargs -0 awk -f "$SCRIPT_DIR/ops-hardcoded-facts.awk" < "$ops_files")"
 ops_facts_n=$(printf '%s' "$ops_facts" | grep -c . || true)
@@ -365,17 +365,20 @@ add_metric code.ops-hardcoded-facts.rocket "hard-coded facts in Ops source" rock
 fi
 
 # ---------------------------------------------------------------- metric 6
-# Raw colours in Console source: a hex colour, an rgb()/hsl() literal or a Tailwind palette class
+# Raw colours in the Console's and the Lobby's source: a hex colour, an rgb()/hsl() literal or a Tailwind palette class
 # used where a colour token belongs. A CSS custom property definition is the token itself and is not
 # counted; comments and test code are not. A new raw colour is paid for by moving one to a token.
 # Rules: ops-raw-colours.awk.
 if want bifrost-platform; then
-# Every exclude carries the console/src/ prefix: with all includes under one directory, git ignores an
-# exclude written without it and lists nothing.
-colour_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'console/src/*.css' \
-  ':(exclude)console/src/*.test.ts' ':(exclude)console/src/*.test.tsx' ':(exclude)console/src/*.spec.ts' \
-  ':(exclude)console/src/*.spec.tsx' ':(exclude)console/src/*/__fixtures__/*' ':(exclude)console/src/*/__tests__/*' \
-  ':(exclude)console/src/test/*' ':(exclude,icase)console/src/*fixture*')"
+# Two lists, the Console's and the Lobby's, each with its folder in every exclude: with all includes under one
+# directory, git ignores an exclude written without it and lists nothing.
+colour_files="$(mktemp "$scan_temp/colours.XXXXXX")"
+for app in console lobby; do
+  cat -- "$(tracked bifrost-platform "$app/src/*.ts" "$app/src/*.tsx" "$app/src/*.css" \
+    ":(exclude)$app/src/*.test.ts" ":(exclude)$app/src/*.test.tsx" ":(exclude)$app/src/*.spec.ts" \
+    ":(exclude)$app/src/*.spec.tsx" ":(exclude)$app/src/*/__fixtures__/*" ":(exclude)$app/src/*/__tests__/*" \
+    ":(exclude)$app/src/test/*" ":(exclude,icase)$app/src/*fixture*")" >> "$colour_files"
+done
 raw_colours="$(cd "$ROOT/bifrost-platform" && xargs -0 awk -f "$SCRIPT_DIR/ops-raw-colours.awk" < "$colour_files")"
 raw_colours_n=$(printf '%s' "$raw_colours" | grep -c . || true)
 add_metric code.ops-raw-colours.rocket "raw colours in Console source" rocket bifrost-platform \

@@ -1,5 +1,5 @@
 # Every hour: does each widget of the Lobby show the number its source gives.
-# The check is bifrost-platform console/src/pages/brief/check/, built into the
+# The check is bifrost-platform lobby/src/pages/brief/check/, built into the
 # Lobby's image as lobby-check.mjs; this job fetches the one of the Lobby that
 # is running, so the check and the page are always of one commit, and runs it
 # with the image's Node. It reads platform-api and puts each widget's answer
