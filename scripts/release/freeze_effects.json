@@ -117,7 +117,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "ui-blocks",
-      "taskspec_sha256": "86c081fdfde0f62873b02724d528e004940a9fe6b062b313042dff69a0bd9bb7"
+      "taskspec_sha256": "881902aba99e465b4d77b5259879b6d08cd564cbe67e373e75360fa065a1fbab"
     },
     {
       "pipeline": "bifrost-ci-platform",
