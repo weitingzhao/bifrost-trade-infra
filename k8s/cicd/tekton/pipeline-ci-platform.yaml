@@ -655,6 +655,10 @@ spec:
         volumes:
           - name: tools
             emptyDir: {}
+          # The Lobby's packages are a link into it (scripts/ci/unit-node).
+          - name: build-cache
+            persistentVolumeClaim:
+              claimName: ci-build-cache
         steps:
           # The browser's image has no Node.
           - name: node
@@ -671,6 +675,9 @@ spec:
             volumeMounts:
               - name: tools
                 mountPath: /tools
+              - name: build-cache
+                mountPath: /ci-cache
+                readOnly: true
             workingDir: $(workspaces.source.path)/bifrost-platform
             computeResources:
               requests:

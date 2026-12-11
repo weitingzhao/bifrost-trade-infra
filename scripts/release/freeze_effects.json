@@ -132,7 +132,7 @@
     {
       "pipeline": "bifrost-ci-platform",
       "task": "page-layout",
-      "taskspec_sha256": "e91a23395228bb05f1e757f0dfcf7e623ab3ceff1eeab171eee227d457141ce2"
+      "taskspec_sha256": "5f724858cd42664101fbfc9da01b13f381cca9d1d001b5081f5d6df62c32604c"
     },
     {
       "pipeline": "bifrost-ci-frontend",
