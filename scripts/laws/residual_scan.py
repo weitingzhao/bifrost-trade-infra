@@ -479,6 +479,17 @@ def d10_drift():
 RULE_FILES = ("agent-config/CLAUDE.md", "agent-config/OWNER_EXEC.md", "agent-config/AGENT_MODES.md", "docs/RELEASE.md")
 
 
+def owner_law_landed():
+    """How many OWNER_LAW.md rows are marked 已落: the rows owner_law_drift checks, the `of` of its scan."""
+    law = show("bifrost-trade-infra", "agent-config/OWNER_LAW.md") or ""
+    n = 0
+    for line in law.splitlines():
+        cells = [c.strip() for c in line.split("|")[1:-1]] if line.startswith("|") else []
+        if len(cells) == 7 and cells[5].startswith("已落"):
+            n += 1
+    return n
+
+
 def owner_law_drift():
     """[{row, why}] for OWNER_LAW.md rows marked 已落 whose landing sentence is gone or whose old sentence is back."""
     law = show("bifrost-trade-infra", "agent-config/OWNER_LAW.md")

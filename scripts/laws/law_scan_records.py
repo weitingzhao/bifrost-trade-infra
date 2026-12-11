@@ -81,7 +81,7 @@ def clip(text, limit):
     return text if len(b) <= limit else b[:limit].decode(errors="ignore")
 
 
-def record(scan, rule, repo, commit, now, items, span=None):
+def record(scan, rule, repo, commit, now, items, span=None, of=None):
     """span is (since, until) for scans that read the commits of a window (origin, label);
     the readings put the record in a window by it rather than guessing from checked_at.
     Scans of what is on the tree now (debt, clause_refs, words) leave it out."""
@@ -90,6 +90,8 @@ def record(scan, rule, repo, commit, now, items, span=None):
            "count": len(items), "records": items[:MAX_RECORDS], "truncated": len(items) > MAX_RECORDS}
     if span:
         out["since"], out["until"] = span
+    if of is not None:
+        out["of"] = of  # how many the scan looked at; the readings add it up per repository as the label `of`
     return out
 
 
@@ -133,7 +135,7 @@ def build(names, laws, days, end, now):
         # sentence is back in a rule file (residual_scan.owner_law_drift; LAW-1.1). Target 0.
         items = [{"file": "agent-config/OWNER_LAW.md", "clause": "LAW-1.1", "kind": "drift", "ref": f"{d['row']}: {d['why']}"}
                  for d in rs.owner_law_drift()]
-        out.append(record("owner_law", rs.RULE_SHA, infra.name, head(infra), now, items))
+        out.append(record("owner_law", rs.RULE_SHA, infra.name, head(infra), now, items, of=rs.owner_law_landed()))
     rule = label_scan.load_rule()
     for name, repo in repos.items():
         if not reaches(repo, since):

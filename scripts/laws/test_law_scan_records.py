@@ -85,6 +85,8 @@ def test_owner_law_drift_is_a_record(monkeypatch):
     assert got[0]["records"][0] == {"file": "agent-config/OWNER_LAW.md", "clause": "LAW-1.1", "kind": "drift",
                                     "ref": "23: CLAUDE.md no longer has: x"}
     assert rec([])[0]["count"] == 0
+    # the rows it checked are the scan's `of`, so the page can say N of M (SDK note 12-11)
+    assert rec([])[0]["of"] == 7
 
 
 def _build_infra_only(monkeypatch, m, drift):
@@ -92,6 +94,7 @@ def _build_infra_only(monkeypatch, m, drift):
     infra = pathlib.Path("/nonexistent/bifrost-trade-infra")
     monkeypatch.setattr(m.rs, "repos", lambda: [infra])
     monkeypatch.setattr(m.rs, "owner_law_drift", lambda: drift)
+    monkeypatch.setattr(m.rs, "owner_law_landed", lambda: 7)
     monkeypatch.setattr(m.rs, "owner_words", lambda: [])
     monkeypatch.setattr(m.rs, "read_deferred", lambda: set())
     monkeypatch.setattr(m, "head", lambda repo: "0" * 40)
