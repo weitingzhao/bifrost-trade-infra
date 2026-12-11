@@ -35,6 +35,8 @@ RETIRED = {
     'market-data-subscription-focus': 'infra 02e71830 (moved to bifrost-platform-plugin-market-data)',
     'research-loop-automation': 'infra 02e71830 (moved to bifrost-research)',
 }
+# Skills an install writes (bifrost-sdk sdk/agents/install.mjs): its words are the SDK's, with no version mark of ours.
+MADE = {'bifrost-widgets'}
 # Names that look like MCP tools but are fields or other servers' tools; add new ones with what they are.
 NOT_TOOLS = {
     'apply_run', 'verify_due', 'wait_cycles',   # field names
@@ -81,6 +83,8 @@ def skill_problems(name, text):
         out.append(f'S2 {name}: description has no "Use when / Use before" trigger clause')
     if len(desc) > DESCRIPTION_MAX:
         out.append(f'S2 {name}: description is {len(desc)} characters, over {DESCRIPTION_MAX}')
+    if name in MADE:
+        return out
     head = VERSION_HEAD.search(desc)
     body_m = VERSION_BODY.search(body)
     if not head:

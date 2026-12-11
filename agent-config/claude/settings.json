@@ -12,6 +12,15 @@
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/progress-ask-hint.py\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/bifrost-widgets/agents/hint.mjs\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreToolUse": [

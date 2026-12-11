@@ -54,6 +54,12 @@ class SkillTest(unittest.TestCase):
         differ = GOOD.replace('版本 v2 12-07。', '版本 v1 12-06。')
         self.assertTrue(any('description says v2 12-07, body says v1 12-06' in p for p in cs.skill_problems('demo-skill', differ)))
 
+    def test_a_skill_an_install_writes_carries_no_version_mark(self):
+        # 2026-12-11, m_01M9JFG5B5: bifrost-widgets is bifrost-sdk's, word for word, and is written again as it changes.
+        made = GOOD.replace('demo-skill', 'bifrost-widgets').replace(' 版本 v2 12-07\n---', '\n---').replace('版本 v2 12-07。简介', '简介')
+        self.assertEqual(cs.skill_problems('bifrost-widgets', made), [])
+        self.assertTrue(any(p.startswith('S2') for p in cs.skill_problems('bifrost-widgets', made.replace('Use when', 'For'))))
+
     def test_retired_name_reported_except_in_change_note(self):
         text = GOOD + '\n见 `trade-iv-radar`。\nv2：12-07 并入了 batch-execution。\n'
         root = root_with({'demo-skill': text}, TABLE)

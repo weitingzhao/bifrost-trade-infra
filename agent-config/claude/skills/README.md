@@ -34,6 +34,7 @@ Claude 只凭 description 决定要不要调这个 skill，description 写给「
 - description 最后是「版本 vN MM-DD」，正文标题下第一行是「版本 vN MM-DD。简介末尾的记号和这里不同，就重新调一次这个 Skill。」两处一样。
 - 会话可能拿着旧的 skill 内容（压缩、长会话）；两处记号不同，说明手上那份过期了，重新调一次。
 - **改了就升**：改 SKILL.md 或附页的任何一句话都把 N 加 1、日期改成当天（芝加哥日期）。错别字也升，升版本不花钱，判断「这次算不算改了意思」才花钱。
+- 例外：`bifrost-widgets` 是安装程序写的（bifrost-sdk `sdk/agents/install.mjs`），不手写、不带版本号；SDK 升版后重跑一次安装，整个文件夹换新。名字登记在 `check_skills.py` 的 `MADE`。
 - 正文可以在版本行下面写一行改动说明，以 `vN：` 开头（「v2：12-08 和 batch-execution 合成一页……」）；只留最近一两版，更早的看 git。
 
 ## S4 出处（不查，写时钩子提醒）

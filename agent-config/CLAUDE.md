@@ -27,6 +27,7 @@ UI 字符串与代码标识符使用 **English**；代码注释中英不限；�
 | 代码健康度棘轮、Research 发布 | `code-health`、`research-release` |
 | 系统结构体检：全部 API 和 MCP 工具、领域耦合、高内聚低耦合 | `system-structure` |
 | 地图读数：路径归谁、图外有什么、有哪些类、领域灯 | `map-readings` |
+| 系统哪一块怎么样：哪块积木答、怎么读（SDK 生成，不手写） | `bifrost-widgets` |
 
 ## 1. 三域架构（最高层结构）
 
