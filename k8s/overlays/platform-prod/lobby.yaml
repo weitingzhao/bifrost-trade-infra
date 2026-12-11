@@ -47,11 +47,9 @@ metadata:
   name: lobby
   labels: {app.kubernetes.io/name: lobby}
 spec:
-  # A port of its own on the nodes, as the platform's API and Console have: a program on this network that does not
-  # trust the host's certificate (node's fetch) reads the widgets' list here.
-  type: NodePort
+  type: ClusterIP
   selector: {app.kubernetes.io/name: lobby}
-  ports: [{name: http, port: 80, targetPort: http, nodePort: 30884}]
+  ports: [{name: http, port: 80, targetPort: http}]
 ---
 # What the Lobby keeps as its own: the widgets calls put in, the pages and sizes people arranged, what the check last said.
 # Argo never takes it away, and the class keeps the files (Retain) if somebody does.
