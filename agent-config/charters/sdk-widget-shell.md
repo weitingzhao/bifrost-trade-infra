@@ -24,6 +24,10 @@ Lobby 是独立应用（12-10 起，m_01M9H1VK8D）：镜像由流水线 `bifros
 
 后悔药（LAW-6 一）：在 infra revert 改 digest 的那个提交（或加它的那个提交，Argo 会把它整个删掉，`/lobby` 回到 Console 的页面），经 `ready/` 合入、Argo 同步，窗口约 5 分钟。12-10 在 STG 真撤过一次（c76d22fe，推上去到撤完 2 分钟），PROD 没撤过。
 
+Lobby 自己存的东西（12-10 起，m_01M9HBQ1VP 第 4 行）：调用放进来的 widget、各人排过的页和尺寸、每小时核对的结果，是 PVC `lobby-keep`（nfs-fast，Retain，Argo 不删）里的文件，只有一份副本写它。PROD 每晚 08:25 UTC 由 CronJob `lobby-backup` 打一个包到 `lobby-backup`（nfs-cold，留 30 天）。
+
+后悔药：退回旧镜像（平台里原来那份一条没删，旧镜像照读），或删掉 PVC 那几段（Argo 不删文件）；文件坏了，把 Lobby 缩到 0，用 `lobby-backup` 里哪天的包解回 `lobby-keep`。退回旧镜像以后，新镜像期间改的不在平台那份里，留在 `lobby-keep` 里，再上新镜像就回来。
+
 ## 检查的档次
 
 本线加的检查一律先做探针（LAW-17.6 一）；升成拦截或只减不增的棘轮要 Owner 批（LAW-1.8）。

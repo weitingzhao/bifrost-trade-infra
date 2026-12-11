@@ -3,7 +3,7 @@
 # Lobby's image as lobby-check.mjs; this job fetches the one of the Lobby that
 # is running, so the check and the page are always of one commit, and runs it
 # with the image's Node. It reads platform-api and puts each widget's answer
-# there (PUT /api/v1/agentrt/brief/checks), where the widgets' Trust reads it.
+# in the Lobby (PUT /lobby/own/checks), where the widgets' Trust reads it.
 #
 # Writes nothing in the cluster. Its one credential is
 # bifrost-platform-reporter-token, platform-api's own Secret in this namespace.
