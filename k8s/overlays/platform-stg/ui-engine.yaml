@@ -35,9 +35,9 @@ spec:
           livenessProbe: {httpGet: {path: /engine/v1/live, port: http}, initialDelaySeconds: 10, periodSeconds: 20}
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            # A whole core: at 250m the kernel held the process in 15% of its periods (PROD, 2026-12-11) while it parsed
-            # answers of megabytes; memory peaked at 161Mi of 192Mi.
-            limits: {cpu: "1", memory: 384Mi}
+            # No CPU limit: the kernel held the process in 15% of its periods at 250m and 3% at one core (PROD,
+            # 2026-12-11), as V8's own threads run beside the main one. Memory peaked at 161Mi.
+            limits: {memory: 384Mi}
           securityContext:
             runAsNonRoot: true
             # The image's USER is the name node, which the kubelet cannot check against runAsNonRoot;
