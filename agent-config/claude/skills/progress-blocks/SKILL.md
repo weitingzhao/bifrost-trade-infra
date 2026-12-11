@@ -1,23 +1,16 @@
 ---
 name: progress-blocks
 description: >-
-  用标准块回答进展：拼一个 #brief 地址，打开并切到用户眼前，例行问题一个数都不读；块答不了才读要用的几行。
-  Use when someone asks how CI is doing, for yesterday's or this week's CI, for a CI briefing,
-  where CI fails, whether anything stands out, for a trend or who takes the most, how long runs or queues take,
-  what services agents have and how much
-  they are used, or what a line may do itself (which actions run at once, which need a card).
-  Also whether what landed on main has reached STG, PROD and the sessions; how far a line's plan got
-  or every line's (计划、进度、做了多少，整个项目); what waits on the Owner (有没有等我的); whether a line is working or stuck.
-  Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
+  用标准块回答进展，以及怎么写自己的计划：拼一个 #brief 地址，打开并切到用户眼前，例行问题一个数都不读；块答不了才读要用的几行。
+  Use when someone asks how far a line's plan got or every line's (计划、进度、做了多少，整个项目), for the CI report (yesterday, this week),
+  or whether a line is working or stuck. Spoken forms count too: 怎么样了、有什么进展（没）、到哪了、做到哪了、计划呢、卡在哪、在做吗.
   Also how a line writes and updates its own plan in the ledger and where tech debt goes (写计划、更新进度、记技术债).
-  Also how an interface line's area stands: map (地图怎么样), compute (算力够不够), station (工坊顺不顺),
-  audit (验没验), law (立法怎么样), bus (信箱怎么样), foundation (底座怎么样), debt (欠着什么), each line's APIs and tools (按线找块).
-  试点：CI 线（3-4-verify-release-ci）。 版本 v29 12-09
+  别的问法（算力够不够、欠着什么、工坊顺不顺、有没有等我的……）哪块积木答，见 bifrost-widgets。 版本 v30 12-11
 ---
 
 # 用块回答进展
 
-版本 v29 12-09。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v30 12-11。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 | 情况 | 做法 |
 |---|---|
@@ -35,12 +28,12 @@ description: >-
 
 每个数旁边是前一个同样长的窗口。
 
-问 CI 一律给 **CI 报告**（Owner 12-06：问 CI「你怎么样了」，CI 像部门经理那样交报告，不让他自己去翻）：`preset=ci`，六张卡，一页答完。适用的问法有「CI 怎么样、CI 你怎么样了、昨天、这周、有什么问题、发了几次、卡在哪、合了什么」。手上正在干别的活，也先给报告，给完再接着干；正文不讲本线做了什么。
+问 CI 一律给 **CI 报告**（Owner 12-06：问 CI「你怎么样了」，CI 像部门经理那样交报告，不让他自己去翻）：`b=ci-conclusion@s,ci-rhythm@s,ci-issues@s,ci-stuck@s,ci-needs-owner@s,ci-merges@s`，六张卡，一页答完。适用的问法有「CI 怎么样、CI 你怎么样了、昨天、这周、有什么问题、发了几次、卡在哪、合了什么」。手上正在干别的活，也先给报告，给完再接着干；正文不讲本线做了什么。
 
 六张卡：结论（改动数、main→PROD 用时、没达标的项）· 节奏（每天上 STG、PROD 各几次）· 出的问题（变差的步骤，后面跟 CI 线自己的原因）· 卡着的 · 要 Owner 的 · 合并（最近 24 小时）。
 
-- 这周：`preset=ci`
-- 昨天：`preset=ci&days=1`
+- 这周：上面那个地址
+- 昨天：同一个地址加 `&days=1`
 - 只要其中一张卡：`b=<块>@s`，块 id 是 ci-conclusion、ci-rhythm、ci-issues、ci-stuck、ci-needs-owner、ci-merges
 - 要往细里看：报告卡右上角点进去；或者给整页 `P` = `b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures`，加 `&part=trend`（是不是这几天才坏的）、`&part=pipelines`（哪条流水线）、`&part=failures`（失败在哪一步）
 - 每个仓库差几个提交：`b=services-reach`
@@ -56,28 +49,7 @@ description: >-
 - 有没有等 Owner 批或回答的：`b=needs-owner`（只看一条线加 `&line=`）
 - 某条线在不在干活、是不是卡住了：`b=line-alive`（加 `&line=` 只看它）
 
-## 按线找块（接口线）
-
-问的是某条线那一摊怎么样，先给那条线的结论块；要细的再按 `catalog.md` 里同一条线的块拼。问法以 `catalog.md` 和 `get_ui_blocks ask=<问法>` 为准，这张表只指路。
-
-| 线 | 常见问法 | 先给 |
-|---|---|---|
-| Planning（计划，8-4-cadence 管可见性） | 计划怎么样、到哪了、整个项目进展、有没有等我的 | `b=line-plan&line=<席位>`、`b=lines-plan`、`b=needs-owner` |
-| CI/CD（8-5-ci-brief） | CI 怎么样、卡在哪、要我做什么 | `preset=ci`（见上） |
-| Station（11-station） | 工坊顺不顺、有哪些服务、哪个工具没人用、钩子提示了多少次 | `b=station-conclusion&line=11-station`，服务看 `b=services` |
-| Map（0-2-catalog） | 地图怎么样、图外有什么、哪些工具没人认领 | `preset=map&line=0-2-catalog`；只要结论 `b=map-conclusion&line=0-2-catalog`；怎么读地图见 `map-readings` |
-| Compute（6-compute） | 算力够不够、哪台挤、还剩多少、有没有 OOM、4090 用了多少 | `preset=compute&line=6-compute`（见下）；只要结论 `b=compute-conclusion&line=6-compute` |
-| Govern · Audit（12-audit） | 审计怎么样了、验没验 | `preset=verify`（只看一条线加 `&line=`） |
-| Govern · Legislation（1-plan） | 立法怎么样、议题处理得怎么样、我提的问题去哪了 | `b=law-conclusion`，议题去向 `b=law-issues` |
-| Bus（8-2-comm-desk） | 信箱怎么样、有没有信积着、总线忙不忙 | `preset=bus` |
-| Foundation（0-foundation-decouple） | 底座怎么样、墙破没破 | `preset=foundation&line=0-foundation-decouple` |
-| 任一条线的接口 | 这条线有哪些 API 和 MCP、哪些工具命名不对 | `b=line-capabilities&line=<席位>`（不带 `line` 是各线一起） |
-
-算力：问法归 sdk-compute-ui，数归 6-compute。只要一块就给 `b=<块>&line=6-compute`：哪台挤、OOM、限流 `compute-pressure`；还剩多少 `compute-room`；哪块盘慢 `compute-disks`；哪台没老家、CI 客人、痛点线 `compute-homes`；4090 `compute-gpu`（唤醒用 `wake_compute_node`）。压力类读数没有定阈值，只展示，不说它超标。下面两件块答不了：资源申请放哪、会不会挤业务，发信给 `roster:6-compute`；哪台掉线、待重启，给 `b=line-plan&line=6-compute`。
-
-欠账（欠着什么、先还哪条）：`preset=owed`（只看一条线加 `&line=`）。新加一条线的块，问法写进块登记的 `ask`，`catalog.md` 重新生成，这张表加一行。
-
-别的块：读本目录的 `catalog.md`（从平台块登记生成，别手改）。`put_ledger_entry`、`get_ledger` 每个字段和参数的全文：本目录的 `ledger-tools.md`（工具说明里只留常用的）。`domain` 等参数、更多拼法、打开方式：读本目录的 `guide.md`。
+别的块（哪块积木答、怎么读）：`find_widgets` 传原话，见 `bifrost-widgets`。`put_ledger_entry`、`get_ledger` 每个字段和参数的全文：本目录的 `ledger-tools.md`（工具说明里只留常用的）。`domain` 等参数、打开方式：本目录的 `guide.md`。
 
 ## 自己的计划：一整圈（定 → 进系统 → 执行中更新 → 被问）
 

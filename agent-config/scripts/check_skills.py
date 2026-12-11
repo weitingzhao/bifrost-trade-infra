@@ -2,7 +2,7 @@
 """Check the workspace's skills against the skill standard (agent-config/claude/skills/README.md).
 
 A probe: it prints what is out of line and always exits 0 (LAW-17 六 1); check-governance-consistency.sh
-section 9 runs it and shows its lines as warnings. Each line starts with the rule it breaks (S1-S8 in the README).
+section 9 runs it and shows its lines as warnings. Each line starts with the rule it breaks (S1-S7 in the README).
 
     python3 check_skills.py <workspace root>      the root holds CLAUDE.md and .claude/skills/
 
@@ -10,15 +10,13 @@ S1 name and folder agree; S2 the description has a trigger clause and fits the 1
 S3 the version mark ends the description and opens the body, the same, and the last commit that changed a skill
 raised it; S4 a `skill`「section」 reference names a real heading; S5 no skill or CLAUDE.md names a retired skill; S6 the root CLAUDE.md topic table lists every
 skill and only skills; S7 a backticked name that looks like a platform MCP tool is in bifrost-platform's tools.json
-(read from origin/main: the shared checkout lags); S8 progress-blocks/catalog.md is what bifrost-platform's
-gen_catalog.py makes from origin/main's lobby/ui-blocks.json, so every block's asks reach the skill.
+(read from origin/main: the shared checkout lags).
 """
 import json
 import pathlib
 import re
 import subprocess
 import sys
-import tempfile
 
 DESCRIPTION_MAX = 1024  # Claude Code's limit on a skill description
 TRIGGER = re.compile(r'\bUse (when|before|BEFORE|for)\b')
@@ -185,31 +183,6 @@ def tool_problems(root, skills_dir):
     return out
 
 
-def catalog_problems(root, skills_dir):
-    """S8: the generated block catalog matches the platform's block registry, its first (stamp) line aside."""
-    have = skills_dir / 'progress-blocks' / 'catalog.md'
-    if not have.exists():
-        return []
-    plat = root / 'bifrost-platform'
-    reg = git(plat, 'show', 'origin/main:lobby/ui-blocks.json') or git(plat, 'show', 'origin/main:console/ui-blocks.json')
-    gen = git(plat, 'show', 'origin/main:scripts/ui-blocks/gen_catalog.py')
-    if reg is None or gen is None:
-        return ['S8 cannot read bifrost-platform origin/main ui-blocks.json or gen_catalog.py; catalog not checked']
-    with tempfile.TemporaryDirectory() as d:
-        src, script, out = (pathlib.Path(d, n) for n in ('ui-blocks.json', 'gen_catalog.py', 'catalog.md'))
-        src.write_text(reg, encoding='utf-8')
-        script.write_text(gen, encoding='utf-8')
-        r = subprocess.run([sys.executable, str(script), '--from', str(src), '--out', str(out)],
-                           capture_output=True, text=True, timeout=30)
-        if r.returncode != 0 or not out.exists():
-            return ['S8 gen_catalog.py failed; catalog not checked']
-        want = out.read_text(encoding='utf-8').split('\n', 1)[-1]
-    if have.read_text(encoding='utf-8').split('\n', 1)[-1] != want:
-        return ['S8 progress-blocks/catalog.md differs from bifrost-platform origin/main lobby/ui-blocks.json; '
-                'regenerate with bifrost-platform/scripts/ui-blocks/gen_catalog.py --out']
-    return []
-
-
 def problems(root, with_git=True):
     root = pathlib.Path(root)
     skills_dir = root / '.claude' / 'skills'
@@ -226,7 +199,6 @@ def problems(root, with_git=True):
     if with_git:
         out += bump_problems(skills_dir)
         out += tool_problems(root, skills_dir)
-        out += catalog_problems(root, skills_dir)
     return names, out
 
 

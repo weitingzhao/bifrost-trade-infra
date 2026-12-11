@@ -57,21 +57,27 @@ class ProgressAskHint(unittest.TestCase):
             sys.stdout, sys.stdin = saved, sys.__stdin__
         return out.getvalue(), card.recorded
 
-    def test_owner_question_of_12_05_gets_the_line(self):
+    def test_owner_question_of_12_05_is_counted(self):
         out, rec = self.run_hook('怎么样？有什么进展没？', [])
-        ctx = json.loads(out)['hookSpecificOutput']['additionalContext']
-        self.assertIn('#brief?b=line-plan&line=11-station', ctx)
+        self.assertEqual(out, '')
         self.assertEqual(rec, ['progress-asked'])
+
+    # 2026-12-10: the share of progress replies with no page read 92%; of the prompts counted most were letters and summaries.
+    def test_a_long_text_that_says_the_word_is_no_question(self):
+        long = '各线进度怎么样，见下。' + '字' * hint.PROGRESS_MAX
+        self.assertEqual(self.run_hook(long, []), ('', []))
+        self.assertEqual(self.run_hook('好的', [('user', long), ('assistant', '收到')])[1], [])
+        self.assertEqual(self.run_hook('好的', [('user', long[:hint.PROGRESS_MAX]), ('assistant', '收到')])[1], ['progress-reply-no-brief'])
 
     # 2026-12-05: a bare 「怎么样了？」 asked of the station line got no hint (the pattern wanted
     # 现在/目前/最近 before it), so the station-hints block counted 0 for a real progress question.
-    def test_bare_how_is_it_going_gets_the_line(self):
+    def test_bare_how_is_it_going_is_counted(self):
         for q in ('怎么样了？', '怎么样了', '怎么样？'):
             out, rec = self.run_hook(q, [])
-            self.assertIn('#brief?b=line-plan', json.loads(out)['hookSpecificOutput']['additionalContext'], q)
+            self.assertEqual(out, '', q)
             self.assertEqual(rec, ['progress-asked'], q)
 
-    # control for test_bare_how_is_it_going_gets_the_line: 怎么样 about a design inside a longer question is not progress.
+    # control for test_bare_how_is_it_going_is_counted: 怎么样 about a design inside a longer question is not progress.
     def test_control_how_about_a_design_gets_nothing(self):
         out, rec = self.run_hook('这个设计怎么样，要不要拆成两个文件？', [])
         self.assertEqual(out, '')
@@ -94,12 +100,6 @@ class ProgressAskHint(unittest.TestCase):
     def test_previous_non_progress_turn_is_not_measured(self):
         _, rec = self.run_hook('好的', [('user', '把这个文件改一下'), ('assistant', '改好了')])
         self.assertEqual(rec, [])
-
-    # 2026-12-07: the line was given 26 times in a week and the skill loaded 0 times; it now asks for the skill first.
-    def test_line_asks_to_load_the_skill_first(self):
-        out, _ = self.run_hook('计划呢', [])
-        ctx = json.loads(out)['hookSpecificOutput']['additionalContext']
-        self.assertTrue(ctx.startswith('这是在问进展。先用 Skill 工具加载 progress-blocks'), ctx)
 
     def test_turn_that_loaded_the_skill_and_opened_the_page(self):
         _, rec = self.run_hook('好的', [('user', '到哪了'), ('tool', ('Skill', {'skill': 'progress-blocks'})),
@@ -156,7 +156,7 @@ class ProgressAskHint(unittest.TestCase):
 
     def test_a_question_that_is_both_is_counted_as_both(self):
         out, rec = self.run_hook('CI 现在怎么样了？', [])
-        self.assertIn('progress-blocks', out)
+        self.assertEqual(out, '')
         self.assertEqual(rec, ['ci-asked', 'progress-asked'])
 
 

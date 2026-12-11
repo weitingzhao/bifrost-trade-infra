@@ -138,6 +138,14 @@ def card_cache(session_id):
     return STATE / ('card-' + hashlib.sha256(session_id.encode()).hexdigest()[:16] + '.json')
 
 
+def page_lines(doc):
+    """The seat's own page on Ops, as the platform names it; none before a release that does."""
+    page = doc.get('page')
+    if not page:
+        return []
+    return [f'我的页：https://ops.bifrost.lan/{page}' + ('（大厅里还没有你的领域，先用自己的 Board）' if doc.get('no_page') else '')]
+
+
 def platform_card(session_id):
     """The seat's card as the platform computes it from infra main, or None. A thread that only receives a
     seat's mail as its liaison does not sit that seat and gets no card from here."""
@@ -162,7 +170,7 @@ def platform_card(session_id):
     if seat.get('title'):
         SEAT_TITLES[session_id] = str(seat['title'])
     roster = doc.get('roster') or {}
-    return '\n'.join(card_lines(seat, card) + [
+    return '\n'.join(card_lines(seat, card) + page_lines(doc) + [
         f"（卡由平台现算：名册 {roster.get('repo', '')}@{str(roster.get('commit', ''))[:8]}，hash {str(doc.get('hash', ''))[:12]}）"])
 
 

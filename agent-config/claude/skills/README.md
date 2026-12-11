@@ -1,6 +1,6 @@
 # Skill 写法标准
 
-管这一层的是 Skill 与钩子线（Bifrost SDK Agent 组）。本页是标准；`agent-config/scripts/check_skills.py` 按 S1–S8 检查，
+管这一层的是 Skill 与钩子线（Bifrost SDK Agent 组）。本页是标准；`agent-config/scripts/check_skills.py` 按 S1–S7 检查，
 `check-governance-consistency.sh` 第 9 节跑它。检查只报不拦（探针，LAW-17 六 1）；改成拦截是改裁判，照 LAW-9 三 交 Owner。
 
 这个目录下每个文件夹是一个 skill（`<名字>/SKILL.md`，可以带附页）。工作区根 `.claude/skills` 是指向这里的符号链接；
@@ -63,11 +63,6 @@ Claude 只凭 description 决定要不要调这个 skill，description 写给「
 
 正文里用反引号写的、看着像平台 MCP 工具的名字（`get_`、`send_`… 开头），要在 bifrost-platform origin/main 的 `api/internal/mcp/tools.json` 里。
 像工具名其实不是的（字段名、浏览器工具、作业名），加进 `check_skills.py` 的 `NOT_TOOLS`，写明是什么。
-
-## S8 块目录
-
-`progress-blocks/catalog.md` 是生成的：从 bifrost-platform origin/main 的 `console/ui-blocks.json` 用 `scripts/ui-blocks/gen_catalog.py --out` 生成，不手改。
-块登记加了块或改了问法（`ask`），目录要跟着重新生成，否则那些问法从 Skill 里找不到块。S8 比的是第一行（生成记号）以外的内容。
 
 ## 改动怎么进
 

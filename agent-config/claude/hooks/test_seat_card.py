@@ -240,6 +240,12 @@ class PlatformCard(unittest.TestCase):
         self.assertIn('  - how', ask)
         self.assertIn('  - no trading', ask)
 
+    def test_the_card_gives_the_seat_its_own_page(self):
+        # m_01M9EMFWD8: the page the platform names; a seat no domain of the lobby names is told so; none, no line.
+        self.assertEqual(self.m.page_lines({'page': '#brief?preset=ci'}), ['我的页：https://ops.bifrost.lan/#brief?preset=ci'])
+        self.assertIn('还没有你的领域', self.m.page_lines({'page': '#brief?preset=plan&line=x1', 'no_page': True})[0])
+        self.assertEqual(self.m.page_lines({}), [])
+
     def test_a_liaison_gets_no_card(self):
         # Control of test_card_comes_from_the_platform: the same answer for a thread that only receives mail.
         from unittest import mock

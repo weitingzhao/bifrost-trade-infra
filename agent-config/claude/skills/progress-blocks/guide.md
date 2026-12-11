@@ -1,4 +1,4 @@
-# progress-blocks 附件：参数、拼法和后备做法（手写；块目录在 catalog.md）
+# progress-blocks 附件：参数、拼法和后备做法
 
 正文（SKILL.md）只留每次都用的部分；这里是用到才读的部分。
 
@@ -15,28 +15,7 @@ https://ops.bifrost.lan/#brief?b=<块,块>&days=<天数>&pipeline=<流水线>&do
 - `view`：怎么画，`table`（默认）、`trend`（按天，每天一根柱）、`share`（各行占总数多少）。整页一个画法；画不了的块保留表格，块下第一行写 `view=…: 原因`。
 - 地址里只能放这几样。数字和文字放不进去，页面不认（只说「有几处没看懂」）。页面顶上一行写这页有几块、哪几块是系统的数、哪几块是 Agent 的话。
 
-块目录在本目录的 `catalog.md`（从平台块登记生成，别手改；改登记再跑 bifrost-platform/scripts/ui-blocks/gen_catalog.py --out）。
-
-常用拼法：
-
-| 被问 | 地址 |
-|---|---|
-| CI 你怎么样了、有什么问题 | `#brief?preset=ci` |
-| 给我看 CI 的趋势 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=trend` |
-| 谁用得多、各占多少 | `#brief?b=services-users,services-tools&view=share` |
-| 昨天 CI 怎么样（每日简报） | `#brief?preset=ci&days=1` |
-| 这周 CI 怎么样、发了几次、卡在哪 | `#brief?preset=ci` |
-| platform 为什么老红 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&pipeline=platform&part=glance,failures` |
-| CI 变慢了吗 | `#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&part=pipelines` |
-| Agent 有哪些服务、用得怎样 | `#brief?b=services,services-tools,services-users` |
-| 新工具到各线了没有 | `#brief?b=services-current` |
-| 进了 main 发没发、到没到 | `#brief?b=services-reach` |
-| 我的计划做了多少、进度怎样 | `#brief?b=line-plan&line=<自己的席位>` |
-| 有没有等我批的、等我回答的 | `#brief?b=needs-owner` |
-| 某条线是不是卡住了 | `#brief?b=line-alive&line=<那条线>` |
-| 哪条线用得多、读得多 | `#brief?b=services-lines,services-users` |
-| 我能自己做什么、什么要出卡 | `#brief?b=services-can&domain=<你的领域>` |
-| 哪些工具没人用 | `#brief?b=services-tools`（排在最后的就是） |
+哪块积木答哪个问题、地址是什么：`find_widgets` 传原话，见 `bifrost-widgets`。
 
 ## 2. 打开
 

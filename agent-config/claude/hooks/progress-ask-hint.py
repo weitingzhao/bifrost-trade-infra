@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-# not-a-wall: LAW-17 六 1; a hint added to the prompt, never a refusal.
-"""UserPromptSubmit probe: a question about progress gets a line pointing at the progress page.
+# not-a-wall: LAW-17 六 1; it counts, and adds nothing to the prompt.
+"""UserPromptSubmit probe: a question about progress is counted, and whether a page answered it.
 
-Asking how things stand, what got done or where something is stuck is what the
-progress-blocks skill answers with a #brief address opened in front of the user;
-nothing triggered the skill but the model matching the question to the skill's
-description, and on 2026-12-05 two lines answered such a question with paragraphs
-instead (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). So:
+On 2026-12-05 two lines answered such a question with paragraphs in place of their
+page (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). What points a question to
+its page is the hook of bifrost-widgets, from the widgets' own questions; this one
+named a skill and an address until 2026-12-11 (m_01M9JFG5B5), and only counts:
 
-- the prompt matches PROGRESS: one line of context names the skill and the address
-  for this seat's own plan, and a hint 'progress-asked' is recorded;
+- the prompt matches PROGRESS and is no letter (PROGRESS_MAX): 'progress-asked';
 - the turn before, if its prompt matched, is measured: its reply named a #brief
   address ('progress-reply-brief') or did not ('progress-reply-no-brief').
   The same turn also says what it reached for first: a block ('progress-read-block-first': get_brief,
@@ -21,16 +19,10 @@ instead (ISSUE-2 reading; UI chief's letter, 10-cockpit/S7). So:
   Opening the page counts as naming it (a browser tool's URL with #brief?), and a
   turn that loaded the skill also records 'progress-reply-skill'.
 
-A question about CI (CI_ASK: a short prompt naming CI, 流水线 or 成功率 beside a question word) is only counted:
-'ci-asked', and for the turn before 'ci-reply-brief' or 'ci-reply-no-brief', judged as a progress reply is. It adds
-no line to the prompt and changes no progress record; a prompt that is both is counted as both
+A question about CI (CI_ASK: a short prompt naming CI, 流水线 or 成功率 beside a question word) is counted:
+'ci-asked', and for the turn before 'ci-reply-brief' or 'ci-reply-no-brief', judged as a progress reply is. It
+changes no progress record; a prompt that is both is counted as both
 (m_01M9DXP87N52FRWJDPMV6GH8MG).
-
-On 2026-12-07 the line had been given 26 times in a week and the skill was loaded
-0 times (skill_calls); over every session's transcripts of the 8 days before, 27 of
-346 progress questions got a page and 3 loaded the skill. The line was a paragraph
-of how-to that a reply could take or leave, so it now asks for one thing first: load
-the skill (8-6-station-brief, the plan page's Served-by row).
 
 Records go through seat-card.record_hint (POST /api/v1/bus/guard-hints). Any
 failure is silent; the whole hook keeps under a probe's five seconds.
@@ -51,6 +43,9 @@ CI_ASK = re.compile(
     r'(?:(?<![A-Za-z])CI(?:\s*/\s*CD|CD)?(?![A-Za-z])|流水线|成功率)[^，。！？,!?\n]{0,20}'
     r'(?:怎么样|如何|有什么(?:特别|问题|异常)|有没有(?:问题|异常)|好不好|哪里失败|失败在哪|为什么(?:失败|慢|红)|趋势|多久|多少)')
 CI_ASK_MAX = 80
+# What is longer is a letter, a summary or a page pasted in that says one of the words, not a question: over the 7 days
+# to 2026-12-10, 84 of the 141 prompts that matched were over 2000 characters, and none was between 600 and 2000.
+PROGRESS_MAX = 600
 BRIEF = re.compile(r'#brief\?')
 BLOCK_TOOLS = ('get_brief', 'get_ui_blocks')
 SCAN_TOOLS = ('Grep', 'Glob', 'Read')
@@ -129,18 +124,13 @@ def read_kind(name, inp):
 
 
 def asks_progress(text):
-    return bool(text) and bool(PROGRESS.search(text))
+    t = (text or '').strip()
+    return len(t) <= PROGRESS_MAX and bool(PROGRESS.search(t))
 
 
 def asks_ci(text):
     t = (text or '').strip()
     return len(t) <= CI_ASK_MAX and bool(CI_ASK.search(t))
-
-
-def hint_line(seat_id):
-    line = seat_id or '<自己的席位>'
-    return ('这是在问进展。先用 Skill 工具加载 ' + SKILL + '，照它答：打开 https://ops.bifrost.lan/#brief?b=line-plan&line=' + line +
-            '（问别的线、CI、等 Owner 的，换它说的块），切到用户眼前，对话里一行指路，不写段落。')
 
 
 def main():
@@ -166,15 +156,6 @@ def main():
         card.record_hint('ci-asked', sid)
     if not asks_progress(payload.get('prompt') or ''):
         return
-    seat = None
-    if card and sid:
-        try:
-            seat = card.seat_for(sid)
-        except Exception:
-            seat = None
-    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit',
-                                             'additionalContext': hint_line(seat or '')}},
-                     ensure_ascii=False))
     if card and sid:
         card.record_hint('progress-asked', sid)
 

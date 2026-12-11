@@ -4,12 +4,12 @@ description: >-
   地图（0.2，席位 0-2-catalog）的只读读数：某个路径、包、工作负载归谁，图外有什么，系统有哪几类东西，各领域的灯。
   Use when asked 「这个归谁」「图外有什么」「地图怎么样」「有哪些类」「领域健康吗」「哪些工具没人认领」, before judging whether a path,
   package or workload is on the map, or when calling get_owner, get_unperceived, get_catalog_index, get_domain_status or get_domain.
-  要改的文件归谁、能不能改见 boundary-check；全系统的 API、工具和耦合体检见 system-structure；地图块的地址和别的线的块见 progress-blocks。 版本 v1 12-08
+  要改的文件归谁、能不能改见 boundary-check；全系统的 API、工具和耦合体检见 system-structure；地图块的地址和别的线的块见 bifrost-widgets。 版本 v2 12-11
 ---
 
 # 地图读数（只读）
 
-版本 v1 12-08。简介末尾的记号和这里不同，就重新调一次这个 Skill。
+版本 v2 12-11。简介末尾的记号和这里不同，就重新调一次这个 Skill。
 
 地图是系统的户籍：每样东西只属于一个领域，状态由机器算。本 Skill 只教怎么读，不改任何东西。
 
@@ -32,9 +32,9 @@ description: >-
 
 | 想看 | 地址 / 调用 |
 |---|---|
-| 地图整组卡片（人看） | `#brief?preset=map&line=0-2-catalog` |
-| 同一组卡片并在原地展开 1～2 张的详情 | `#brief?preset=map&line=0-2-catalog&open=map-domains,map-checks`（open 最多两个块名，按打开顺序） |
-| Agent 读同样的内容 | 上面任一地址加 `&as=text`，或 `get_brief(b=<块名>)` / `get_brief(preset=map)` |
+| 地图怎么样，五类一页（人看） | `#brief?preset=map`；只看一类加 `&lead=now`、`health`、`build`、`debt` 或 `history` |
+| 只看其中几块 | `#brief?preset=map&w=map-domains,map-checks` |
+| Agent 读同样的内容 | 上面任一地址加 `&as=text`，或 `get_brief(b=<块名>)` / `get_brief(preset=map, lead=health)` |
 | 单个块的整页详情 | `#brief?b=<块名>&line=0-2-catalog` |
 
 地图组的块：`map-conclusion`（结论）、`map-off-map`（图外明细）、`map-domains`（领域灯）、`map-agent-services`（按领域的 MCP/Skill）、`map-checks`（类对账）、`map-inventory`（按仓库覆盖）。
