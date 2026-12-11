@@ -19,9 +19,9 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: lobby
-          # bifrost-lobby:59d640afc33a84d7f707bca468a4c6d89ddd8763, by digest at the registry's NodePort
+          # bifrost-lobby:e573f68bf7c4c0f6d305fa6f273385ad80ba19b4, by digest at the registry's NodePort
           # as the platform's own images (the node's kubelet cannot resolve registry.cicd.svc.cluster.local).
-          image: 192.168.10.73:30500/bifrost-lobby@sha256:e6c166e0ad46ab0715ea702a13ad2e25fd8a35a1b90dd411254d06997306e7a9
+          image: 192.168.10.73:30500/bifrost-lobby@sha256:86e7204173ecc3bc0a08f14d519092414d5f6981591de5d9c429268f642aa49c
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8080}]
           readinessProbe: {httpGet: {path: /lobby/, port: http}, periodSeconds: 10}
