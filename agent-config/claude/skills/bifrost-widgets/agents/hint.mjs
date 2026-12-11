@@ -116,9 +116,10 @@ const plainOf = (w) => {
 const hintOf = (found) => found.length ? `${found.length === 1 ? "A widget answers" : "Widgets answer"} this:
 ${found.map((w) => `- ${plainOf(w)}`).join("\n")}` : null;
 try {
-  const { prompt } = JSON.parse(readFileSync(0, "utf8"));
+  const typed = JSON.parse(readFileSync(0, "utf8")).prompt;
+  const prompt = typeof typed === "string" ? typed.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim() : typed;
   const { default: system } = await import(process.env.WIDGETS_SYSTEM ?? "./system.mjs");
-  const said2 = typeof prompt === "string" && prompt.length <= 4e3 && !/^\s*(?:<[a-z]|\[SYSTEM)/.test(prompt);
+  const said2 = typeof prompt === "string" && prompt !== "" && prompt.length <= 4e3 && !/^\s*(?:<[a-z]|\[SYSTEM)/.test(prompt);
   const list = said2 ? await system.list().catch(() => null) : [];
   if (!list || system.stood) spawn(process.execPath, [join(fileURLToPath(import.meta.url), "../catalog.mjs")], { detached: true, stdio: "ignore" }).on("error", () => {
   }).unref();

@@ -69,6 +69,12 @@ class ProgressAskHint(unittest.TestCase):
         self.assertEqual(self.run_hook('好的', [('user', long), ('assistant', '收到')])[1], [])
         self.assertEqual(self.run_hook('好的', [('user', long[:hint.PROGRESS_MAX]), ('assistant', '收到')])[1], ['progress-reply-no-brief'])
 
+    # 2026-12-11: the host's reminder rides before what was typed, in the hook's own prompt too (sdk-audit).
+    def test_a_question_after_a_long_reminder_is_counted(self):
+        reminder = '<system-reminder>\n' + '注' * hint.PROGRESS_MAX + '\n</system-reminder>\n'
+        self.assertEqual(self.run_hook(reminder + '怎么样了？', []), ('', ['progress-asked']))
+        self.assertEqual(self.run_hook(reminder, []), ('', []))
+
     # 2026-12-05: a bare 「怎么样了？」 asked of the station line got no hint (the pattern wanted
     # 现在/目前/最近 before it), so the station-hints block counted 0 for a real progress question.
     def test_bare_how_is_it_going_is_counted(self):

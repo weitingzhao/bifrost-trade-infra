@@ -124,12 +124,13 @@ def read_kind(name, inp):
 
 
 def asks_progress(text):
-    t = (text or '').strip()
+    # The hook's own prompt carries the host's reminders too: what is left is measured (2026-12-11).
+    t = REMINDER.sub('', text or '').strip()
     return len(t) <= PROGRESS_MAX and bool(PROGRESS.search(t))
 
 
 def asks_ci(text):
-    t = (text or '').strip()
+    t = REMINDER.sub('', text or '').strip()
     return len(t) <= CI_ASK_MAX and bool(CI_ASK.search(t))
 
 
