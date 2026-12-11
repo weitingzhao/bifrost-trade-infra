@@ -76,3 +76,8 @@ labels:
   - pairs:
       bifrost.io/environment: platform-stg
     includeSelectors: false
+
+# For minutes: the Console's server away, the Lobby tried without it (m_01M9H1VK8D, sign 1). Taken back next.
+replicas:
+  - name: platform-console
+    count: 0
