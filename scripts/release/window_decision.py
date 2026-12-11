@@ -30,6 +30,8 @@ TRADE_PIPELINES = {
     "bifrost-deliver-prod": TRADE_REPOS,
     "bifrost-deliver-platform": frozenset({"bifrost-platform", "bifrost-ui"}),
     "bifrost-deliver-platform-prod": frozenset({"bifrost-platform", "bifrost-ui"}),
+    # The Lobby image builds from bifrost-platform: it goes in a platform window.
+    "bifrost-build-lobby": frozenset({"bifrost-platform", "bifrost-ui"}),
 }
 
 MUST_HOLD = frozenset(GUARDED)
