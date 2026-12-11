@@ -1,4 +1,4 @@
-# Build the Lobby's image, an application of its own (bifrost-platform console/lobby/Dockerfile), and push it to the
+# Build the Lobby's image, an application of its own (bifrost-platform lobby/Dockerfile), and push it to the
 # in-cluster registry. It deploys nothing: k8s/overlays/platform-{stg,prod}/lobby.yaml pin the digest it results in.
 #
 # No release window: the image is under its own commit, so a run replaces nothing that runs.

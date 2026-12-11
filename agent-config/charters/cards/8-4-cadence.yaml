@@ -8,7 +8,7 @@ uses:
   - 只读系统数据：台账读口（GET /api/v1/agentrt/ledger/lines、/lines/<line>、/ledger/debt；MCP get_ledger、get_ledger_entry、save_ledger_snapshot）、审计结论（目标和条目的 evidence kind audit、audit_conclusions）、审批卡和问题（list_requests、list_questions）、读数（get_evaluation_readings）
   - 地图条目：config/domain-ownership.json 里 approvals（台账、审批卡）和 coordination 两个领域的 contracts、events、shared_storage
 owns:
-  - 计划和台账的块（Board，preset=plan 和 b=plan-*、line-plan、lines-*）：页面版和 as=text 版，按 widget 标准（S 必有）自己写、自己测、自己发；文件在 bifrost-platform console/src/pages/brief/ 的 planCards.ts、PlanDrawing.tsx、PlanCardsView.tsx、planView.ts、planRounds.ts、lineBlocks.ts、linesBlocks.ts 和对应 __tests__
+  - 计划和台账的块（Board，preset=plan 和 b=plan-*、line-plan、lines-*）：页面版和 as=text 版，按 widget 标准（S 必有）自己写、自己测、自己发；文件在 bifrost-platform lobby/src/pages/brief/ 的 planCards.ts、PlanDrawing.tsx、PlanCardsView.tsx、planView.ts、planRounds.ts、lineBlocks.ts、linesBlocks.ts 和对应 __tests__
   - 审批卡的块（等 Owner 的卡和问题、卡的去向）：现有的在 Board 的 plan-needs-you，单独的块待建
   - Skill 里讲计划和台账的说法（line-owner-loop、progress-blocks 的计划部分）：本线出内容，11-station 落笔
   - 计划工具：计划类 Skill 的内容、计划的 MCP 工具怎么呈现（只管让计划看得见、写得进，不替谁定计划）

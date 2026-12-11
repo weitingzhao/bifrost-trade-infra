@@ -9,7 +9,7 @@ uses:
   - 地图条目：config/domain-ownership.json 里 foundation 和 assembly 两个领域
 owns:
   - "块 foundation-conclusion、foundation-walls 和 #brief?preset=foundation（页面版和 as=text 版）；长期归本线，不在做完后交还"
-  - 这些块的页面代码：bifrost-platform console/src/pages/brief/foundationBlocks.ts 和 __tests__/foundationBlocks.test.ts
+  - 这些块的页面代码：bifrost-platform lobby/src/pages/brief/foundationBlocks.ts 和 __tests__/foundationBlocks.test.ts
   - Skill 里讲底座的说法（问法对哪个地址）；草稿先请 0-foundation-decouple 确认
   - 缺的读口向 0-foundation-decouple 或 0-2-catalog 提需求，不自己另算
 promises:

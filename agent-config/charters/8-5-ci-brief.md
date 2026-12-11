@@ -13,7 +13,7 @@ Owner 12-06 晚定的结构（owner_said，会话 local_716b8924）：线＝一�
 
 一件事：有人问 CI 怎么样（昨天、这周、哪里失败、有没有特别的问题、趋势），Agent 不抄数、不自己写一段，打开系统出的标准块给他看，一页答得上。具体是：
 
-- CI 的块和整页怎么画、答哪个问题：`ci-highlights`、`ci-runs`、`ci-duration`、`ci-queue`、`ci-failures`、`services-reach` 在 CI 页上的用法，CI 整页的六节（glance、worse、pipelines、trend、flow、failures）。代码在 `bifrost-platform/console/src/pages/brief/`（`ciPage.ts`、`CiDrawing.tsx`），块登记里 ci-* 这几行。
+- CI 的块和整页怎么画、答哪个问题：`ci-highlights`、`ci-runs`、`ci-duration`、`ci-queue`、`ci-failures`、`services-reach` 在 CI 页上的用法，CI 整页的六节（glance、worse、pipelines、trend、flow、failures）。代码在 `bifrost-platform/lobby/src/pages/brief/`（`ciPage.ts`、`CiDrawing.tsx`），块登记里 ci-* 这几行。
 - Skill `progress-blocks` 里讲 CI 的那部分说法：问法对哪个地址、Agent 被问到时怎么答、原因怎么交文字块。
 - 打分卡：答对率、零读取率、Owner 追问、三种宽度看不懂的条数、首读时间、Skill 地址落旧样子的条数（见第 4 节）。
 
@@ -54,4 +54,4 @@ Owner 12-06 晚定的结构（owner_said，会话 local_716b8924）：线＝一�
 
 - 3-4-verify-release-ci：见第 2 节。
 - 8-4-cadence：页面结构（当前这一批、Backlog、打分卡）对齐；CI 页和计划页的「节」是同一种积木。
-- 10-cockpit / ui-console：`console/src/pages/brief/` 是共用目录。CI 块文件（`CiDrawing.tsx`、`ci*.ts`、`__tests__/ci*.test.ts`）由本线自己写、自己测、自己发（Owner 12-08，owner_said 26c903d4：各线写自己的页面代码，免得 ui-console 成为瓶颈）；公用外壳（`BriefPage.tsx`、`BriefHead.tsx`、`cards/`、`briefSpec.ts`）由 ui-console 管，要改先找 roster:ui-console。
+- 10-cockpit / ui-console：`lobby/src/pages/brief/` 是共用目录。CI 块文件（`CiDrawing.tsx`、`ci*.ts`、`__tests__/ci*.test.ts`）由本线自己写、自己测、自己发（Owner 12-08，owner_said 26c903d4：各线写自己的页面代码，免得 ui-console 成为瓶颈）；公用外壳（`BriefPage.tsx`、`BriefHead.tsx`、`cards/`、`briefSpec.ts`）由 ui-console 管，要改先找 roster:ui-console。

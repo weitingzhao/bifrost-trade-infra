@@ -8,7 +8,7 @@ serves: Base · Compute 算力（6-compute）是客户；看数的是 Owner、�
 contract: 只读 6-compute 的读口：GET /api/v1/telemetry/overview?group=compute，以及地图 config/domain-ownership.json 里 compute 领域的条目
 owns:
   - "算力的块（页面版和 as=text 版）：compute-conclusion、compute-pressure、compute-room、compute-disks、compute-homes、compute-gpu 和 #brief?preset=compute；长期归本线，不在做完后交还"
-  - 这些块的页面代码：bifrost-platform console/src/pages/brief/computeBlocks.ts 和 __tests__/compute.test.ts，自己写、自己测
+  - 这些块的页面代码：bifrost-platform lobby/src/pages/brief/computeBlocks.ts 和 __tests__/compute.test.ts，自己写、自己测
   - Skill 里讲算力的说法（问法对哪个地址、被问到怎么答）；草稿先请 6-compute 确认，再放进 agent-config/claude/skills
   - 打分卡：问算力的问题时，没有块可给、要读代码或直接查 Prometheus 才答得上的比例（仿 progress-blocks S3），记在台账 line=sdk-compute-ui
 promises:
