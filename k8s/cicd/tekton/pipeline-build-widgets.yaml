@@ -1,6 +1,6 @@
 # Build Bifrost's plug-in for the SDK (the Lobby: repository bifrost-platform-widgets, its Dockerfile at the root)
 # and push the image to the in-cluster registry. It deploys nothing: k8s/overlays/platform-{stg,prod}/lobby.yaml pin
-# the digest it results in, as for bifrost-build-lobby before it.
+# the digest it results in (it replaced bifrost-build-lobby, which built bifrost-platform lobby/, 2026-12-12).
 #
 # No release window, and the platform's window does not hold it (2026-12-12, task m_01M9MP6SS5W2KF9FWXZPY92X7G: the
 # Lobby is released on its own and never waits on the platform's release): the image is under its own commit, so a
