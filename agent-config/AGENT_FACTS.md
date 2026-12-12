@@ -71,7 +71,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 
 ---
 
-## 2. 活跃 Repo 清单（16 个，另列 6 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
+## 2. 活跃 Repo 清单（17 个，另列 6 个已归档；唯一名单是 infra `k8s/cicd/repositories.yaml`，本表由 `scripts/check_repo_registry.py` 对齐）
 
 | Repo | 包名 / 语言 | 域 | 备注 |
 |------|------------|----|------|
@@ -96,6 +96,7 @@ Trade 页面经 Ask Copilot 读 Research 后端（Positions / Instances / Live 3
 | `bifrost-hello-charts` | — | **已归档** | 只读 |
 | `bifrost-stranger-trial` | — | **已归档** | 只读 |
 | `bifrost-sdk` | — | 共享 | The engine behind the Lobby: a page of any system's widgets, read by people on the page and by agents in words；私有 |
+| `bifrost-platform-widgets` | — | 共享 | The Lobby: Bifrost's widgets, each a question and the numbers that answer it, moved out of bifrost-platform/lobby/；私有 |
 | `bifrost-analytics` | — | **已归档** | 见 §4 |
 
 非 repo 目录：`Research-workspace/`（分析案例草稿）。PG dump 不放工作区，在 `~/bifrost-backups/`（10-06 起）。
