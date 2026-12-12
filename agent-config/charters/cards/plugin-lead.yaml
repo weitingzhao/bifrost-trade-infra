@@ -3,6 +3,7 @@ as_of: 2026-12-12
 laws: [LAW-5 ownership, LAW-10 领域只通过合约说话, LAW-17 六 探针只记不拦, D10]
 owns:
   - 仓库 bifrost-platform-widgets（Bifrost 的插件，12-12 从 bifrost-platform/lobby/ 搬出）：宿主配置、ui-blocks.json、面板插件、主题、brief 块、测试、Dockerfile、CI 文件和代码健康度基线
+    （除了 SDK 外壳的四样，搬进 bifrost-sdk 之前仍归 sdk-widget-shell、它合入前先告诉本线：src/pages/brief/BRIEF-SPEC.md、src/pages/brief/cards/、src/pages/brief/BriefHead.tsx、src/pages/brief/brief.css；与 sdk-widget-shell 12-12 对定，m_01M9NJ6WM5）
   - 各领域按 SDK 标准接进插件的先后和进度：先地图，再 CI/CD，再按 Lobby 的 Mend first 和分数逐个领域
   - 秘书 ui-chief 下面 8 个领域线程的方向和验收（Map、CI/CD、Planning、Station、Compute、Bus、Govern、Foundation）；秘书收进展、每天两次汇总给本线
 promises:
