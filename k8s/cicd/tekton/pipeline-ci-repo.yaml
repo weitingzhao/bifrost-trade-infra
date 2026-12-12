@@ -1,7 +1,8 @@
 # The one CI every repository the factory creates runs (bifrost-repo-factory; task
 # m_01M9GD5WA3VR573WBAQW7FFA0G, 2026-12-10): no Tekton object is added for a new repository.
 # The repository is a Node package and its package.json declares the tests: npm ci, then its
-# scripts typecheck, test and build, each of which it must have. No image is built. The test step
+# scripts typecheck, test and build, each of which it must have. bifrost-ui's main is cloned
+# beside it (../bifrost-ui), for a package that takes @bifrost/ui from there. No image is built. The test step
 # runs the repository's own code, so it gets no Secret and no service account token; the clone
 # before it reads Gitea with the reader account, as every CI's clone does.
 #
@@ -56,8 +57,25 @@ spec:
       workspaces:
         - name: output
           workspace: source
+    # bifrost-ui's main beside the repository, as at the workspace root: a package may take @bifrost/ui as
+    # file:../bifrost-ui (bifrost-platform-widgets, 2026-12-12, task m_01M9MP6SS5W2KF9FWXZPY92X7G).
+    - name: clone-ui
+      runAfter: [freeze-check]
+      taskRef:
+        kind: Task
+        name: bifrost-git-clone-gitea
+      params:
+        - name: url
+          value: $(params.giteaBase)/bifrost-ui.git
+        - name: revision
+          value: main
+        - name: subdir
+          value: bifrost-ui
+      workspaces:
+        - name: output
+          workspace: source
     - name: test
-      runAfter: [clone]
+      runAfter: [clone, clone-ui]
       timeout: 20m0s
       workspaces:
         - name: source
