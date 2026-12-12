@@ -33,6 +33,18 @@ lanes:
         deployments:
           - namespace: plugin-flex-query
             name: flex-query-api
+  # The Lobby (bifrost-platform-widgets): bifrost-build-widgets builds it (lane widgets); a pin in
+  # infra k8s/overlays/platform-{stg,prod}/lobby.yaml deploys it (2026-12-12, 3-4/I113).
+  - lane: widgets
+    envs:
+      - env: stg
+        deployments:
+          - namespace: bifrost-platform-stg
+            name: lobby
+      - env: prod
+        deployments:
+          - namespace: bifrost-platform-prod
+            name: lobby
   - lane: agent
     envs:
       - env: prod
