@@ -352,9 +352,9 @@ fi
 # exemption: a new honest hit is paid for by removing one elsewhere, and raising
 # the baseline is the Owner's. Rules: ops-hardcoded-facts.awk.
 if want bifrost-platform; then
-ops_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'lobby/src/*.ts' 'lobby/src/*.tsx' 'api/internal/*.go' \
+ops_files="$(tracked bifrost-platform 'console/src/*.ts' 'console/src/*.tsx' 'api/internal/*.go' \
   ':(exclude)*_test.go' ':(exclude)*.test.ts' ':(exclude)*.test.tsx' ':(exclude)*.spec.ts' ':(exclude)*.spec.tsx' \
-  ':(exclude)*/testdata/*' ':(exclude)*/__fixtures__/*' ':(exclude)*/__tests__/*' ':(exclude)console/src/test/*' ':(exclude)lobby/src/test/*' \
+  ':(exclude)*/testdata/*' ':(exclude)*/__fixtures__/*' ':(exclude)*/__tests__/*' ':(exclude)console/src/test/*' \
   ':(exclude,icase)*fixture*' ':(exclude)*/agentrttest/*' ':(exclude)*/rptest/*')"
 ops_facts="$(cd "$ROOT/bifrost-platform" && xargs -0 awk -f "$SCRIPT_DIR/ops-hardcoded-facts.awk" < "$ops_files")"
 ops_facts_n=$(printf '%s' "$ops_facts" | grep -c . || true)
@@ -365,15 +365,15 @@ add_metric code.ops-hardcoded-facts.rocket "hard-coded facts in Ops source" rock
 fi
 
 # ---------------------------------------------------------------- metric 6
-# Raw colours in the Console's and the Lobby's source: a hex colour, an rgb()/hsl() literal or a Tailwind palette class
+# Raw colours in the Console's source: a hex colour, an rgb()/hsl() literal or a Tailwind palette class
 # used where a colour token belongs. A CSS custom property definition is the token itself and is not
 # counted; comments and test code are not. A new raw colour is paid for by moving one to a token.
 # Rules: ops-raw-colours.awk.
 if want bifrost-platform; then
-# Two lists, the Console's and the Lobby's, each with its folder in every exclude: with all includes under one
-# directory, git ignores an exclude written without it and lists nothing.
+# The folder is in every exclude: with all includes under one directory, git ignores an exclude written
+# without it and lists nothing. The Lobby left bifrost-platform on 2026-12-12 (bifrost-platform-widgets).
 colour_files="$(mktemp "$scan_temp/colours.XXXXXX")"
-for app in console lobby; do
+for app in console; do
   cat -- "$(tracked bifrost-platform "$app/src/*.ts" "$app/src/*.tsx" "$app/src/*.css" \
     ":(exclude)$app/src/*.test.ts" ":(exclude)$app/src/*.test.tsx" ":(exclude)$app/src/*.spec.ts" \
     ":(exclude)$app/src/*.spec.tsx" ":(exclude)$app/src/*/__fixtures__/*" ":(exclude)$app/src/*/__tests__/*" \
