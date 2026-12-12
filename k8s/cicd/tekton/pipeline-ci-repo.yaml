@@ -99,6 +99,12 @@ spec:
             script: |
               #!/bin/sh
               set -eu
+              # bifrost-ui installed (and built by its own prepare) first: npm 10 runs a file:
+              # dependency's prepare during the repository's npm ci even with ignore-scripts, and
+              # without bifrost-ui's own packages that fails (ci-repo-2lfss, 2026-12-12).
+              if [ -f ../bifrost-ui/package.json ] && grep -q '"file:../bifrost-ui"' package.json; then
+                (cd ../bifrost-ui && npm ci --no-audit --no-fund)
+              fi
               npm ci --no-audit --no-fund
               npm run typecheck
               npm test
