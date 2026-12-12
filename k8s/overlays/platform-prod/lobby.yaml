@@ -1,5 +1,5 @@
 # The Lobby in bifrost-platform-prod: an application of its own, at /lobby/ of the host: the SDK (bifrost-sdk) started with
-# Bifrost's folder (bifrost-platform lobby/; built by the pipeline bifrost-build-lobby). It passes the platform's
+# Bifrost's folder (the repository bifrost-platform-widgets; built by the pipeline bifrost-build-widgets). It passes the platform's
 # API on itself and keeps what is its own itself, so it opens with the Console and the platform down. A release of it is
 # the image line below. One copy: what it keeps is files. No ServiceAccount token, no RBAC, no Secret: it forwards the
 # viewer's own sign-in.
@@ -20,12 +20,12 @@ spec:
       priorityClassName: bifrost-default-nonpreempting
       containers:
         - name: lobby
-          # bifrost-lobby:15fae082dd7ea5c18a63365ac02241abbad3541e, by digest at the registry's NodePort
-          # as the platform's own images (the node's kubelet cannot resolve registry.cicd.svc.cluster.local).
-          image: 192.168.10.73:30500/bifrost-lobby@sha256:cfdf90aabd2484dbe5cbb4f2f66482b4b51a118bbbf726d2585e5865a160d8c9
+          # bifrost-platform-widgets:7b37c2a97afc81b88547d1e17777262e6bf76d15 (bifrost-ui e82f463f), by digest at the
+          # registry's NodePort as the platform's own images (the node's kubelet cannot resolve registry.cicd.svc.cluster.local).
+          image: 192.168.10.73:30500/bifrost-platform-widgets@sha256:731e644db7cc866c45c741ab72f5bf08dc11ca6ca177eed3aa2345db955d1f63
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8080}]
-          # Its two sources (bifrost-platform lobby/system.ts).
+          # Its two sources (bifrost-platform-widgets system.ts).
           env: [{name: PLATFORM_API, value: "http://platform-api:8780"}, {name: UI_ENGINE, value: "http://ui-engine:8796"}]
           volumeMounts: [{name: keep, mountPath: /keep}]
           readinessProbe: {httpGet: {path: /lobby/, port: http}, periodSeconds: 10}
