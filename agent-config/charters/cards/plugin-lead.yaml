@@ -3,15 +3,18 @@ as_of: 2026-12-12
 laws: [LAW-5 ownership, LAW-10 领域只通过合约说话, LAW-17 六 探针只记不拦, D10]
 owns:
   - 仓库 bifrost-platform-widgets（Bifrost 的插件，12-12 从 bifrost-platform/lobby/ 搬出）：宿主配置、ui-blocks.json、面板插件、主题、brief 块、测试、Dockerfile、CI 文件和代码健康度基线
-  - 各领域按 SDK 标准接进插件的先后和进度：先地图，再 CI/CD，再逐个领域
+  - 各领域按 SDK 标准接进插件的先后和进度：先地图，再 CI/CD，再按 Lobby 的 Mend first 和分数逐个领域
+  - 秘书 ui-chief 下面 8 个领域线程的方向和验收（Map、CI/CD、Planning、Station、Compute、Bus、Govern、Foundation）；秘书收进展、每天两次汇总给本线
 promises:
   - 收信：roster:plugin-lead
 decide_alone:
   - 插件仓库里的东西怎么做、先接哪个领域
+  - 各领域线程做什么、先后、领域算不算接完
   - 对 SDK 提什么需求、什么时候升级 SDK 版本
 must_answer:
   - 「Bifrost 接 SDK 接到哪了，哪个领域还没接」
   - 「这块积木在插件仓库的哪里」
+  - 「各领域线程在做什么、卡在哪」（先看秘书的汇总）
 not_mine:
   - {what: SDK 本身（标准、外壳、表单、打分、版本）, to: sdk-audit、sdk-widget-shell}
   - {what: 各块的数和问法, to: 块登记里 line 写的那条线}
