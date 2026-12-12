@@ -5,7 +5,7 @@
 出处一栏只写文件或缩写，不写行号（行号一改就错）。【推】= 推断，没在出处里读到原句；【冲突】= 两处出处说法不一致。每条线核对、改自己那几行。
 
 缩写（下面的出处一栏用）：
-- `infra:` = bifrost-trade-infra，`plat:` = bifrost-platform，都指 origin/main
+- `infra:` = bifrost-trade-infra，`plat:` = bifrost-platform，`wid:` = bifrost-platform-widgets，都指 origin/main
 - `CAT` = `plat:api/internal/actions/catalog.go`（动作 ID 和级别 B/C/D/X）
 - `MCP` = `plat:mcp/platform/src/index.ts`（MCP 工具注册处）；`MSG` = 同目录 `registerMessages.ts`；`QST` = `registerQuestions.ts`；`PLI` = `registerPlanImport.ts`
 - `DOM` = `plat:config/domain-ownership.json`（领域合约）
@@ -120,7 +120,7 @@
 | 查一个提交是谁改的、落地没有 | 2-lineage | `get_commit_lineage`；`git log --all --grep='Claude-Session: local_…'`；按 `Change-Id` 判落地，不按标题 | — | `MCP`、`CM` §5「提交血缘」、`CARD/2-lineage.yaml` |
 | 「X 归谁」、新包要加归属行 | 0-2-catalog | `get_owner`（repo、path，可带 domain）或 `GET /api/v1/catalog/owner?repo=&path=`；没主的路径给出可粘贴的那一行 | 和改动放同一个提交 | `infra:scripts/landing/admission.yaml`、`CH/0-2-catalog.md` |
 | 按事找该用哪个工具 | 0-2-catalog | 找工具用 `find_capability`；领域 `self` 指向的 admission.yaml 由读口 `/api/v1/catalog/domain?task=` 给出去 | 现在有自我说明的：verification 和 delivery（合入，共用 CI 那份）、station（领活） | MCP `find_capability`、`infra:scripts/station/README.md` |
-| 全系统有哪些 API 路由、MCP 工具、动作，领域之间耦合多少，高内聚低耦合做到没有 | 0-2-catalog（数）、SDK · Widget 外壳（块） | `get_brief` `b=line-capabilities`：不带 line 是全部线，`scope=domains` 按领域加耦合，`scope=area-<区域>` 一个区域，`line=<席位 id>` 逐项 | 先读块再扫仓库；怎么判见 skill `system-structure` | `plat:lobby/src/pages/brief/capabilityBlocks.ts` |
+| 全系统有哪些 API 路由、MCP 工具、动作，领域之间耦合多少，高内聚低耦合做到没有 | 0-2-catalog（数）、SDK · Widget 外壳（块） | `get_brief` `b=line-capabilities`：不带 line 是全部线，`scope=domains` 按领域加耦合，`scope=area-<区域>` 一个区域，`line=<席位 id>` 逐项 | 先读块再扫仓库；怎么判见 skill `system-structure` | `wid:src/pages/brief/capabilityBlocks.ts` |
 | 新建仓库、建一个仓库、改仓库的用途或归属、退役（归档、删掉）仓库、仓库建好没有 | 0-foundation-decouple | 先 `check_repository`（只查，不动东西，说清哪里不行、怎么改），再 `request_repository`（op：add、change、retire），约 5 分钟后用 `check_repository` 看到 ready，照 `clone` 的地址克隆 | 名字 `bifrost-` 开头；只建私有的；公开到 GitHub、真删除要 Owner 的卡；还有人用的退役不了 | `infra:scripts/cicd/repo_factory.py` |
 | 某领域有什么、开放什么、健康吗；图外有什么；某包、某仓库谁在用 | 0-2-catalog | `get_domain`、`get_domain_status`、`get_catalog_index`、`get_unperceived`、`get_package_users`、`get_repo_users`（clone、build、governance、cluster-object 四种，退役仓库也查） | 读口不在请求时列集群；status 里另有 daily（每天一个点）和 criteria（完成标准计数） | MCP 同名工具、`CARD/0-2-catalog.yaml` |
 | 哪个线程坐在哪个领域、哪个席位；名册原样、身份卡 | 0-2-catalog | `get_seats` 或 `GET /api/v1/catalog/seats`（名册五段原样加 cards，数据是工坊的 `seats.yaml`，地图每 10 分钟存一份） | 名册改了，下一轮扫描就跟着变 | `plat` 3f804e06、f2744415 |

@@ -16,7 +16,7 @@
 customer: 11-station（工坊，服务台）
 builds:
   - 工坊页 #brief?preset=station&line=11-station 和 station-* 块，每块两版（页面版 + get_brief / as=text 版）
-  - 页头 Served-by 行和 station preset 的 serves 登记（lobby/ui-blocks.json）
+  - 页头 Served-by 行和 station preset 的 serves 登记（bifrost-platform-widgets 的 ui-blocks.json）
   - Skill 里「问工坊给哪页」的说法（内容由本线定，草稿先请 11-station 确认，再放进 agent-config/claude/skills）
   - 读口缺什么时提的需求（发给 11-station 或算这个数的线，由它们来加）
 reads:

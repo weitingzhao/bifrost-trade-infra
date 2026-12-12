@@ -12,7 +12,7 @@
 
 ## Brief 是什么
 
-Bifrost SDK · Brief：广场 → summary → widget 三层，积木登记过、数从系统读；agent 按问题挑积木拼给人看，同一块积木人看页面、agent 读文字（get_brief），不扫代码（owner_said 27239825）。规范原文 `bifrost-platform/lobby/src/pages/brief/BRIEF-SPEC.md`。
+Bifrost SDK · Brief：广场 → summary → widget 三层，积木登记过、数从系统读；agent 按问题挑积木拼给人看，同一块积木人看页面、agent 读文字（get_brief），不扫代码（owner_said 27239825）。规范原文 `bifrost-platform-widgets/src/pages/brief/BRIEF-SPEC.md`。
 
 ## 分工（SDK 秘书 12-08 定案）
 

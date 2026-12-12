@@ -10,7 +10,7 @@ uses:
 owns:
   - map-* 块（map-conclusion、map-off-map、map-domains、map-agent-services、map-checks、map-inventory），页面版和 as=text 版，按 widget 标准（尺寸 S 必有）自己写、自己测
   - Skill 里讲地图的说法（问「X 归谁、图外有什么、哪类没对上」该开哪个地址）
-  - line-capabilities 块的内容呈现（12-08 起，SDK 秘书据 owner_said 4be473e9 定）：platform lobby/src/pages/brief/capabilityBlocks.ts 和 __tests__/capabilityBlocks.test.ts，各视图（按线、scope=domains、scope=area-*）放什么、怎么说，页面版和 as=text 版一致
+  - line-capabilities 块的内容呈现（12-08 起，SDK 秘书据 owner_said 4be473e9 定）：bifrost-platform-widgets 的 src/pages/brief/capabilityBlocks.ts 和 __tests__/capabilityBlocks.test.ts，各视图（按线、scope=domains、scope=area-*）放什么、怎么说，页面版和 as=text 版一致
   - 缺的读口向 0-2-catalog 提需求，不自己另算
 promises:
   - 持续标准：地图线的能力（API、MCP、读数、进度）都在块里看得到，两个版本数一样

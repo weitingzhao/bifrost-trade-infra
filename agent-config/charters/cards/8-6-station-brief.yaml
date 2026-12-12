@@ -5,8 +5,8 @@ uses: 只读系统数据：工坊台账、发给工坊的任务和信、bus/guar
 laws: [LAW-2 七 同一件事只做一份, LAW-5 领域内自己做, LAW-8 只认系统产的数, ZONE-1 页面业务优先, ZONE-2 视图只接引擎, D10 交易冻结]
 owns:
   - 工坊页（#brief?preset=station&line=11-station）和 station-* 块：答哪个问题、怎么画、怎么排
-  - 块的问法和登记（lobby/ui-blocks.json 里 station-* 的 ask、line、reads，station preset 的 serves）
-  - 工坊块的页面代码：bifrost-platform lobby/src/pages/brief/ 下的 stationBlocks.ts 和 __tests__/station.test.ts，自己写、自己测、自己发
+  - 块的问法和登记（bifrost-platform-widgets 的 ui-blocks.json 里 station-* 的 ask、line、reads，station preset 的 serves）
+  - 工坊块的页面代码：bifrost-platform-widgets 的 src/pages/brief/ 下的 stationBlocks.ts 和 __tests__/station.test.ts，自己写、自己测、自己发
   - 页面规格 station-page-spec.md 和本线的打分卡（charters/8-6-station-brief.md §5）
 promises:
   - 「工坊服务得怎么样」一页答得上，数只出自系统的块；as=text 版和页面版数一样

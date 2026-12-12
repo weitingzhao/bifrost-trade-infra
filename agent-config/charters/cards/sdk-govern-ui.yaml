@@ -10,7 +10,7 @@ uses:
 owns:
   - 验收的块：audit-conclusion、audit-overdue（过期没验的 V）、audit-verdicts（审计结论，跨线读 audit_conclusions）、audit-unasked、audit-desk、audit-refused 和 #brief?preset=verify；页面版和 as=text 版，按 widget 标准（S 必有）自己写、自己测，长期归本线，不在做完后交还
   - 立法的块：law-issues（议题有没有去向）；以后的法条维护（LAW-20 逾期没判）、修法票块也归本线
-  - 这些块的代码：bifrost-platform lobby/src/pages/brief/auditBlocks.ts、lawBlocks.ts 及其 __tests__
+  - 这些块的代码：bifrost-platform-widgets 的 src/pages/brief/auditBlocks.ts、lawBlocks.ts 及其 __tests__
   - Skill 里讲验收和立法的说法（问「过期没验的有几个、审计判了什么、议题去哪了」该开哪个地址）
   - 缺的读口向 12-audit、1-plan 提需求，不自己另算
 promises:
