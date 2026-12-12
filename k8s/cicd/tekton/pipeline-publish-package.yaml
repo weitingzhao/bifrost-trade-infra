@@ -76,12 +76,18 @@ spec:
                 value: /tmp/npm
               - name: CI
                 value: "true"
+              # The commit a version's report is of: there is no git in this image.
+              - name: REPORT_COMMIT
+                value: $(params.revision)
             script: |
               #!/bin/sh
               set -eu
               # A private package is not published, so it is packed without building it.
               if [ "$(node -p 'require("./package.json").private === true')" != true ]; then
                 npm ci --no-audit --no-fund
+                # A repository that measures its version (script ci:report, bifrost-sdk) does it here, so the version
+                # published carries the report of its own commit, made by no hand.
+                npm run --if-present ci:report
                 npm run build
               fi
               mkdir "$(workspaces.source.path)/package"
